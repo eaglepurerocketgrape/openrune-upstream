@@ -12,11 +12,10 @@ import org.rsmod.api.mechanics.burn.Burn
 import org.rsmod.api.mechanics.toxins.Toxin.cureAllToxins
 import org.rsmod.api.player.death.DEATH_CAUSE_ATTR
 import org.rsmod.api.player.death.DeathCause
-import org.rsmod.api.player.deathResetTimers
-import org.rsmod.api.player.disablePrayers
 import org.rsmod.api.player.hasProtectItemPrayer
 import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.resetPrayersAndTimersOnDeath
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.player.vars.intVarp
 import org.rsmod.game.MapClock
@@ -136,10 +135,9 @@ constructor(
     }
 
     private fun ProtectedAccess.resetPlayerState() {
-        player.disablePrayers()
+        player.resetPrayersAndTimersOnDeath()
         player.cureAllToxins()
         burn.clear(player)
-        player.deathResetTimers()
 
         player.specialAttackType = 0
         player.skullIcon = null

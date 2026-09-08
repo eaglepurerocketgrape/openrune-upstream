@@ -17,6 +17,7 @@ import org.rsmod.content.quest.area.falador.doricsquest.DoricsQuest
 import org.rsmod.content.quest.area.falador.knightssword.KnightsSwordQuest
 import org.rsmod.content.quest.area.lumbridge.RuneMysteriesQuest
 import org.rsmod.content.quest.area.lumbridge.idesofmilk.IdesOfMilkQuest
+import org.rsmod.content.quest.area.lumbridge.lostcity.LostCityQuest
 import org.rsmod.content.quest.area.lumbridge.xmarksthespot.XMarksTheSpotQuest
 import org.rsmod.content.quest.area.portsarim.piratestreasure.PiratesTreasureDig
 import org.rsmod.content.quest.area.portsarim.piratestreasure.PiratesTreasureGardenerAttackHook
@@ -43,6 +44,7 @@ public class QuestModule : PluginModule() {
         bindInstance<RuneMysteriesQuest>()
         bindInstance<GertrudesCatQuest>()
         bindInstance<DaddysHomeQuest>()
+        bindInstance<LostCityQuest>()
         bindInstance<XMarksTheSpotQuest>()
         bindInstance<DoricsQuest>()
         bindInstance<IdesOfMilkQuest>()

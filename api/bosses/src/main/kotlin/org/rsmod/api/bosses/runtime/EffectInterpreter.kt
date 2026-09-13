@@ -730,6 +730,7 @@ class EffectInterpreter internal constructor(
         tiles.forEach { deps.worldRepo.spotanimMap(telegraphSpot, it) }
 
         deps.worldQueues.add(effect.windup) {
+            if (!npc.isAliveInWorld()) return@add
             effect.impact?.let { impact ->
                 val impactSpot = SpotanimType(impact.asRSCM(RSCMType.SPOTANIM))
                 tileSet.forEach { deps.worldRepo.spotanimMap(impactSpot, it) }

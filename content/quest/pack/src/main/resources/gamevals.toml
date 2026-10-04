@@ -19,6 +19,7 @@ pirates_treasure_state = 64620
 romeo_juliet_return_tile = 64720
 shield_of_arrav_state = 64630
 witchs_house_state = 64760
+hazeel_cult_state = 63860
 
 [gamevals.varbit]
 romeo_juliet_progress = 64720
@@ -65,6 +66,13 @@ black_knights_progress = 64780
 notarrav_call_wait = 64630
 witchs_house_shed_unlocked = 64760
 witchs_house_progress = 64761
+
+hazeel_cult_progress = 63860
+hazeel_cult_valve_1 = 63861
+hazeel_cult_valve_2 = 63862
+hazeel_cult_valve_3 = 63863
+hazeel_cult_valve_4 = 63864
+hazeel_cult_valve_5 = 63865
 
 [gamevals.bas]
 waterfall_wading = 1

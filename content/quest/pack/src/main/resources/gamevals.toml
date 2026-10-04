@@ -19,6 +19,7 @@ pirates_treasure_state = 64620
 romeo_juliet_return_tile = 64720
 shield_of_arrav_state = 64630
 witchs_house_state = 64760
+clocktower_state = 64492
 
 [gamevals.varbit]
 romeo_juliet_progress = 64720
@@ -65,6 +66,12 @@ black_knights_progress = 64780
 notarrav_call_wait = 64630
 witchs_house_shed_unlocked = 64760
 witchs_house_progress = 64761
+clocktower_progress = 64492
+clocktower_red_cog = 64493
+clocktower_black_cog = 64494
+clocktower_blue_cog = 64495
+clocktower_white_cog = 64496
+clocktower_rats_poisoned = 64497
 
 [gamevals.bas]
 waterfall_wading = 1

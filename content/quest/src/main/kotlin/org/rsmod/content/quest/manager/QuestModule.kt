@@ -10,6 +10,7 @@ import org.rsmod.content.bosses.moons.neypotzli.NeypotzliHook
 import org.rsmod.content.generic.locs.bookcases.BookcaseSearchHook
 import org.rsmod.content.quest.area.alkharid.princealirescue.DisguiseMakers
 import org.rsmod.content.quest.area.alkharid.princealirescue.PrinceAliRescueQuest
+import org.rsmod.content.quest.area.ardougne.clocktower.ClockTowerQuest
 import org.rsmod.content.quest.area.baxtorianfalls.waterfall.TouristCentreBookcases
 import org.rsmod.content.quest.area.draynor.vampyreslayer.CountDraynorAttackHook
 import org.rsmod.content.quest.area.draynor.vampyreslayer.VampyreSlayerQuest
@@ -41,6 +42,7 @@ public class QuestModule : PluginModule() {
     override fun bind() {
         bindInstance<QuestRequirementResolver>()
         bindInstance<RuneMysteriesQuest>()
+        bindInstance<ClockTowerQuest>()
         bindInstance<GertrudesCatQuest>()
         bindInstance<DaddysHomeQuest>()
         bindInstance<XMarksTheSpotQuest>()

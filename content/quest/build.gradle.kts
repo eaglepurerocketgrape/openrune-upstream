@@ -29,6 +29,7 @@ dependencies {
     implementation(projects.api.registry)
     implementation(projects.api.shops)
     implementation(projects.api.spells)
+    implementation(projects.content.skills.runecrafting)
     implementation(libs.rsprot.api)
     integrationImplementation(projects.api.death)
     integrationImplementation(projects.api.deathPlugin)

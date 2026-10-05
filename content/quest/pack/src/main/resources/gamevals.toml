@@ -65,6 +65,7 @@ black_knights_progress = 64780
 notarrav_call_wait = 64630
 witchs_house_shed_unlocked = 64760
 witchs_house_progress = 64761
+tribal_totem_progress = 63960
 
 [gamevals.bas]
 waterfall_wading = 1

@@ -6,10 +6,11 @@ import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import org.rsmod.api.death.NpcDeath
 import org.rsmod.api.npc.access.StandardNpcAccess
-import org.rsmod.api.player.protect.ProtectedAccessLauncher
 import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.script.onNpcQueue
+import org.rsmod.api.script.onPlayerQueue
 import org.rsmod.content.quest.area.ardougne.fightarena.FightArenaQuest.Companion.BouncerDefeated
+import org.rsmod.content.quest.area.ardougne.fightarena.FightArenaQuest.Companion.KhazardFight
 import org.rsmod.content.quest.area.ardougne.fightarena.FightArenaQuest.Companion.OgreDefeated
 import org.rsmod.content.quest.area.ardougne.fightarena.FightArenaQuest.Companion.ScorpionDefeated
 import org.rsmod.content.quest.area.ardougne.fightarena.FightArenaQuest.Opponent
@@ -26,10 +27,19 @@ constructor(
     private val site: ArenaSite,
     private val death: NpcDeath,
     private val playerList: PlayerList,
-    private val launcher: ProtectedAccessLauncher,
 ) : PluginScript() {
 
     override fun ScriptContext.startup() {
+        onPlayerQueue(OPPONENT_DEFEATED) {
+            val defeated = when (quest.stage(player)) {
+                OgreDefeated -> Opponent.Ogre
+                ScorpionDefeated -> Opponent.Scorpion
+                BouncerDefeated -> Opponent.Bouncer
+                KhazardFight -> Opponent.General.takeIf { player.arenaKhazardBeaten }
+                else -> null
+            }
+            if (defeated != null) with(scenes) { opponentDefeated(defeated) }
+        }
         for ((name, opponent) in Opponents) {
             val type =
                 ServerCacheManager.getNpc(name.asRSCM(RSCMType.NPC)) ?: error("Missing npc: $name")
@@ -47,8 +57,8 @@ constructor(
         } else {
             death.deathWithDrops(this)
         }
-        if (hero != null && recorded) {
-            launcher.launch(hero) { with(scenes) { opponentDefeated(opponent) } }
+        if (hero != null && recorded && hero.hitpoints > 0 && site.isInside(hero)) {
+            hero.strongQueue(OPPONENT_DEFEATED, 1)
         }
     }
 
@@ -72,6 +82,8 @@ constructor(
     }
 
     private companion object {
+        const val OPPONENT_DEFEATED = "queue.fight_arena_opponent_defeated"
+
         val Opponents =
             listOf(
                 FightArenaScenes.OgreType to Opponent.Ogre,

@@ -172,5 +172,6 @@ notarrav_blackarm_museum = 64633
 phoenixdoor_open = 64630
 
 [gamevals.queue]
+fight_arena_opponent_defeated = 64492
 witchs_house_caught = 64760
 witchs_house_experiment_dead = 64761

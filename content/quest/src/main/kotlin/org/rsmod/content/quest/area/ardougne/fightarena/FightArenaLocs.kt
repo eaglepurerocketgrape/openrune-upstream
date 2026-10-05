@@ -4,7 +4,9 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import org.rsmod.api.invtx.add
 import org.rsmod.api.invtx.invTransaction
+import org.rsmod.api.invtx.select
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.script.onOpLoc1
@@ -133,21 +135,20 @@ constructor(
                 needHelmet -> "a helmet"
                 else -> "a platebody"
             }
-        val granted =
-            player
-                .invTransaction(inv) {
-                    val target = select(inv)
-                    if (needHelmet) add(target, KhazardHelmet.asRSCM(RSCMType.OBJ), count = 1)
-                    if (needPlate) add(target, KhazardPlatemail.asRSCM(RSCMType.OBJ), count = 1)
-                }
-                .success
-        if (!granted) {
+        val grant =
+            player.invTransaction(inv, autoCommit = false) {
+                val target = select(inv)
+                if (needHelmet) add(target, KhazardHelmet.asRSCM(RSCMType.OBJ), count = 1)
+                if (needPlate) add(target, KhazardPlatemail.asRSCM(RSCMType.OBJ), count = 1)
+            }
+        if (grant.failure) {
             val text =
                 "You search the chest and find $found. However, you don't have enough room to " +
                     if (needHelmet && needPlate) "take them." else "take it."
             showFind(needHelmet, needPlate, text)
             return
         }
+        grant.commitAll()
         quest.advanceTo(this, ArmourTaken)
         doors.showOpenChest(chest)
         soundSynth(ChestCloseSound, delay = 45)

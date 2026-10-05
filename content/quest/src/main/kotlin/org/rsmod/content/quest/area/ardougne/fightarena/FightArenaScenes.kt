@@ -211,21 +211,14 @@ constructor(private val quest: FightArenaQuest, private val site: ArenaSite) {
         }
     }
 
-    /** Khazard has the ogre's conqueror taken to the cells; the stage moves on on arrival. */
     private suspend fun ProtectedAccess.custodyScene() {
         delay(3)
         site.spawn(player, GeneralCutsceneType, FightArenaPlaces.GeneralArena)
         site.spawn(player, GuardCutsceneType, FightArenaPlaces.ArenaGuardCutscene)
         site.spawn(player, GuardCutsceneTwoType, FightArenaPlaces.ArenaGuardCutsceneTwo)
         startDialogue { khazardTakesThePlayer() }
-        ifCloseChat()
-        try {
-            site.leave(this, FightArenaPlaces.HengradCell)
-        } finally {
-            if (player.coords == FightArenaPlaces.HengradCell) {
-                quest.advanceTo(player, InCustody)
-            }
-        }
+        quest.advanceTo(player, InCustody)
+        sendToCell()
     }
 
     private suspend fun Dialogue.khazardTakesThePlayer() {
@@ -255,10 +248,16 @@ constructor(private val quest: FightArenaQuest, private val site: ArenaSite) {
                 "arena, and if you win, I'll let them go.",
         )
         chatPlayer(angry, "And what if I refuse your offer?")
-        // UNVERIFIED: wiki varies the pronoun by gender, "them" used (wiki description)
+        // UNVERIFIED: pronoun variants other than "him" (wiki description)
+        val captive =
+            when (player.appearance.subjectPronoun()) {
+                "He" -> "him"
+                "She" -> "her"
+                else -> "them"
+            }
         khazard(
             happy,
-            "Well... I wasn't actually giving you a choice. Guards, take them to the cells.",
+            "Well... I wasn't actually giving you a choice. Guards, take $captive to the cells.",
         )
     }
 
@@ -284,7 +283,6 @@ constructor(private val quest: FightArenaQuest, private val site: ArenaSite) {
 
     private suspend fun ProtectedAccess.scorpionDefeated() {
         delay(2)
-        populate(withKhazard = true)
         bouncerIntro()
         beginFight(Opponent.Bouncer)
     }

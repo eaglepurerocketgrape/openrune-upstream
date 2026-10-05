@@ -3,10 +3,15 @@ package org.rsmod.content.quest.area.ardougne.fightarena
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
+import org.rsmod.api.invtx.add
+import org.rsmod.api.invtx.delete
+import org.rsmod.api.invtx.invAddOrDrop
 import org.rsmod.api.invtx.invTransaction
+import org.rsmod.api.invtx.select
 import org.rsmod.api.npc.interact.AiPlayerInteractions
 import org.rsmod.api.npc.opPlayer2
 import org.rsmod.api.player.dialogue.Dialogue
+import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.content.quest.area.ardougne.fightarena.FightArenaQuest.Companion.ArmourTaken
 import org.rsmod.content.quest.area.ardougne.fightarena.FightArenaQuest.Companion.BeerPrice
@@ -40,6 +45,7 @@ constructor(
     private val quest: FightArenaQuest,
     private val scenes: FightArenaScenes,
     private val aiInteractions: AiPlayerInteractions,
+    private val objs: ObjRepository,
 ) : PluginScript() {
 
     override fun ScriptContext.startup() {
@@ -336,15 +342,18 @@ constructor(
      * Pays [coins] and hands over one [take], if any, for one [give] in a single transaction, so a
      * pack that is full of anything but the payment gets nothing and loses nothing.
      */
-    private fun Dialogue.exchange(coins: Int, take: String?, give: String): Boolean =
-        player
-            .invTransaction(player.inv) {
+    private fun Dialogue.exchange(coins: Int, take: String?, give: String): Boolean {
+        val transaction =
+            player.invTransaction(player.inv, autoCommit = false) {
                 val target = select(player.inv)
                 if (coins > 0) delete(target, Coins.asRSCM(RSCMType.OBJ), coins)
                 if (take != null) delete(target, take.asRSCM(RSCMType.OBJ), count = 1)
                 add(target, give.asRSCM(RSCMType.OBJ), count = 1)
             }
-            .success
+        if (transaction.failure) return false
+        transaction.commitAll()
+        return true
+    }
 
     private suspend fun Dialogue.headGuardDrunk() {
         chatPlayer(neutral, if (needsSpareKeys()) "Hi, er... I lost the keys." else "Hello there.")
@@ -359,17 +368,17 @@ constructor(
             drunk,
             "What? You're foolish... and I'm all drunk. Here... takes my shpare shh... set!",
         )
-        if (exchange(coins = 0, take = null, give = CellKeys)) {
-            objbox(CellKeys, "The Head Guard gives you some keys.")
-        } else {
-            // UNVERIFIED: the refusal when the pack is full (wiki description)
-            access.mes("You don't have enough inventory space to take the keys.")
-        }
+        if (!needsSpareKeys()) return
+        player.invAddOrDrop(objs, CellKeys)
+        objbox(CellKeys, "The Head Guard gives you some keys.")
     }
 
-    /** Spare keys are only needed to free Sammy; once he is out nobody replaces them. */
     private fun Dialogue.needsSpareKeys(): Boolean =
-        stage == HasKeys && player.inv.count(CellKeys) == 0
+        stage == HasKeys &&
+            player.inv.count(CellKeys) == 0 &&
+            objs.findAll(player.coords).none {
+                it.type == CellKeys.asRSCM(RSCMType.OBJ) && it.ownerId == player.observerUUID
+            }
 
     private suspend fun Dialogue.lazyGuard() {
         chatPlayer(neutral, "Hello.")
@@ -447,7 +456,7 @@ constructor(
         while (true) {
             val options = buildList {
                 add("I'll have a beer please." to Drink.Beer)
-                if (stage >= HeadGuardBriefed) add("I'd like a Khali brew please." to Drink.Brew)
+                if (stage >= HeadGuardBriefed) add("I'd like a Khali Brew please." to Drink.Brew)
                 add("Got any news?" to Drink.News)
                 add("I'm good, thanks." to Drink.Nothing)
             }
@@ -458,8 +467,7 @@ constructor(
                     return
                 }
                 Drink.Brew -> {
-                    chatPlayer(neutral, "I'd like a Khali brew please.")
-                    chatNpc(neutral, "That'll be five gold coins please.")
+                    chatPlayer(neutral, "I'd like a Khali Brew please.")
                     buyBrew()
                     return
                 }
@@ -483,17 +491,19 @@ constructor(
 
     private suspend fun Dialogue.buyBrew() {
         if (player.inv.count(Coins) < KeyPrice) {
+            chatNpc(neutral, "That'll be five gold coins please.")
             chatPlayer(sad, "Oh, I don't have enough money with me.")
             return
         }
         // Paying may empty the coin slot, so exactly one slot's worth of room is needed in all.
         if (!exchange(KeyPrice, take = null, give = KhaliBrew)) {
+            chatNpc(neutral, "That'll be five gold coins please.")
             chatPlayer(sad, "Oh, I don't have enough room for one.")
             return
         }
         chatNpc(
             happy,
-            "There you go, that's five gold coins. I suggest lying down before you drink it. " +
+            "That'll be five coins. I suggest lying down before you drink it. " +
                 "That way you have less distance to collapse.",
         )
         objbox(KhaliBrew, "The barman gives you a Khali brew in exchange for five coins.")
@@ -512,9 +522,12 @@ constructor(
     }
 
     private suspend fun Dialogue.hengrad() {
+        if (stage == InCustody && !player.arenaScorpionIntro) {
+            hengradInCell()
+            return
+        }
         chatPlayer(neutral, "Hello there.")
         when {
-            stage == InCustody && !player.arenaScorpionIntro -> hengradInCell()
             stage >= InCustody -> {
                 // The jail talk is over: only the line for a player who got out of a fight.
                 chatNpc(
@@ -554,7 +567,7 @@ constructor(
 
     /** The jail scene, after which the guards bring the player back to the arena. */
     private suspend fun Dialogue.hengradInCell() {
-        chatNpc(neutral, "So Khazard got his hands on you too?")
+        chatNpc(neutral, "Hello there. So Khazard got his hands on you too?")
         chatPlayer(sad, "Unfortunately so.")
         chatNpc(sad, "Well if you're lucky, you might last as long as me.")
         chatPlayer(quiz, "How long have you been here?")

@@ -42,11 +42,13 @@ import org.rsmod.api.registry.loc.LocRegistry
 import org.rsmod.api.registry.loc.LocRegistryNormal
 import org.rsmod.api.registry.loc.LocRegistryRegion
 import org.rsmod.api.registry.npc.NpcRegistry
+import org.rsmod.api.registry.obj.ObjRegistry
 import org.rsmod.api.registry.player.PlayerRegistry
 import org.rsmod.api.registry.region.RegionRegistry
 import org.rsmod.api.registry.zone.ZonePlayerActivityBitSet
 import org.rsmod.api.registry.zone.ZoneUpdateMap
 import org.rsmod.api.repo.loc.LocRepository
+import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.content.quest.area.ardougne.fightarena.FightArenaQuest.Opponent
 import org.rsmod.coroutine.GameCoroutine
 import org.rsmod.events.EventBus
@@ -335,6 +337,22 @@ class FightArenaInteractionTest {
         f.talk(HeadGuard)
         f.finish()
         assertEquals(1, f.player.inv.count(Keys))
+    }
+
+    @Test
+    fun `a full inventory drops only one spare key at the player tile`() {
+        val f = Fixture(5)
+        f.wear()
+        f.fillInventory()
+        repeat(2) {
+            f.talk(HeadGuard)
+            f.finish()
+        }
+        assertEquals(0, f.player.inv.count(Keys))
+        val key = f.objs.findAll(f.player.coords).single()
+        assertEquals(Keys.asRSCM(RSCMType.OBJ), key.type)
+        assertEquals(f.player.observerUUID, key.ownerId)
+        assertEquals(1, key.count)
     }
 
     @Test
@@ -684,6 +702,7 @@ class FightArenaInteractionTest {
         private val collision = CollisionFlagMap()
         private val clock = MapClock(100)
         private val updates = ZoneUpdateMap()
+        val objs = ObjRepository(clock, ObjRegistry(updates))
         private val storage = LocZoneStorage()
         private val activity = ZonePlayerActivityBitSet()
         private val npcList = NpcList()
@@ -725,6 +744,7 @@ class FightArenaInteractionTest {
             Player().apply {
                 this.client = this@Fixture.client
                 uuid = 905L
+                observerUUID = 905L
                 slotId = 1
                 assignUid()
                 coords = CoordGrid(2600, 3141, 0)
@@ -756,7 +776,7 @@ class FightArenaInteractionTest {
             }
             val scripts = ScriptContext(events, CheatCommandMap(), EngineQueueCache())
             with(quest) { scripts.startup() }
-            with(FightArenaPeople(quest, scenes, aiInteractions)) { scripts.startup() }
+            with(FightArenaPeople(quest, scenes, aiInteractions, objs)) { scripts.startup() }
             with(FightArenaLocs(quest, scenes, doors, site)) { scripts.startup() }
             stage(stage)
         }

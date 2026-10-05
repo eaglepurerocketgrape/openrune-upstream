@@ -46,7 +46,7 @@ class FightArenaCacheTest {
     fun `the quest row matches the stages and points`() {
         val row = QuestRow.getRow("dbrow.quest_fightarena".asRSCM())
         assertEquals(Complete, row.endstate)
-        assertEquals(2, row.questpoints)
+        assertEquals(2, row.questpointsOverride)
         assertEquals(50, row.recommendedCombat)
         assertTrue(row.requirementQuests.isEmpty())
         assertEquals("npc.lady_servil", row.startnpc.single().internalName)

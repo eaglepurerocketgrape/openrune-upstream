@@ -3,6 +3,7 @@ package org.rsmod.content.quest.manager
 import org.rsmod.api.combat.commons.magic.SpellQuestRequirement
 import org.rsmod.api.death.NpcAttackValidateHook
 import org.rsmod.api.death.NpcDeathKillHook
+import org.rsmod.api.death.PlayerDeathHook
 import org.rsmod.api.npc.hit.NpcHitpointsFloorHook
 import org.rsmod.api.player.hook.FurnaceSmeltHook
 import org.rsmod.api.player.hook.SpadeDigHook
@@ -12,6 +13,7 @@ import org.rsmod.content.quest.area.alkharid.princealirescue.DisguiseMakers
 import org.rsmod.content.quest.area.alkharid.princealirescue.PrinceAliRescueQuest
 import org.rsmod.content.quest.area.ardougne.fightarena.ArenaInstance
 import org.rsmod.content.quest.area.ardougne.fightarena.ArenaSite
+import org.rsmod.content.quest.area.ardougne.fightarena.FightArenaDeathHook
 import org.rsmod.content.quest.area.ardougne.fightarena.FightArenaDoors
 import org.rsmod.content.quest.area.ardougne.fightarena.FightArenaQuest
 import org.rsmod.content.quest.area.ardougne.fightarena.FightArenaScenes
@@ -66,6 +68,7 @@ public class QuestModule : PluginModule() {
         bindInstance<FightArenaDoors>()
         bindInstance<FightArenaScenes>()
         addSetBinding<SpellQuestRequirement>(PolicySpellQuestRequirement::class.java)
+        addSetBinding<PlayerDeathHook>(FightArenaDeathHook::class.java)
         addSetBinding<BookcaseSearchHook>(TouristCentreBookcases::class.java)
         addSetBinding<SpadeDigHook>(XMarksTheSpotQuest::class.java)
         addSetBinding<SpadeDigHook>(PiratesTreasureDig::class.java)

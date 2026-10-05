@@ -20,7 +20,7 @@ val Player.wearingKhazardArmour: Boolean
 /** Places in the fight arena compound, in world coordinates. */
 object FightArenaPlaces {
     /** The prison cell Hengrad shares with the player once Khazard has locked them away. */
-    val HengradCell = CoordGrid(2599, 3143, 0)
+    val HengradCell = CoordGrid(2598, 3143, 0)
 
     /** Outside the arena door, on the prison hall side. Players leave the arena here. */
     val ArenaExit = CoordGrid(2607, 3151, 0)

@@ -60,6 +60,7 @@ pirates_treasure_gardener = 64626
 pirates_treasure_progress = 64627
 pirates_treasure_rum_retrieved = 64628
 dragon_slayer_progress = 64640
+dwarf_cannon_progress = 64450
 priest_peril_progress = 64790
 black_knights_progress = 64780
 notarrav_call_wait = 64630

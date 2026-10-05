@@ -1,0 +1,56 @@
+[[npc]]
+id = "npc.arena_ogre"
+inherit = "npc.arena_ogre"
+[npc.params]
+"param.attack_anim" = "seq.ogre_attack"
+"param.defend_anim" = "seq.ogre_block"
+"param.death_anim" = "seq.ogre_death"
+"param.npc_attack_type" = "category.attacktype_crush"
+
+[[npc]]
+id = "npc.general_khazard"
+inherit = "npc.general_khazard"
+[npc.params]
+"param.attack_anim" = "seq.human_sword_slash"
+"param.defend_anim" = "seq.human_sword_block"
+"param.npc_attack_type" = "category.attacktype_slash"
+
+[[npc]]
+id = "npc.arena_guard1"
+inherit = "npc.arena_guard1"
+[npc.params]
+"param.attack_anim" = "seq.human_sword_slash"
+"param.defend_anim" = "seq.human_sword_block"
+"param.npc_attack_type" = "category.attacktype_slash"
+
+[[npc]]
+id = "npc.arena_guard4"
+inherit = "npc.arena_guard4"
+[npc.params]
+"param.attack_anim" = "seq.human_sword_slash"
+"param.defend_anim" = "seq.human_sword_block"
+"param.npc_attack_type" = "category.attacktype_slash"
+
+[[npc]]
+id = "npc.arena_guard5"
+inherit = "npc.arena_guard5"
+[npc.params]
+"param.attack_anim" = "seq.human_sword_slash"
+"param.defend_anim" = "seq.human_sword_block"
+"param.npc_attack_type" = "category.attacktype_slash"
+
+[[npc]]
+id = "npc.arena_guard6"
+inherit = "npc.arena_guard6"
+[npc.params]
+"param.attack_anim" = "seq.human_sword_slash"
+"param.defend_anim" = "seq.human_sword_block"
+"param.npc_attack_type" = "category.attacktype_slash"
+
+[[npc]]
+id = "npc.arena_guard7"
+inherit = "npc.arena_guard7"
+[npc.params]
+"param.attack_anim" = "seq.human_sword_slash"
+"param.defend_anim" = "seq.human_sword_block"
+"param.npc_attack_type" = "category.attacktype_slash"

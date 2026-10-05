@@ -3,6 +3,7 @@ restless_ghost_rising_tile = 63703
 restless_ghost_return_tile = 63704
 restless_ghost_rewards_pending = 64490
 quest_scroll_closes_fade = 64491
+fight_arena_khazard_beaten = 64492
 misthalin_return_tile = 63700
 gobdip_return_tile = 65471
 misthalin_mirror_blocker = 63701
@@ -65,6 +66,7 @@ black_knights_progress = 64780
 notarrav_call_wait = 64630
 witchs_house_shed_unlocked = 64760
 witchs_house_progress = 64761
+fight_arena_progress = 64492
 
 [gamevals.bas]
 waterfall_wading = 1

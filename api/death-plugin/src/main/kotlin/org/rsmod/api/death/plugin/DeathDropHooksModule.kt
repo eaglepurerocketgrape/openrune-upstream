@@ -10,6 +10,7 @@ import org.rsmod.api.death.PlayerDeathPreDropHook
 import org.rsmod.api.death.PlayerDeathStorageHook
 import org.rsmod.api.death.PlayerGraveHook
 import org.rsmod.api.death.PlayerRespawnHook
+import org.rsmod.api.death.PlayerSafeDeathHook
 import org.rsmod.api.death.PvPAttackValidateHook
 import org.rsmod.api.death.PvPPlayerHitHook
 import org.rsmod.api.death.PvPSkullHook
@@ -28,6 +29,7 @@ public class DeathDropHooksModule : PluginModule() {
         newSetBinding<PlayerDeathStorageHook>()
         newSetBinding<PlayerGraveHook>()
         newSetBinding<PlayerRespawnHook>()
+        newSetBinding<PlayerSafeDeathHook>()
         newSetBinding<PvPAttackValidateHook>()
         newSetBinding<PvPSkullHook>()
         newSetBinding<PvPPlayerHitHook>()

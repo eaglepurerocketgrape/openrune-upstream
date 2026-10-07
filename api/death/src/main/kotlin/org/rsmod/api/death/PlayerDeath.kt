@@ -35,6 +35,7 @@ constructor(
     private val storageHooks: Set<PlayerDeathStorageHook>,
     private val respawnPoint: PlayerRespawnPoint,
     private val deathOverrideHooks: Set<PlayerDeathOverrideHook>,
+    private val safeDeathHooks: Set<PlayerSafeDeathHook>,
     private val areaChecker: AreaChecker,
     private val burn: Burn,
 ) {
@@ -105,6 +106,11 @@ constructor(
         }
 
         val context = buildContext(player, deathCoords, killer)
+        if (safeDeathHooks.any { it.isSafeDeath(context) }) {
+            player.attr.remove(DEATH_KILLER_ATTR)
+            player.attr.remove(DEATH_CAUSE_ATTR)
+            return
+        }
         val handling = handlingResolver.resolve(context)
 
         val emptied = storageHooks.flatMap { it.empty(player, context.isPvpDeath) }

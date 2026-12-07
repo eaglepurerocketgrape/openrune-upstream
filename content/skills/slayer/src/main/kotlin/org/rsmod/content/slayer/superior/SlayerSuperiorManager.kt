@@ -8,7 +8,6 @@ import jakarta.inject.Singleton
 import kotlin.random.Random
 import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.area.checker.isInWilderness
-import org.rsmod.api.config.SlayerTaskCredit
 import org.rsmod.api.config.refs.BaseParams
 import org.rsmod.api.npc.owner.assignSpawnOwner
 import org.rsmod.api.npc.owner.clearSpawnOwner
@@ -17,6 +16,7 @@ import org.rsmod.api.player.mapMultiway
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.repo.npc.NpcRepository
+import org.rsmod.api.table.slayer.SlayerMastersRow
 import org.rsmod.content.slayer.core.SlayerTaskManager
 import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Npc
@@ -39,11 +39,15 @@ constructor(
 
     fun isSuperior(npc: Npc): Boolean = npc.visType.hasParam(BaseParams.slayer_superior_form)
 
-    fun trySpawnSuperior(player: Player, killed: Npc, npcRepo: NpcRepository) {
+    fun trySpawnSuperior(
+        player: Player,
+        killed: Npc,
+        npcRepo: NpcRepository,
+        taskKey: Int,
+        master: SlayerMastersRow?,
+    ) {
         if (!isSuperiorEnabled(player)) return
-        if (player.vars["varp.slayer_target"] == 0) return
-
-        if (!SlayerTaskManager.isTaskNpc(killed, SlayerTaskCredit.taskKey(player))) return
+        if (!SlayerTaskManager.isTaskNpc(killed, taskKey)) return
 
         val killedType = killed.visType
         if (!killedType.hasParam(BaseParams.slayer_superior)) return
@@ -51,7 +55,7 @@ constructor(
         if (!canSpawnAnother(player)) return
 
         val superiorType = killedType.paramOrNull(BaseParams.slayer_superior)?.let { ServerCacheManager.getNpc(it.id) } ?: return
-        if (!rollSpawn(player)) return
+        if (!rollSpawn(player, master)) return
 
         val coords = SlayerSuperiorSpawnTiles.resolve(player, killed, superiorType, collision) ?: return
         spawnSuperior(player, coords, superiorType, npcRepo)
@@ -111,14 +115,14 @@ constructor(
         return true
     }
 
-    private fun rollSpawn(player: Player): Boolean {
+    private fun rollSpawn(player: Player, master: SlayerMastersRow?): Boolean {
         val multiplier = player.vars["varp.slayer_superior_rate_multiplier"]
-        val denominator = applyRateMultiplier(spawnDenominator(player), multiplier)
+        val denominator = applyRateMultiplier(spawnDenominator(player, master), multiplier)
         return Random.nextInt(denominator) == 0
     }
 
-    private fun spawnDenominator(player: Player): Int {
-        val onWildernessTask = SlayerTaskManager.getCurrentAssignedMaster(player)?.let(SlayerTaskManager::isWildernessMaster) == true
+    private fun spawnDenominator(player: Player, master: SlayerMastersRow?): Int {
+        val onWildernessTask = master?.let(SlayerTaskManager::isWildernessMaster) == true
 
         if (!onWildernessTask) {
             return if (hasEliteCombatAchievements(player)) SPAWN_CHANCE_ELITE_CA else SPAWN_CHANCE_BASE

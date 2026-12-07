@@ -25,6 +25,7 @@ dependencies {
     implementation(projects.api.invtx)
     implementation(projects.content.skills.utils)
 
+    integrationImplementation(projects.api.death)
     integrationImplementation(projects.api.generated)
     integrationImplementation(projects.engine.game)
 }

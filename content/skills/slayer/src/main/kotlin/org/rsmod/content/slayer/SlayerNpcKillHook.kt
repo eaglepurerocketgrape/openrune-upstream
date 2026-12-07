@@ -2,9 +2,12 @@ package org.rsmod.content.slayer
 
 import jakarta.inject.Inject
 import org.rsmod.api.area.checker.AreaChecker
+import org.rsmod.api.config.SlayerTaskCredit
 import org.rsmod.api.death.NpcDeathKillContext
 import org.rsmod.api.death.NpcDeathKillHook
+import org.rsmod.api.npc.owner.isSpawnOwnedBy
 import org.rsmod.api.player.events.PlayerSlayerEvents
+import org.rsmod.api.player.stat.statAdvance
 import org.rsmod.api.random.GameRandom
 import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.content.slayer.core.SlayerTaskManager
@@ -22,12 +25,19 @@ class SlayerNpcKillHook @Inject constructor(
 ) : NpcDeathKillHook {
 
     override fun onKill(context: NpcDeathKillContext) {
-        if (superiors.isSuperior(context.npc)) {
+        val superior = superiors.isSuperior(context.npc)
+        val ownedSuperior = superior && context.npc.isSpawnOwnedBy(context.hero)
+        if (superior) {
             superiors.onSuperiorDeath(context.npc)
         }
 
+        if (!SlayerTaskManager.isTaskKill(context.hero, context.npc)) {
+            if (ownedSuperior) {
+                context.hero.statAdvance("stat.slayer", SlayerTaskManager.slayerXpForKill(context.npc))
+            }
+            return
+        }
         if (!SlayerTaskManager.countsKillTowardTask(context.hero, context.npc, areaChecker)) return
-        if (!SlayerTaskManager.isTaskKill(context.hero, context.npc)) return
 
         val prepare =
             PlayerSlayerEvents.KillPrepare(
@@ -38,8 +48,10 @@ class SlayerNpcKillHook @Inject constructor(
             )
         eventBus.publish(prepare)
 
+        val taskKey = SlayerTaskCredit.taskKey(context.hero)
+        val master = SlayerTaskManager.getCurrentAssignedMaster(context.hero)
         if (SlayerTaskManager.decreaseTask(context.hero, context.npc, eventBus, prepare.extraKills, prepare.skipDecrement)) {
-            superiors.trySpawnSuperior(context.hero, context.npc, npcRepo)
+            superiors.trySpawnSuperior(context.hero, context.npc, npcRepo, taskKey, master)
         }
     }
 }

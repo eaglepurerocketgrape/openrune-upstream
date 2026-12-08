@@ -13,10 +13,13 @@ import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.rsmod.annotations.InternalApi
+import org.rsmod.api.game.process.player.PlayerTimerProcessor
+import org.rsmod.api.player.events.PlayerTimerEvent
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.random.GameRandom
 import org.rsmod.api.stats.xpmod.XpModifiers
 import org.rsmod.events.EventBus
+import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.Inventory
@@ -109,12 +112,98 @@ class FarmingTreeStumpsTest {
     fun `the regrow timer turns a stump back into its checked tree`() {
         val f = Fixture()
         f.stump()
-        f.stumps.regrowAll(f.player)
+        f.stumps.resume(f.player)
+        f.advance(FarmingTreeStumps.REGROW_TICKS)
         assertEquals(Phase.CHECKED, f.state().phase)
+    }
+
+    @Test
+    fun `depleting a second patch does not delay the first stump`() {
+        val f = Fixture()
+        val second = FarmingPatches.all.filter { it.kind == PatchKind.TREE }[1]
+        val checked = f.stump().copy(phase = Phase.CHECKED)
+        f.set(checked)
+        VarPlayerIntMapSetter.set(f.player, second.varp, checked.pack())
+        f.stumps.deplete(f.player, f.patch, checked)
+        f.advance(5)
+        f.stumps.deplete(f.player, second, checked)
+        f.advance(10)
+        assertEquals(Phase.STUMP, f.state().phase)
+        f.advance(1)
+        assertEquals(Phase.CHECKED, f.state().phase)
+        assertEquals(Phase.STUMP, PatchState.unpack(f.player.vars[second.varp]).phase)
+        f.advance(4)
+        assertEquals(Phase.STUMP, PatchState.unpack(f.player.vars[second.varp]).phase)
+        f.advance(1)
+        assertEquals(checked, PatchState.unpack(f.player.vars[second.varp]))
+        assertFalse(f.player.softTimerMap.isNotEmpty)
+    }
+
+    @Test
+    fun `a chop resumed before due timers keeps both stump deadlines`() {
+        val f = Fixture()
+        val second = FarmingPatches.all.filter { it.kind == PatchKind.TREE }[1]
+        val checked = f.stump().copy(phase = Phase.CHECKED)
+        f.set(checked)
+        VarPlayerIntMapSetter.set(f.player, second.varp, checked.pack())
+        f.stumps.deplete(f.player, f.patch, checked)
+        f.advance(4)
+        f.advance(1) { f.stumps.deplete(f.player, second, checked) }
+        f.advance(10)
+        assertEquals(Phase.STUMP, f.state().phase)
+        f.advance(1)
+        assertEquals(Phase.CHECKED, f.state().phase)
+        assertEquals(Phase.STUMP, PatchState.unpack(f.player.vars[second.varp]).phase)
+        f.advance(4)
+        assertEquals(Phase.STUMP, PatchState.unpack(f.player.vars[second.varp]).phase)
+        f.advance(1)
+        assertEquals(checked, PatchState.unpack(f.player.vars[second.varp]))
+    }
+
+    @Test
+    fun `counting down during a dig does not invalidate the stump or duplicate roots`() {
+        val f = Fixture()
+        val checked = f.stump().copy(phase = Phase.CHECKED)
+        f.set(checked)
+        f.stumps.deplete(f.player, f.patch, checked)
+        val stump = f.state()
+        f.advance(4)
+        assertEquals(StumpDig.DONE, f.finish(99, stump))
+        assertEquals(4, f.roots())
+        assertEquals(StumpDig.CHANGED, f.finish(99, stump))
+        f.advance(FarmingTreeStumps.REGROW_TICKS)
+        assertEquals(PatchState(weeds = 3), f.state())
+        assertFalse(f.player.softTimerMap.isNotEmpty)
+    }
+
+    @Test
+    fun `regrowth during a dig still reports the regrown tree`() {
+        val f = Fixture()
+        val checked = f.stump().copy(phase = Phase.CHECKED)
+        f.set(checked)
+        f.stumps.deplete(f.player, f.patch, checked)
+        val stump = f.state()
+        f.advance(FarmingTreeStumps.REGROW_TICKS)
+        assertEquals(StumpDig.REGROWN, f.finish(99, stump))
+        assertEquals(0, f.roots())
+    }
+
+    @Test
+    fun `login restarts saved stump countdowns without changing other patches`() {
+        val f = Fixture()
+        val stump = f.stump().copy(regrowTicks = 5)
+        f.set(stump)
+        f.stumps.resume(f.player)
+        f.advance(FarmingTreeStumps.REGROW_TICKS - 1)
+        assertEquals(Phase.STUMP, f.state().phase)
+        f.advance(1)
+        assertEquals(stump.copy(phase = Phase.CHECKED, regrowTicks = 0), f.state())
     }
 
     private class Fixture {
         private val events = EventBus()
+        private val clock = MapClock()
+        private val timers = PlayerTimerProcessor(clock, events, mockk())
         private val random = object : GameRandom {
             override fun of(maxExclusive: Int): Int = maxExclusive - 1
             override fun of(minInclusive: Int, maxInclusive: Int): Int = maxInclusive
@@ -135,6 +224,18 @@ class FarmingTreeStumpsTest {
         init {
             VarPlayerIntMapSetter.set(player, "varp.farming_clock", Int.MAX_VALUE)
             events.subscribeUnbound(FarmingClearEvent::class.java) { cleared += this }
+            events.subscribeKeyed(PlayerTimerEvent.Soft::class.java, FarmingTreeStumps.TIMER.asRSCM().toLong()) {
+                stumps.tick(player)
+            }
+        }
+
+        fun advance(ticks: Int, beforeTimers: () -> Unit = {}) {
+            repeat(ticks) {
+                clock.cycle++
+                player.currentMapClock = clock.cycle
+                beforeTimers()
+                timers.process(player)
+            }
         }
 
         fun set(state: PatchState) = VarPlayerIntMapSetter.set(player, patch.varp, state.pack())
@@ -142,7 +243,10 @@ class FarmingTreeStumpsTest {
         fun stump(): PatchState =
             PatchState(weeds = 3, cropIndex = crop.index, stage = crop.stages, phase = Phase.STUMP)
                 .also(::set)
-        fun regrow() = stumps.regrow(player, patch)
+        fun regrow() {
+            stumps.resume(player)
+            advance(FarmingTreeStumps.REGROW_TICKS)
+        }
         fun finish(level: Int, expected: PatchState = state()) =
             farming.finishStumpDig(player, patch, expected, level)
         fun roots(): Int = player.inv.physicalCount("obj.maple_roots")

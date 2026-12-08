@@ -17,13 +17,12 @@ enum class Phase {
  * One patch, packed into a single varp so it persists with the rest of the character.
  *
  * [weeds] counts rake strokes: 0 is fully overgrown and [CLEARED] is ready to plant. Growth is
- * driven by the global farming clock, so the state carries no timer. [produce] stores remaining
- * harvest lives or one pending batch.
+ * driven by the global farming clock; [regrowTicks] is the independent stump countdown in game
+ * ticks. [produce] stores remaining harvest lives or one pending batch.
  *
  * Packed layout (bit 31 marks it): crop 0-6, stage 7-10, watered 11, health 12-13, compost 14-15,
- * produce 16-19, phase 20-21, weeds 28-29. Bits 22-27 are reserved for later features and are
- * never reused for anything else. Legacy bits 20-27 held a countdown and are dropped without the
- * version bit.
+ * produce 16-19, phase 20-21, stump countdown 22-27, weeds 28-29. Legacy bits 20-27 held a
+ * minute countdown and are dropped without the version bit.
  */
 data class PatchState(
     val weeds: Int = 0,
@@ -34,6 +33,7 @@ data class PatchState(
     val compost: Compost = Compost.NONE,
     val produce: Int = 0,
     val phase: Phase = Phase.GROWING,
+    val regrowTicks: Int = 0,
 ) {
     val cleared: Boolean
         get() = weeds >= CLEARED
@@ -43,6 +43,7 @@ data class PatchState(
     fun pack(): Int =
         VERSION or
             (weeds and 0x3 shl 28) or
+            (regrowTicks.coerceIn(0, 63) shl 22) or
             (phase.ordinal shl 20) or
             (produce.coerceIn(0, 15) shl 16) or
             (compost.ordinal shl 14) or
@@ -75,6 +76,7 @@ data class PatchState(
             return PatchState(
                 weeds = (value ushr 28) and 0x3,
                 phase = if (current) Phase.entries.getOrElse((value ushr 20) and 0x3) { Phase.GROWING } else Phase.GROWING,
+                regrowTicks = if (current) (value ushr 22) and 0x3F else 0,
                 produce = (value ushr 16) and 0xF,
                 compost = Compost.entries[(value ushr 14) and 0x3],
                 health = Health.entries[((value ushr 12) and 0x3).coerceAtMost(Health.entries.lastIndex)],

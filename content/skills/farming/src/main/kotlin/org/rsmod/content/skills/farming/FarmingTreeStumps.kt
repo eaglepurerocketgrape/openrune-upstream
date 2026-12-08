@@ -5,7 +5,9 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import org.rsmod.annotations.InternalApi
 import org.rsmod.api.enums.SkillGuideEnums
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.script.onPlayerLogin
 import org.rsmod.api.script.onPlayerSoftTimer
 import org.rsmod.api.table.SkillFeaturesRow
@@ -14,36 +16,48 @@ import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 /**
- * A chopped-down tree is a [Phase.STUMP] patch that regrows into its checked tree. The stump is
- * persisted in the patch varp and the regrowth countdown is a timer, which, unlike a queue, does
- * not hold up logout.
+ * Each stump keeps its own regrowth countdown in the patch varp. One soft timer advances
+ * the countdowns without holding up logout.
  */
 @Singleton
 class FarmingTreeStumps @Inject constructor(private val farming: FarmingService) {
-    /** Turns the grown, checked tree on [patch] into its stump and schedules regrowth. */
+    @OptIn(InternalApi::class)
     fun deplete(player: Player, patch: PatchDef, state: PatchState) {
         if (farming.stored(player, patch) != state) return
-        farming.store(player, patch, state.copy(phase = Phase.STUMP))
-        // TODO: per-patch regrowth timing; one timer regrows every stump, which holds only while
-        // no two tree patches can be chopped within the delay.
-        player.clearSoftTimer(TIMER)
-        player.softTimer(TIMER, REGROW_TICKS)
+        val timer = player.softTimerMap[TIMER_ID]
+        val due = timer != null && player.softTimerMap.extractExpiry(timer) <= player.currentMapClock
+        // Resumed chops run before due timers; do not count a new stump's creation tick.
+        val ticks = REGROW_TICKS + if (due) 1 else 0
+        farming.store(player, patch, state.copy(phase = Phase.STUMP, regrowTicks = ticks))
+        if (timer == null) player.softTimer(TIMER, 1)
     }
 
-    internal fun regrow(player: Player, patch: PatchDef) {
-        val state = farming.stored(player, patch)
-        if (state.phase == Phase.STUMP) farming.store(player, patch, state.copy(phase = Phase.CHECKED))
-    }
-
-    internal fun regrowAll(player: Player) {
-        FarmingPatches.all.forEach { regrow(player, it) }
+    internal fun tick(player: Player) {
+        var pending = false
+        for (patch in TREE_PATCHES) {
+            val state = farming.stored(player, patch)
+            if (state.phase != Phase.STUMP) continue
+            if (state.regrowTicks <= 1) {
+                farming.store(player, patch, state.copy(phase = Phase.CHECKED, regrowTicks = 0))
+            } else {
+                // Countdown changes must not retransmit the unchanged patch art.
+                VarPlayerIntMapSetter.set(player, patch.varp, state.copy(regrowTicks = state.regrowTicks - 1).pack())
+                pending = true
+            }
+        }
+        if (!pending) player.clearSoftTimer(TIMER)
     }
 
     // TODO: how a stump saved at logout regrows is uncaptured; until then the countdown restarts.
     internal fun resume(player: Player) {
-        if (FarmingPatches.all.any { farming.stored(player, it).phase == Phase.STUMP }) {
-            player.softTimer(TIMER, REGROW_TICKS)
+        var pending = false
+        for (patch in TREE_PATCHES) {
+            val state = farming.stored(player, patch)
+            if (state.phase != Phase.STUMP) continue
+            VarPlayerIntMapSetter.set(player, patch.varp, state.copy(regrowTicks = REGROW_TICKS).pack())
+            pending = true
         }
+        if (pending) player.softTimer(TIMER, 1)
     }
 
     internal companion object {
@@ -51,6 +65,10 @@ class FarmingTreeStumps @Inject constructor(private val farming: FarmingService)
 
         // UNVERIFIED: stump regrowth delay is one sample, 16 ticks from chop to regrow (rev 226 capture)
         const val REGROW_TICKS = 16
+
+        private val TIMER_ID = TIMER.asRSCM(RSCMType.TIMER).toShort()
+
+        private val TREE_PATCHES = FarmingPatches.all.filter { it.kind == PatchKind.TREE }
     }
 }
 
@@ -59,10 +77,7 @@ class FarmingTreeStumpsScript @Inject constructor(private val stumps: FarmingTre
     override fun ScriptContext.startup() {
         FarmingTreeRoots.load()
         onPlayerLogin { stumps.resume(player) }
-        onPlayerSoftTimer(FarmingTreeStumps.TIMER) {
-            player.clearSoftTimer(FarmingTreeStumps.TIMER)
-            stumps.regrowAll(player)
-        }
+        onPlayerSoftTimer(FarmingTreeStumps.TIMER) { stumps.tick(player) }
     }
 }
 

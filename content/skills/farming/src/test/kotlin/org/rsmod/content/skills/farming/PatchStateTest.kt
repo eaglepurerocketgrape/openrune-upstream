@@ -37,6 +37,7 @@ class PatchStateTest {
                 compost = Compost.ULTRA,
                 produce = 15,
                 phase = Phase.STUMP,
+                regrowTicks = 16,
             )
         assertEquals(state, PatchState.unpack(state.pack()))
         assertEquals(PatchState(), PatchState.unpack(PatchState().pack()))
@@ -85,8 +86,8 @@ class PatchStateTest {
 
     @Test
     fun `out of range fields are clamped instead of corrupting neighbours`() {
-        val state = PatchState(cropIndex = 200, stage = 40, produce = 99)
-        assertEquals(PatchState(cropIndex = 127, stage = 15, produce = 15), PatchState.unpack(state.pack()))
+        val state = PatchState(cropIndex = 200, stage = 40, produce = 99, regrowTicks = 100)
+        assertEquals(PatchState(cropIndex = 127, stage = 15, produce = 15, regrowTicks = 63), PatchState.unpack(state.pack()))
     }
 
     @Test

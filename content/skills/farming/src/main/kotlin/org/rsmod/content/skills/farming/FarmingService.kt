@@ -373,8 +373,9 @@ constructor(
     /** Roots and the emptied patch commit together, only while the same stump still stands. */
     internal fun finishStumpDig(player: Player, patch: PatchDef, expected: PatchState, level: Int): StumpDig {
         val current = state(player, patch)
-        if (current != expected) {
-            val regrown = current == expected.copy(phase = Phase.CHECKED)
+        val unchanged = current.copy(regrowTicks = expected.regrowTicks)
+        if (unchanged != expected) {
+            val regrown = unchanged == expected.copy(phase = Phase.CHECKED)
             return if (regrown) StumpDig.REGROWN else StumpDig.CHANGED
         }
         val crop = checkNotNull(current.crop)

@@ -26,6 +26,7 @@ slayer_finisher_zygomite_items=65340
 slayer_leafy_ammo=65341
 slayer_leafy_spells=65342
 slayer_task_tips=65535
+slayer_superior_experience=64403
 
 [gamevals.param]
 slayer_task_id=65507

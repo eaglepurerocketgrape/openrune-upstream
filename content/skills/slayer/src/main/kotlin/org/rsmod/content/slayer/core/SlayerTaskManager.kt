@@ -14,6 +14,7 @@ import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.area.checker.isInWilderness
 import org.rsmod.api.config.SlayerTaskCredit
 import org.rsmod.api.config.refs.BaseParams
+import org.rsmod.api.enums.SlayerEnums.slayer_superior_experience
 import org.rsmod.api.player.events.PlayerSlayerEvents
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
@@ -229,6 +230,8 @@ object SlayerTaskManager {
     }
 
     fun slayerXpForKill(type: NpcServerType): Double {
+        slayer_superior_experience[type]?.let { return it / 10.0 }
+        check(!type.hasParam(BaseParams.slayer_superior_form)) { "Missing superior Slayer experience for ${type.id}" }
         val hpCap = min(type.hitpoints, SLAYER_XP_HP_CAP)
         val averageLevel = floor((type.attack + type.strength + type.defence + hpCap) / 4.0).toInt()
 

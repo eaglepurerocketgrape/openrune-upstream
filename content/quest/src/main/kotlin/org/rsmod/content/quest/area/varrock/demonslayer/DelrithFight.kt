@@ -8,6 +8,8 @@ import org.rsmod.api.death.NpcAttackValidateHook
 import org.rsmod.api.death.NpcAttackValidateResult
 import org.rsmod.api.npc.interact.AiPlayerInteractions
 import org.rsmod.api.npc.opPlayer2
+import org.rsmod.api.player.cinematic.Cinematic
+import org.rsmod.api.player.cinematic.MinimapState
 import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.output.CamShakeAxis
 import org.rsmod.api.player.protect.ProtectedAccess
@@ -91,6 +93,8 @@ constructor(
             player.coords = CoordGrid(tile)
             player.demonSlayerReturnTile = 0
             VarPlayerIntMapSetter.set(player, SEEN_SUMMONING, 0)
+            Cinematic.setHideToplevel(player, hide = false)
+            VarPlayerIntMapSetter.set(player, "varbit.minimap_state", MinimapState.Normal.varValue)
         }
         if (inTriggerRing(player.coords)) player.lastKnownNormalCoord = player.coords
     }
@@ -150,6 +154,8 @@ constructor(
         player.demonSlayerReturnTile = start.packed
         var finished = false
         try {
+            hideTopLevel()
+            closeTopLevelTabsLenient()
             delay(REGION_BUILD_TICKS)
             telejump(r[start])
             session.arrived = true
@@ -210,6 +216,8 @@ constructor(
                 chatNpcSpecific(DENATH_TITLE, DENATH, worried, "I've got to get out of here...")
             }
             VarPlayerIntMapSetter.set(player, SEEN_SUMMONING, 1)
+            showTopLevel()
+            openTopLevelTabs()
             minimapReset()
             camReset()
             denath.walk(r[DENATH_ESCAPE])
@@ -221,13 +229,17 @@ constructor(
             }
             finished = true
         } finally {
-            if (!finished && sessions[uuid] === session) {
-                telejump(start, TeleportType.Exempt)
+            if (!finished) {
+                showTopLevel()
+                openTopLevelTabs()
                 minimapReset()
                 camShakeResetAll()
                 camReset()
                 player.delay = player.processedMapClock
-                end(player)
+                if (sessions[uuid] === session) {
+                    telejump(start, TeleportType.Exempt)
+                    end(player)
+                }
             }
         }
     }

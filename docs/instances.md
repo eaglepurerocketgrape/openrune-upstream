@@ -312,11 +312,3 @@ onOpLoc3(row.enterObject) {
     mes("There are $count players in the public room.")
 }
 ```
-
-## Quest-owned regions
-
-Delrith's encounter retains its protected stone-circle region after summoning for
-the fight. Interrupting the summon returns the player to the static map and
-releases its NPCs and region protection; moving back into the circle permits a
-retry. Logout releases the encounter immediately, but preserves the saved return
-tile until login restores the player.

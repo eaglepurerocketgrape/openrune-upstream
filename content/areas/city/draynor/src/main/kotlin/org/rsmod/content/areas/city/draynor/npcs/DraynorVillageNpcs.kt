@@ -439,7 +439,6 @@ constructor(
             }
             return
         }
-        access.mes("You hand Ned 15 coins. Ned gives you a coil of rope.")
         mesbox("You hand Ned 15 coins. Ned gives you a coil of rope.")
         if (QuestRequirements.hasCompleted(player, FREMENNIK_ISLES)) nedConfession()
     }

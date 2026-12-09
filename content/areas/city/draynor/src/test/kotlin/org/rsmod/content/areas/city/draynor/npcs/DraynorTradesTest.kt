@@ -7,6 +7,7 @@ import io.mockk.mockk
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
+import net.rsprot.protocol.game.outgoing.misc.player.MessageGame
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -23,6 +24,7 @@ import org.rsmod.api.player.dialogue.align.TextAlignment
 import org.rsmod.api.player.events.interact.NpcEvents
 import org.rsmod.api.player.input.ResumePauseButtonInput
 import org.rsmod.api.player.interact.NpcInteractions
+import org.rsmod.api.player.output.ChatType
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessContextFactory
 import org.rsmod.api.shops.Shops
@@ -122,9 +124,18 @@ class DraynorTradesTest {
         }
     }
 
+    @Test
+    fun `rope receipt is logged once as a messagebox`() {
+        val f = Fixture(blue = false, coins = 100, leaves = 0, freeSlots = 1)
+        f.finish()
+        val receipts = f.client.messages.filterIsInstance<MessageGame>()
+            .filter { it.message == "You hand Ned 15 coins. Ned gives you a coil of rope." }
+        assertEquals(listOf(ChatType.Mesbox.id), receipts.map { it.type })
+    }
+
     private class Fixture(val blue: Boolean, coins: Int, leaves: Int, freeSlots: Int) {
         private val events = EventBus()
-        private val client = RecordingClient()
+        val client = RecordingClient()
         val coroutine = GameCoroutine("draynor-trade-test")
         private var result: Result<Unit>? = null
         private var options = emptyList<Int>().iterator()

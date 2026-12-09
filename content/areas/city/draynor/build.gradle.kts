@@ -16,4 +16,5 @@ dependencies {
     testImplementation(projects.api.registry)
     testImplementation(projects.api.invStorage)
     testImplementation(libs.mockk)
+    testImplementation(libs.rsprot.api)
 }

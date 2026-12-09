@@ -302,7 +302,9 @@ constructor(
         val amount = ((herblore - POWDER_LEVEL_OFFSET) / POWDER_LEVEL_STEP).coerceIn(1, MAX_POWDER_YIELD)
         invDel(inv, mushroom, 1)
         if (!inv.isFull()) invAdd(inv, powder, amount)
-        mes(message)
+        spam(message)
+        anim("seq.human_herbing_grind")
+        player.soundSynth("synth.grind")
     }
 
     private fun saltYield(miningLevel: Int): Int =

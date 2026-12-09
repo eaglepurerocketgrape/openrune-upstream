@@ -12,7 +12,9 @@ public class PlayerRegionProcessor @Inject constructor(
 ) {
     public fun process(player: Player) {
         player.assignRegionUid()
+        val coords = player.coords
         player.assignLastKnownNormalCoord()
+        if (player.coords != coords) player.assignRegionUid()
     }
 
     private fun Player.assignRegionUid() {

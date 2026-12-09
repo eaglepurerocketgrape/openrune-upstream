@@ -75,20 +75,19 @@ class GildedAltarEvents @Inject constructor(
             task.altar.coords,
         )
 
-        val xp = task.row.exp * 3.5
+        val consume = shouldConsumeBone(task)
+        if (consume && invDel(inv = inv, type = task.row.item.internalName).failure) {
+            return
+        }
+
+        // shortcut: no burner runtime; use unlit XP until chapel burners are implemented.
+        val xp = task.row.exp * if (task.chaos) 3.5 else 2.5
         statAdvance("stat.prayer", xp)
         val offered = PrayerSkillAction.Offered(task.row.item.internalName, 1, xp)
         publish(SkillingActionCompleteEvent(player, SkillingActionContext.Prayer(offered)))
 
-        if (shouldConsumeBone(task).not()) {
+        if (!consume) {
             mes("The Dark Lord spares your sacrifice, but rewards you for your efforts.")
-            return
-        }
-
-        val result = invDel(inv = inv, type = task.row.item.internalName)
-
-        if (result.failure) {
-            return
         }
     }
 

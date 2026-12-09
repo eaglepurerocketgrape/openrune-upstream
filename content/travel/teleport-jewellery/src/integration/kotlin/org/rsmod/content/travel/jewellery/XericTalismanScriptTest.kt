@@ -4,6 +4,12 @@ import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.util.Wearpos
+import net.rsprot.protocol.api.util.ZonePartialEnclosedCacheBuffer
+import net.rsprot.protocol.common.client.OldSchoolClientType
+import net.rsprot.protocol.game.outgoing.sound.SynthSound
+import net.rsprot.protocol.game.outgoing.zone.header.UpdateZonePartialEnclosed
+import net.rsprot.protocol.game.outgoing.zone.payload.SoundArea
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
@@ -11,7 +17,10 @@ import org.junit.jupiter.api.parallel.ExecutionMode
 import org.rsmod.api.player.events.interact.HeldSubOpEvent
 import org.rsmod.api.player.events.interact.HeldUEvents
 import org.rsmod.api.player.events.interact.WornObjEvents
+import org.rsmod.api.player.hook.ItemTeleportCaster
+import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.testing.GameTestState
+import org.rsmod.api.testing.capture.CaptureClient
 import org.rsmod.game.interact.HeldOp
 import org.rsmod.game.inv.InvObj
 import org.rsmod.map.CoordGrid
@@ -137,6 +146,64 @@ class XericTalismanScriptTest {
             advance(ticks = 3)
             assertEquals(destination, player.coords)
             assertEquals(charged(1), player.inv[3])
+        }
+    }
+
+    @Test
+    fun GameTestState.`held and worn casts broadcast the origin sound to nearby players`() {
+        for (worn in listOf(false, true)) runGameTest(XericTalismanScript::class) {
+            allocZoneCollision(START)
+            player.teleport(START)
+            val observer = registerPlayer(START.translate(1, 0))
+            advance()
+            player.clearAllInvs()
+            val container = if (worn) player.worn else player.inv
+            val slot = if (worn) Wearpos.Front.slot else 3
+            val obj = charged(2)
+            container[slot] = obj
+            player.withProtectedAccess {
+                if (worn) {
+                    eventBus.publish(this, WornObjEvents.Op2(slot, obj))
+                } else {
+                    eventBus.publish(this, HeldSubOpEvent(slot, obj, item(CHARGED), container, HeldOp.Op3, 0))
+                }
+            }
+            assertEquals(emptyList<SynthSound>(), client.filterIsInstance<SynthSound>())
+            advance()
+            assertEquals(START, player.coords)
+            val encoder = ZonePartialEnclosedCacheBuffer()
+            try {
+                val sound = SoundArea("synth.teleport_all".asRSCM(RSCMType.SYNTH), 0, 1, 10, 0, 0, 0)
+                val expected = encoder.computeZoneForClient(OldSchoolClientType.DESKTOP, listOf(sound))
+                val bytes = ByteArray(expected.readableBytes())
+                expected.getBytes(expected.readerIndex(), bytes)
+                for (recipient in listOf(player, observer)) {
+                    val packet = (recipient.client as CaptureClient).single<UpdateZonePartialEnclosed>()
+                    val received = ByteArray(packet.payload.readableBytes())
+                    packet.payload.getBytes(packet.payload.readerIndex(), received)
+                    assertArrayEquals(bytes, received)
+                }
+            } finally {
+                encoder.releaseBuffers()
+            }
+        }
+    }
+
+    @Test
+    fun GameTestState.`standard casts keep their player-only sound`() {
+        runInjectedGameTest(ItemTeleportCaster::class) { caster ->
+            allocZoneCollision(START)
+            player.teleport(START)
+            val observer = registerPlayer(START.translate(1, 0))
+            advance()
+            player.withProtectedAccess {
+                with(caster) { cast(TeleportType.Standard, START) }
+            }
+            assertEquals(SynthSound("synth.teleport_all".asRSCM(RSCMType.SYNTH), 1, 0), client.single<SynthSound>())
+            assertEquals(emptyList<SynthSound>(), (observer.client as CaptureClient).filterIsInstance<SynthSound>())
+            advance()
+            assertEquals(emptyList<UpdateZonePartialEnclosed>(), client.filterIsInstance<UpdateZonePartialEnclosed>())
+            assertEquals(emptyList<UpdateZonePartialEnclosed>(), (observer.client as CaptureClient).filterIsInstance<UpdateZonePartialEnclosed>())
         }
     }
 

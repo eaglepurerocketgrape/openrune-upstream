@@ -90,6 +90,7 @@ import org.rsmod.api.registry.obj.ObjRegistry
 import org.rsmod.api.registry.player.PlayerRegistry
 import org.rsmod.api.registry.region.RegionRegistry
 import org.rsmod.api.registry.zone.ZonePlayerActivityBitSet
+import org.rsmod.api.registry.zone.ZoneUpdateMap
 import org.rsmod.api.repo.controller.ControllerRepository
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.repo.npc.NpcRepository
@@ -878,6 +879,7 @@ constructor(
             bind(PlayerRegistry::class.java).`in`(Scopes.SINGLETON)
             bind(PlayerRepository::class.java).`in`(Scopes.SINGLETON)
             bind(ZonePlayerActivityBitSet::class.java).`in`(Scopes.SINGLETON)
+            bind(ZoneUpdateMap::class.java).`in`(Scopes.SINGLETON)
             bind(org.rsmod.game.entity.NpcList::class.java).`in`(Scopes.SINGLETON)
             bind(NpcRegistry::class.java).`in`(Scopes.SINGLETON)
             bind(NpcRepository::class.java).`in`(Scopes.SINGLETON)

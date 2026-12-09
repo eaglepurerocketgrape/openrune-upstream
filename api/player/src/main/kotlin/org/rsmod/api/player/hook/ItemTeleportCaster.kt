@@ -5,6 +5,7 @@ import jakarta.inject.Singleton
 import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.player.output.clearMapFlag
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.map.CoordGrid
 
 @Singleton
@@ -13,6 +14,7 @@ public class ItemTeleportCaster
 constructor(
     private val teleportValidator: PlayerTeleportValidator,
     private val areaChecker: AreaChecker,
+    private val world: WorldRepository,
 ) {
     public fun ProtectedAccess.canTeleport(type: TeleportType): Boolean {
         val denial = teleportValidator.validate(player, type, areaChecker)
@@ -36,7 +38,12 @@ constructor(
         actionDelay = mapClock + ACTION_DELAY
         anim(style.startAnim)
         spotanim(style.spotanim, height = style.spotanimHeight)
-        soundSynth(style.sound)
+        val soundRadius = style.soundRadius
+        if (soundRadius == null) {
+            soundSynth(style.sound)
+        } else {
+            world.soundArea(player.coords, style.sound, radius = soundRadius)
+        }
         delay(TELEPORT_DELAY)
         if (!canTeleport(type) || !commit()) {
             resetAnim()
@@ -64,6 +71,7 @@ public data class TeleportStyle(
     val spotanim: String,
     val spotanimHeight: Int,
     val sound: String,
+    val soundRadius: Int? = null,
 ) {
     public companion object {
         public val Standard: TeleportStyle =
@@ -82,6 +90,7 @@ public data class TeleportStyle(
                 spotanim = "spotanim.xeric_teleport_spotanim",
                 spotanimHeight = 0,
                 sound = "synth.teleport_all",
+                soundRadius = 10,
             )
     }
 }

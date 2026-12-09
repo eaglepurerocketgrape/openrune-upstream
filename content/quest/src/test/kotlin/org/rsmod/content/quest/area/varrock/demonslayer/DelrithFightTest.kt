@@ -70,7 +70,7 @@ import org.rsmod.routefinder.collision.CollisionFlagMap
 @Execution(ExecutionMode.SAME_THREAD)
 @ResourceLock("ServerCacheManager")
 class DelrithFightTest {
-    @Test fun `cancelling before arrival releases the session and allows another summon`() {
+    @Test fun `cancelling at entry releases the session and allows another summon`() {
         val f = Fixture()
         val region = f.summon()
         f.player.cancelActiveCoroutine()
@@ -320,6 +320,8 @@ class DelrithFightTest {
             assertPresentation(active = false)
             assertTabs(open = true)
             assertReleased(region)
+            processRegion()
+            assertTrue(sessions.isEmpty(), "Cancellation must not summon again without movement")
         }
 
         fun assertTabs(open: Boolean) = assertEquals(open, player.ui.containsOverlay("interface.inventory"))

@@ -14,7 +14,10 @@ public class PlayerRegionProcessor @Inject constructor(
         player.assignRegionUid()
         val coords = player.coords
         player.assignLastKnownNormalCoord()
-        if (player.coords != coords) player.assignRegionUid()
+        if (player.coords != coords) {
+            player.lastKnownNormalCoord = coords
+            player.assignRegionUid()
+        }
     }
 
     private fun Player.assignRegionUid() {

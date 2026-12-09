@@ -28,6 +28,14 @@ releasing it with `unregister`.
 
 Constants and helpers for content code: `org.rsmod.api.instances.region.OsrsInstancing`. Allocation is implemented in `RegionRegistry` (`api/registry`).
 
+### Coordinate-triggered entry
+
+A coordinate-change handler can enter a region on the triggering tick.
+`PlayerRegionProcessor` refreshes the region identity after a handler teleports
+the player, before the build-area update chooses a normal or instanced rebuild.
+The last normal coordinate remains the pre-handler tile, so returning there
+after cancellation does not count as another movement into the trigger.
+
 ---
 
 ## Quick mental model

@@ -68,7 +68,6 @@ constructor(
         val npcs = mutableListOf<Npc>()
         var delrith: Npc? = null
         var banishing = false
-        var arrived = false
     }
 
     private val sessions = HashMap<Long, Session>()
@@ -105,7 +104,7 @@ constructor(
         val uuid = player.uuid ?: return
         val session = sessions[uuid]
         if (session != null) {
-            if (session.arrived && !session.banishing) leaveIfOutside(player, session)
+            if (!session.banishing) leaveIfOutside(player, session)
             return
         }
         if (!player.canProcess || player.coords == lastKnownCoords) return
@@ -165,7 +164,6 @@ constructor(
             vars["varp.areasounds_override"] = 1
             maxDrawDistance(enabled = true)
             telejump(r[start])
-            session.arrived = true
 
             val wizards = WIZARDS.map { (type, tile) -> spawn(session, type, r[tile]) }
             val denath = spawn(session, DENATH, r[DENATH_TILE])
@@ -258,7 +256,7 @@ constructor(
             VarPlayerIntMapSetter.set(player, SEEN_SUMMONING, 1)
             restoreSummoning()
             // TODO(content): [verify:in_game] Resolve Denath's escape destination and removal.
-            npcRepo.del(denath, DENATH_ESCAPE_TICKS)
+            npcRepo.del(denath, Int.MAX_VALUE)
             session.npcs.remove(denath)
             for (npc in wizards + delrith) {
                 npc.defaultMode()
@@ -453,7 +451,6 @@ constructor(
         const val EXIT_RADIUS = 14
         const val SCENE_TICKS = 3000
         const val BANISH_TICKS = 16
-        const val DENATH_ESCAPE_TICKS = 6
 
         val WIZARDS =
             listOf(

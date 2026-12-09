@@ -12,4 +12,5 @@ dependencies {
     testImplementation(projects.api.invStorage)
     integrationImplementation(projects.api.invtx)
     integrationImplementation(projects.api.invStorage)
+    testImplementation(libs.rsprot.api)
 }

@@ -12,6 +12,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
@@ -42,8 +43,8 @@ class GemDropTableTest {
     }
 
     @Test
-    fun `talisman selection uses player region without changing the pool`() {
-        QuestRequirements.install(QuestRequirementPolicy(QuestRequirementMode.AssumeCompleted))
+    fun `unfinished Legends replaces the mega-rare slot without changing the pool`() {
+        QuestRequirements.install(QuestRequirementPolicy(QuestRequirementMode.RespectProgress))
         for (wealth in listOf(false, true)) {
             for (level in 0..3) {
                 for ((coords, talisman) in listOf(
@@ -67,13 +68,32 @@ class GemDropTableTest {
                     val args = killArgs(npcCoords)
                     val entries = gemDropTable.selectEntries(player, args)
                     assertEquals(if (wealth) 65 else 128, entries.last().rangeEnd)
+                    val replacement = entries.last().roll(player, args).toDropList().single()
+                    assertEquals(talisman, replacement.obj, "Player at $coords")
+                    assertEquals(1..1, replacement.count)
                     val talismanWeight = entries.sumOf { entry ->
                         val drops = entry.roll(player, args).toDropList()
                         if (drops.singleOrNull()?.obj == talisman) entry.weight.toInt() else 0
                     }
-                    assertEquals(3, talismanWeight)
+                    assertEquals(4, talismanWeight)
                 }
             }
+        }
+    }
+
+    @Test
+    fun `assumed and virtual Legends completion keep access to mega-rare loot`() {
+        for (policy in listOf(
+            QuestRequirementPolicy(QuestRequirementMode.AssumeCompleted),
+            QuestRequirementPolicy(QuestRequirementMode.VirtualCompletions, setOf("quest_legends")),
+        )) {
+            QuestRequirements.install(policy)
+            val player = player(false)
+            val args = killArgs(CoordGrid(3200, 9600))
+            val entries = gemDropTable.selectEntries(player, args)
+            assertEquals(128, entries.last().rangeEnd)
+            val drop = entries.last().roll(player, args).toDropList().single()
+            assertTrue(drop.isNothing || drop.obj in setOf("obj.rune_spear", "obj.dragonshield_a", "obj.dragon_spear"))
         }
     }
 

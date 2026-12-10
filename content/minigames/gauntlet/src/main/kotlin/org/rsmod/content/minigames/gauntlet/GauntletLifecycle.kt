@@ -1,10 +1,13 @@
 package org.rsmod.content.minigames.gauntlet
 
 import jakarta.inject.Inject
+import org.rsmod.annotations.InternalApi
 import org.rsmod.api.bossbar.plugin.BossHpBarScript
 import org.rsmod.api.instances.events.InstancePlayerLeaveEvent
 import org.rsmod.api.instances.events.instanceEventId
 import org.rsmod.api.player.protect.ProtectedAccessLauncher
+import org.rsmod.api.player.stat.hitpoints
+import org.rsmod.api.player.ui.ifClose
 import org.rsmod.api.player.ui.ifCloseOverlay
 import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onPlayerSoftTimer
@@ -22,10 +25,14 @@ constructor(
     private val bossHpBar: BossHpBarScript,
     private val hunllefFloor: HunllefFloor,
 ) : PluginScript() {
+    @OptIn(InternalApi::class)
     override fun ScriptContext.startup() {
         onPlayerSoftTimer(GauntletRuns.TIME_LIMIT_TIMER) {
             player.clearSoftTimer(GauntletRuns.TIME_LIMIT_TIMER)
-            protectedAccess.launch(player) { with(bossEntry) { begin() } }
+            if (player.hitpoints <= 0) return@onPlayerSoftTimer
+            // UNVERIFIED: Modal closure at preparation expiry (wiki description).
+            player.ifClose(eventBus)
+            protectedAccess.launchLenient(player) { with(bossEntry) { begin() } }
         }
         onEvent<InstancePlayerLeaveEvent>(instanceEventId(GauntletRuns.KEY)) {
             player.clearSoftTimer(GauntletRuns.TIME_LIMIT_TIMER)

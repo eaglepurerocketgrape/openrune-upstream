@@ -26,5 +26,10 @@ dependencies {
     implementation(projects.content.interfaces.collectionLog)
     implementation(projects.content.other.pets)
     implementation(projects.content.skills.utils)
+    implementation(projects.engine.annotations)
     integrationImplementation(libs.mockk)
+    integrationImplementation(libs.fastutil)
+    integrationImplementation(projects.api.bossHpBarPlugin)
+    integrationImplementation(projects.api.registry)
+    integrationImplementation(projects.engine.annotations)
 }

@@ -71,6 +71,9 @@ internal constructor(private val scenes: CotsScenes, private val tails: CotsTail
         onPlayerTimer(TailTimer) { tailTick() }
         onPlayerLogin {
             tails.stop(player)
+            if (stage(player) == CotsStage.Eavesdropping) {
+                VarPlayerIntMapSetter.set(player, "varbit.vmq1", CotsStage.Tailing)
+            }
             syncGuards(player)
         }
         onPlayerLogout { tails.stop(player) }
@@ -206,7 +209,13 @@ internal constructor(private val scenes: CotsScenes, private val tails: CotsTail
 
     internal suspend fun ProtectedAccess.finishTail() {
         setStage(CotsStage.Eavesdropping)
-        scenes.eavesdrop(this) { setStage(CotsStage.ReportToTobyn) }
+        try {
+            scenes.eavesdrop(this) { setStage(CotsStage.ReportToTobyn) }
+        } finally {
+            if (stage(player) == CotsStage.Eavesdropping) {
+                setStage(CotsStage.Tailing)
+            }
+        }
     }
 
     private suspend fun ProtectedAccess.talkToAlina(npc: Npc) {

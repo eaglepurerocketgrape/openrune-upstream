@@ -6,8 +6,6 @@ import org.rsmod.api.droptable.DropRollItem
 import org.rsmod.api.droptable.dropRollable
 import org.rsmod.api.droptable.ringNothing
 import org.rsmod.content.drops.hasCompletedQuest
-import org.rsmod.content.drops.isOverworld
-import org.rsmod.content.drops.isUnderground
 import org.rsmod.game.entity.Player
 
 public val gemDropTable: RSWeightedTable<Player, DropRollItem> = rsWeightedTable {
@@ -16,18 +14,23 @@ public val gemDropTable: RSWeightedTable<Player, DropRollItem> = rsWeightedTable
     32 weight DropRollItem("obj.uncut_sapphire", 1)
     16 weight DropRollItem("obj.uncut_emerald", 1)
     8 weight DropRollItem("obj.uncut_ruby", 1)
+    // UNVERIFIED: chaos talisman region bounds (wiki description)
     3 weight dropRollable(
         DropRollItem(
             "obj.chaos_talisman",
             1,
-            killCondition = { _, npc, _ -> npc.coords.isUnderground() },
+            killCondition = { player, _, areaChecker ->
+                areaChecker.inArea("area.gem_drop_table_chaos_talisman", player.coords)
+            },
         ),
     )
     3 weight dropRollable(
         DropRollItem(
             "obj.nature_talisman",
             1,
-            killCondition = { _, npc, _ -> npc.coords.isOverworld() },
+            killCondition = { player, _, areaChecker ->
+                !areaChecker.inArea("area.gem_drop_table_chaos_talisman", player.coords)
+            },
         ),
     )
     2 weight DropRollItem("obj.uncut_diamond", 1)
@@ -43,7 +46,9 @@ public val gemDropTable: RSWeightedTable<Player, DropRollItem> = rsWeightedTable
             "obj.chaos_talisman",
             1,
             condition = { player -> !player.hasCompletedQuest("quest_legends") },
-            killCondition = { _, npc, _ -> npc.coords.isUnderground() },
+            killCondition = { player, _, areaChecker ->
+                areaChecker.inArea("area.gem_drop_table_chaos_talisman", player.coords)
+            },
         ),
     )
     1 weight dropRollable(
@@ -51,7 +56,9 @@ public val gemDropTable: RSWeightedTable<Player, DropRollItem> = rsWeightedTable
             "obj.nature_talisman",
             1,
             condition = { player -> !player.hasCompletedQuest("quest_legends") },
-            killCondition = { _, npc, _ -> npc.coords.isOverworld() },
+            killCondition = { player, _, areaChecker ->
+                !areaChecker.inArea("area.gem_drop_table_chaos_talisman", player.coords)
+            },
         ),
     )
 }

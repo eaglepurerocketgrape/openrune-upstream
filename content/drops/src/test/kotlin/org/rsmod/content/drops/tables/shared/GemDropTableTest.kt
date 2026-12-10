@@ -1,23 +1,38 @@
 package org.rsmod.content.drops.tables.shared
 
+import dev.openrune.ServerCacheManager
+import dev.openrune.cache.MAPS
+import dev.openrune.map.area.MapAreaDecoder
+import dev.openrune.map.area.MapAreaDefinitions
+import dev.openrune.map.util.InlineByteBuf
 import dtx.core.ArgMap
 import io.mockk.every
 import io.mockk.mockk
+import java.nio.file.Files
+import java.nio.file.Path
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.parallel.Execution
+import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.droptable.KillRollContext
 import org.rsmod.api.droptable.toDropList
+import org.rsmod.api.registry.region.RegionRegistry
 import org.rsmod.content.quest.manager.QuestRequirementMode
 import org.rsmod.content.quest.manager.QuestRequirementPolicy
 import org.rsmod.content.quest.manager.QuestRequirements
+import org.rsmod.game.area.AreaIndex
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.map.CoordGrid
+import org.rsmod.map.square.MapSquareKey
 
+@Execution(ExecutionMode.SAME_THREAD)
+@ResourceLock("ServerCacheManager")
 @ResourceLock("QuestRequirements")
 class GemDropTableTest {
     private val previous = QuestRequirements.activePolicy()
@@ -31,19 +46,37 @@ class GemDropTableTest {
     fun `unfinished Legends replaces the mega-rare slot without changing the pool`() {
         QuestRequirements.install(QuestRequirementPolicy(QuestRequirementMode.RespectProgress))
         for (wealth in listOf(false, true)) {
-            for ((z, talisman) in listOf(3200 to "obj.nature_talisman", 9600 to "obj.chaos_talisman")) {
-                val player = player(wealth)
-                val args = killArgs(z)
-                val entries = gemDropTable.selectEntries(player, args)
-                assertEquals(if (wealth) 65 else 128, entries.last().rangeEnd)
-                val replacement = entries.last().roll(player, args).toDropList().single()
-                assertEquals(talisman, replacement.obj)
-                assertEquals(1..1, replacement.count)
-                val talismanWeight = entries.sumOf { entry ->
-                    val drops = entry.roll(player, args).toDropList()
-                    if (drops.singleOrNull()?.obj == talisman) entry.weight.toInt() else 0
+            for (level in 0..3) {
+                for ((coords, talisman) in listOf(
+                    CoordGrid(3200, 3200, level) to "obj.nature_talisman",
+                    CoordGrid(1650, 10050, level) to "obj.nature_talisman",
+                    CoordGrid(1920, 9474, level) to "obj.chaos_talisman",
+                    CoordGrid(3903, 9474, level) to "obj.chaos_talisman",
+                    CoordGrid(1920, 11263, level) to "obj.chaos_talisman",
+                    CoordGrid(3903, 11263, level) to "obj.chaos_talisman",
+                    CoordGrid(1919, 10050, level) to "obj.nature_talisman",
+                    CoordGrid(3904, 10050, level) to "obj.nature_talisman",
+                    CoordGrid(3200, 9473, level) to "obj.nature_talisman",
+                    CoordGrid(3200, 11264, level) to "obj.nature_talisman",
+                )) {
+                    val player = player(wealth, coords)
+                    val npcCoords = if (talisman == "obj.chaos_talisman") {
+                        CoordGrid(3200, 3200)
+                    } else {
+                        CoordGrid(3200, 9600)
+                    }
+                    val args = killArgs(npcCoords)
+                    val entries = gemDropTable.selectEntries(player, args)
+                    assertEquals(if (wealth) 65 else 128, entries.last().rangeEnd)
+                    val replacement = entries.last().roll(player, args).toDropList().single()
+                    assertEquals(talisman, replacement.obj, "Player at $coords")
+                    assertEquals(1..1, replacement.count)
+                    val talismanWeight = entries.sumOf { entry ->
+                        val drops = entry.roll(player, args).toDropList()
+                        if (drops.singleOrNull()?.obj == talisman) entry.weight.toInt() else 0
+                    }
+                    assertEquals(4, talismanWeight)
                 }
-                assertEquals(4, talismanWeight)
             }
         }
     }
@@ -56,7 +89,7 @@ class GemDropTableTest {
         )) {
             QuestRequirements.install(policy)
             val player = player(false)
-            val args = killArgs(3200)
+            val args = killArgs(CoordGrid(3200, 9600))
             val entries = gemDropTable.selectEntries(player, args)
             assertEquals(128, entries.last().rangeEnd)
             val drop = entries.last().roll(player, args).toDropList().single()
@@ -64,15 +97,40 @@ class GemDropTableTest {
         }
     }
 
-    private fun player(wealth: Boolean): Player = mockk<Player>(relaxed = true).also {
+    private fun player(wealth: Boolean, coords: CoordGrid = CoordGrid(3200, 3200)): Player = mockk<Player>(relaxed = true).also {
+        every { it.coords } returns coords
         every { "obj.ring_of_wealth" in it.worn } returns wealth
         every { "obj.ring_of_wealth_i" in it.worn } returns false
     }
 
-    private fun killArgs(z: Int): ArgMap = ArgMap().apply {
+    private fun killArgs(npcCoords: CoordGrid): ArgMap = ArgMap().apply {
         this[KillRollContext.npc] = mockk<Npc>().also {
-            every { it.coords } returns CoordGrid(3200, z)
+            every { it.coords } returns npcCoords
         }
-        this[KillRollContext.areaChecker] = mockk<AreaChecker>()
+        this[KillRollContext.areaChecker] = AREA_CHECKER
+    }
+
+    private companion object {
+        lateinit var AREA_CHECKER: AreaChecker
+
+        @JvmStatic
+        @BeforeAll
+        fun cache() {
+            val revision = Files.readAllLines(Path.of("game.yml"))
+                .first { it.startsWith("revision:") }
+                .substringAfter(':').trim().substringBefore('.').toInt()
+            val index = AreaIndex()
+            val cache = ServerCacheManager.init(revision)
+            try {
+                for (square in cache.archives(MAPS)) {
+                    val bytes = cache.data(MAPS, square, 7) ?: continue
+                    val key = MapSquareKey(square shr 8, square and 0xFF)
+                    MapAreaDefinitions.putAreas(index, key, MapAreaDecoder.decode(InlineByteBuf(bytes)))
+                }
+            } finally {
+                cache.close()
+            }
+            AREA_CHECKER = AreaChecker(mockk<RegionRegistry>(), index)
+        }
     }
 }

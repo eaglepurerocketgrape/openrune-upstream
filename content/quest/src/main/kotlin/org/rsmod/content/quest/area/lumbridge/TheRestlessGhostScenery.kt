@@ -169,6 +169,7 @@ internal class TheRestlessGhostScenery(
         try {
             cutscene.release(this)
         } finally {
+            // UNVERIFIED: Interrupted-release reward presentation (wiki description).
             quest.completeDeferredQuest(this, RESTLESS_GHOST_REWARDS_PENDING)
         }
 

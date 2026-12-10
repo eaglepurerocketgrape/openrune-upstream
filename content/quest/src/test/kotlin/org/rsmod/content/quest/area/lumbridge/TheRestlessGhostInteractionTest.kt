@@ -5,8 +5,11 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.types.InventoryServerType
 import dev.openrune.types.varp.VarpLifetime
 import dev.openrune.util.Wearpos
+import io.mockk.every
+import io.mockk.mockk
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.startCoroutine
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.*
@@ -34,6 +37,7 @@ import org.rsmod.api.player.interact.LocTInteractions
 import org.rsmod.api.player.interact.LocUInteractions
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessContextFactory
+import org.rsmod.api.player.protect.ProtectedAccessLauncher
 import org.rsmod.api.player.protect.clearPendingAction
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.registry.controller.ControllerRegistry
@@ -66,6 +70,7 @@ import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
+import org.rsmod.game.entity.player.SessionStateEvent
 import org.rsmod.game.entity.util.EntityFaceAngle
 import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.inv.InvObj
@@ -211,6 +216,8 @@ class TheRestlessGhostInteractionTest {
         assertEquals(0, f.player.inv.count("obj.ghostskull"))
         assertEquals(TheRestlessGhostStage.Complete, f.player.vars["varp.prieststart"])
         assertEquals(1, f.player.vars["varbit.restless_ghost_coffin_var"])
+        assertEquals(ReleaseScene.ReturnTile.packed, f.player.restlessGhostReturnTile)
+        assertEquals(1, f.player.vars[RESTLESS_GHOST_REWARDS_PENDING])
         assertEquals(0, f.player.vars["varp.qp"])
         assertEquals(0, f.player.statMap.getXP("stat.prayer"))
         assertFalse(f.player.ui.containsModal("interface.questscroll"))
@@ -247,6 +254,8 @@ class TheRestlessGhostInteractionTest {
             val f = Fixture(TheRestlessGhostStage.SkullFound)
             f.useSkull("loc.openghostcoffin")
             repeat(ticks) { f.tick() }
+            assertEquals(0, f.player.vars["varp.qp"])
+            assertEquals(0, f.player.statMap.getXP("stat.prayer"))
             f.cancel()
             assertEquals(TheRestlessGhostStage.Complete, f.quest.getQuestStage(f.player))
             assertEquals(0, f.player.inv.count("obj.ghostskull"))
@@ -272,15 +281,20 @@ class TheRestlessGhostInteractionTest {
         f.cancel()
         val restored = Fixture()
         restored.player.vars.backing.putAll(saved)
-        restoreRestlessGhostLogin(restored.player)
+        restored.player.coords = CoordGrid(2000, 8000)
         assertEquals(TheRestlessGhostStage.Complete, restored.quest.getQuestStage(restored.player))
         assertEquals(1, restored.player.vars[RESTLESS_GHOST_REWARDS_PENDING])
         assertEquals(0, restored.player.vars["varp.qp"])
-        assertTrue(restored.quest.completeDeferredQuest(restored.access(), RESTLESS_GHOST_REWARDS_PENDING))
+        restored.login()
+        assertEquals(ReleaseScene.ReturnTile, restored.player.coords)
+        assertEquals(0, restored.player.restlessGhostReturnTile)
+        assertTrue(restored.player.ui.containsModal("interface.questscroll"))
         assertEquals(1, restored.player.vars["varp.qp"])
         assertEquals(1125, restored.player.statMap.getXP("stat.prayer"))
         assertEquals(0, restored.player.vars[RESTLESS_GHOST_REWARDS_PENDING])
-        assertFalse(restored.quest.completeDeferredQuest(restored.access(), RESTLESS_GHOST_REWARDS_PENDING))
+        restored.login()
+        assertEquals(1, restored.player.vars["varp.qp"])
+        assertEquals(1125, restored.player.statMap.getXP("stat.prayer"))
         assertEquals(1, restored.player.vars["varbit.quests_completed_count"])
     }
 
@@ -404,6 +418,21 @@ class TheRestlessGhostInteractionTest {
             dispatch(NpcEvents.Op1(npc))
         }
 
+        fun login() {
+            val loginEvents = EventBus()
+            val factory = mockk<ProtectedAccessContextFactory>()
+            every { factory.create() } returns context
+            val plugin = TheRestlessGhost(
+                RegionRepository(regions), npcRepo, mockk(), mockk(),
+                AiPlayerInteractions(loginEvents, PlayerList()), ProtectedAccessLauncher(factory),
+            )
+            with(plugin) {
+                ScriptContext(loginEvents, CheatCommandMap(), EngineQueueCache()).startup()
+            }
+            loginEvents.publish(SessionStateEvent.PrepareLogin(player))
+            loginEvents.publish(SessionStateEvent.Login(player))
+        }
+
         fun timer(symbol: String) {
             events.publish(PlayerTimerEvent.Soft(player, symbol.asRSCM()))
         }
@@ -430,6 +459,7 @@ class TheRestlessGhostInteractionTest {
         fun cancel() {
             assertTrue(coroutine.isSuspended)
             coroutine.cancel()
+            assertTrue(result?.exceptionOrNull() is CancellationException)
         }
 
         fun tick() {

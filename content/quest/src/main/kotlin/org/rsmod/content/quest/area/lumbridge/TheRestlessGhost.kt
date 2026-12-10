@@ -50,6 +50,7 @@ constructor(
         with(dialogue) { register() }
         with(scenery) { register() }
         with(cutscene) { register() }
+        // UNVERIFIED: Reward presentation after a disconnected release (wiki description).
         onPlayerLogin {
             if (player.vars[RESTLESS_GHOST_REWARDS_PENDING] != 0) {
                 protectedAccess.launch(player) {

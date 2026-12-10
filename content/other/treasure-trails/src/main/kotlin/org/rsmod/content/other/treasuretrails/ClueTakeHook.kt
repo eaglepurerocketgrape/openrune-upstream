@@ -25,6 +25,13 @@ class ClueTakeHook : PlayerObjTakeValidateHook {
         return null
     }
 
+    override fun onTake(player: Player, obj: Obj, objType: ItemServerType) {
+        if (obj.isPlayerDrop) return
+        val difficulty =
+            TrailTiers.clueDifficulty(objType) ?: TrailTiers.boxDifficulty(objType) ?: return
+        TrailFlow.resetTrail(player, TrailTiers.tier(difficulty))
+    }
+
     internal companion object {
         const val ALREADY_HAVE_CLUE = "You already have a clue scroll of this tier."
         const val BOX_REFUSES = "The clue box refuses to open - you already have a clue."

@@ -19,5 +19,6 @@ dependencies {
     implementation(projects.content.quest)
     testImplementation(projects.api.invPlugin)
     testImplementation(projects.api.invStorage)
+    testImplementation(projects.api.objPlugin)
     testImplementation(projects.api.registry)
 }

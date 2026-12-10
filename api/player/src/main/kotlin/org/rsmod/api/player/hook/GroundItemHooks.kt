@@ -42,6 +42,8 @@ public fun interface PlayerObjTakeValidateHook {
      * @return A denial message if the pickup should be blocked, or `null` if allowed.
      */
     public fun validateTake(player: Player, obj: Obj, objType: ItemServerType): String?
+
+    public fun onTake(player: Player, obj: Obj, objType: ItemServerType) {}
 }
 
 public class GroundItemDropResolver
@@ -73,5 +75,11 @@ constructor(private val hooks: Set<@JvmSuppressWildcards PlayerObjTakeValidateHo
             }
         }
         return null
+    }
+
+    public fun onTake(player: Player, obj: Obj, objType: ItemServerType) {
+        for (hook in hooks) {
+            hook.onTake(player, obj, objType)
+        }
     }
 }

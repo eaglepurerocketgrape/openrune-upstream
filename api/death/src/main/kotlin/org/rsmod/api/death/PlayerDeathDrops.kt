@@ -231,6 +231,7 @@ constructor(
                 effectiveReceiver != null -> Obj.fromOwner(effectiveReceiver, coords, item)
                 else -> Obj.fromServer(mapClock, coords, item)
             }
+        obj.isPlayerDrop = true
         objRepo.add(obj, dropParams.duration, dropParams.reveal)
     }
 

@@ -36,6 +36,7 @@ public class Obj(
     public val creationCycle: Int,
     public val receiverId: Long,
     public val ownerId: Long = NULL_OBSERVER_ID,
+    public var isPlayerDrop: Boolean = false,
 ) {
     public val x: Int
         get() = coords.x
@@ -182,6 +183,7 @@ public class Obj(
                 creationCycle = killer.currentMapClock,
                 receiverId = killer.observerId(),
                 ownerId = target.observerId(),
+                isPlayerDrop = true,
             )
         }
 

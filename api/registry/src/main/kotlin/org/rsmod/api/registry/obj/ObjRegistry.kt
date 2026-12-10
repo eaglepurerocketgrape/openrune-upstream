@@ -33,6 +33,7 @@ public class ObjRegistry @Inject constructor(private val updates: ZoneUpdateMap)
         if (merge != null) {
             val oldCount = merge.count
             merge.change(merge.count + obj.count)
+            merge.isPlayerDrop = merge.isPlayerDrop && obj.isPlayerDrop
             updates.objCount(merge, merge.count, oldCount)
             return ObjRegistryResult.Add.Merge(merge)
         }
@@ -111,7 +112,7 @@ public class ObjRegistry @Inject constructor(private val updates: ZoneUpdateMap)
     }
 
     private fun Obj.singleCopy(): Obj =
-        Obj(coords, entity.copy(count = 1), creationCycle, receiverId, ownerId).also {
+        Obj(coords, entity.copy(count = 1), creationCycle, receiverId, ownerId, isPlayerDrop).also {
             it.copyTimers(this)
         }
 

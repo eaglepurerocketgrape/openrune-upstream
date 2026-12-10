@@ -546,7 +546,15 @@ constructor(
         val observer = observerUUID ?: error("`observerUUID` not set for player: $this")
         val entity =
             ObjEntity(id = invObj.id, count = transaction.completed(), scope = ObjScope.Private.id)
-        val obj = Obj(coords, entity, currentMapClock, observer, ownerId = observer)
+        val obj =
+            Obj(
+                coords,
+                entity,
+                currentMapClock,
+                observer,
+                ownerId = observer,
+                isPlayerDrop = true,
+            )
         val dropped = repo.add(obj, dropParams.duration, dropParams.reveal)
         if (!dropped) {
             return false

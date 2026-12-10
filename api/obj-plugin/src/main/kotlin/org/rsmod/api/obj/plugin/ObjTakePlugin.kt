@@ -1,6 +1,7 @@
 package org.rsmod.api.obj.plugin
 
 import dev.openrune.ServerCacheManager
+import dev.openrune.types.ItemServerType
 import jakarta.inject.Inject
 import org.rsmod.api.config.Constants
 import org.rsmod.api.invtx.invAdd
@@ -39,21 +40,21 @@ constructor(
         }
         player.resetAnim()
         if (player.coords != obj.coords) {
-            takeFar(obj)
+            takeFar(obj, type)
         } else {
             soundSynth("synth.pick2")
-            player.takeClose(obj)
+            player.takeClose(obj, type)
         }
     }
 
-    private suspend fun ProtectedAccess.takeFar(obj: Obj) {
+    private suspend fun ProtectedAccess.takeFar(obj: Obj, type: ItemServerType) {
         delay(1)
         anim("seq.human_pickuptable")
         soundSynth("synth.pick2")
-        player.takeClose(obj)
+        player.takeClose(obj, type)
     }
 
-    private fun Player.takeClose(obj: Obj) {
+    private fun Player.takeClose(obj: Obj, type: ItemServerType) {
         val take = transaction(obj)
         if (take.failure) {
             mes(Constants.dm_take_invspace)
@@ -64,6 +65,7 @@ constructor(
             return
         }
         take.commitAll()
+        takeValidator.onTake(this, obj, type)
     }
 
     private fun Player.hasInvSpace(obj: Obj): Boolean = transaction(obj).success

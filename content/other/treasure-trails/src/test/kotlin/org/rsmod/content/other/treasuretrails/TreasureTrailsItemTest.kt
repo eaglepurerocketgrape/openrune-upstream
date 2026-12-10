@@ -1,5 +1,7 @@
 package org.rsmod.content.other.treasuretrails
 
+import com.google.inject.Guice
+import com.google.inject.Module
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.util.Wearpos
@@ -22,19 +24,26 @@ import org.rsmod.annotations.InternalApi
 import org.rsmod.api.death.NpcDeathKillContext
 import org.rsmod.api.inv.storage.PlayerItemStorage
 import org.rsmod.api.invtx.InvTransactionsScript
+import org.rsmod.api.invtx.invTransfer
 import org.rsmod.api.market.MarketPrices
 import org.rsmod.api.music.MusicRepository
 import org.rsmod.api.npc.interact.AiPlayerInteractions
+import org.rsmod.api.obj.plugin.ObjTakePlugin
 import org.rsmod.api.player.bonus.WornBonuses
 import org.rsmod.api.player.dialogue.align.TextAlignment
+import org.rsmod.api.player.events.interact.ObjDefaultEvents
+import org.rsmod.api.player.hook.GroundItemDropResolver
+import org.rsmod.api.player.hook.PlayerObjTakeValidator
 import org.rsmod.api.player.input.ResumePCountDialogInput
 import org.rsmod.api.player.input.ResumePauseButtonInput
+import org.rsmod.api.player.interact.HeldInteractions
 import org.rsmod.api.player.interact.NpcInteractions
 import org.rsmod.api.player.interact.WornInteractions
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessContextFactory
 import org.rsmod.api.player.protect.clearPendingAction
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
+import org.rsmod.api.player.worn.HeldEquipOp
 import org.rsmod.api.player.worn.WornUnequipOp
 import org.rsmod.api.random.DefaultGameRandom
 import org.rsmod.api.registry.npc.NpcRegistry
@@ -65,6 +74,7 @@ import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.InvVirtualStorageHolder
 import org.rsmod.game.inv.Inventory
+import org.rsmod.game.obj.Obj
 import org.rsmod.game.queue.EngineQueueCache
 import org.rsmod.game.region.Region
 import org.rsmod.game.region.zone.RegionZoneCopy
@@ -730,15 +740,155 @@ class TreasureTrailsItemTest {
         assertEquals(1, f.player.inv.count(MasterParts.partObjs[0]))
     }
 
+    @Test
+    fun `a manually dropped clue keeps its trail progress when picked up again`() {
+        val f = Fixture(EASY)
+        f.takePlugin()
+        f.player.inv[3] = InvObj(f.clue, 1)
+        f.setTrail(length = 3, progress = 1)
+
+        f.drop(3)
+        assertEquals(0, f.player.inv.count(f.clue))
+        val dropped = f.objRepo.findAll(f.player.coords).single { it.type == f.clue.asRSCM() }
+
+        f.take(dropped)
+        assertEquals(1, f.player.inv.count(f.clue))
+        assertEquals(0, f.groundCount(f.clue))
+        f.assertTrail(length = 3, progress = 1)
+    }
+
+    @Test
+    fun `a newly spawned clue resets the trail when it is picked up`() {
+        val f = Fixture(EASY)
+        f.takePlugin()
+        f.setTrail(length = 3, progress = 1)
+        val loot = f.loot(f.clue)
+
+        f.take(loot)
+        assertEquals(1, f.player.inv.count(f.clue))
+        assertEquals(0, f.groundCount(f.clue))
+        f.assertTrail(length = 0, progress = 0)
+    }
+
+    @Test
+    fun `a newly spawned scroll box resets the trail when it is picked up`() {
+        val f = Fixture(EASY)
+        f.takePlugin()
+        f.setTrail(length = 3, progress = 1)
+        val loot = f.loot(f.box)
+
+        f.take(loot)
+        assertEquals(1, f.player.inv.count(f.box))
+        assertEquals(0, f.groundCount(f.box))
+        f.assertTrail(length = 0, progress = 0)
+    }
+
+    @Test
+    fun `banking a clue and withdrawing it keeps its trail progress`() {
+        val f = Fixture(EASY)
+        f.takePlugin()
+        f.player.inv[3] = InvObj(f.clue, 1)
+        f.setTrail(length = 3, progress = 1)
+
+        assertTrue(f.player.invTransfer(f.player.inv, 3, 1, f.bank).success)
+        assertEquals(0, f.player.inv.count(f.clue))
+        assertEquals(1, f.bank.count(f.clue))
+
+        assertTrue(f.player.invTransfer(f.bank, 0, 1, f.player.inv).success)
+        assertEquals(1, f.player.inv.count(f.clue))
+        assertEquals(0, f.bank.count(f.clue))
+        f.assertTrail(length = 3, progress = 1)
+    }
+
+    @Test
+    fun `a pickup with a full inventory leaves the clue and the trail untouched`() {
+        val f = Fixture(EASY)
+        f.takePlugin()
+        for (slot in 0 until 28) f.player.inv[slot] = InvObj(FILLER, 1)
+        f.setTrail(length = 3, progress = 1)
+        val loot = f.loot(f.clue)
+
+        f.take(loot)
+        assertEquals(0, f.player.inv.count(f.clue))
+        assertEquals(1, f.groundCount(f.clue))
+        f.assertTrail(length = 3, progress = 1)
+    }
+
+    @Test
+    fun `a pickup of a clue already gone from the floor leaves the trail untouched`() {
+        val f = Fixture(EASY)
+        f.takePlugin()
+        f.setTrail(length = 3, progress = 1)
+        val loot = f.loot(f.clue)
+        assertTrue(f.objRepo.del(loot))
+
+        f.take(loot)
+        assertEquals(0, f.player.inv.count(f.clue))
+        assertEquals(0, f.groundCount(f.clue))
+        f.assertTrail(length = 3, progress = 1)
+    }
+
+    @Test
+    fun `a manually dropped box stack keeps its trail progress when picked up again`() {
+        val f = Fixture(EASY)
+        f.takePlugin()
+        f.player.inv[0] = InvObj(f.box, 2)
+        f.setTrail(length = 3, progress = 1)
+
+        f.drop(0)
+        val dropped = f.objRepo.findAll(f.player.coords).filter { it.type == f.box.asRSCM() }.toList()
+        assertEquals(2, dropped.sumOf { it.count })
+
+        dropped.forEach { f.take(it) }
+        assertEquals(2, f.player.inv.count(f.box))
+        assertEquals(0, f.groundCount(f.box))
+        f.assertTrail(length = 3, progress = 1)
+    }
+
+    @Test
+    fun `a manually dropped box mixed with a newly spawned box resets the trail`() {
+        val f = Fixture(EASY)
+        f.takePlugin()
+        f.player.inv[0] = InvObj(f.box, 1)
+        f.setTrail(length = 3, progress = 1)
+
+        f.drop(0)
+        f.loot(f.box)
+        val onFloor = f.objRepo.findAll(f.player.coords).filter { it.type == f.box.asRSCM() }.toList()
+        assertEquals(2, onFloor.sumOf { it.count })
+
+        onFloor.forEach { f.take(it) }
+        assertEquals(2, f.player.inv.count(f.box))
+        assertEquals(0, f.groundCount(f.box))
+        f.assertTrail(length = 0, progress = 0)
+    }
+
+    @Test
+    fun `clicking the same spawned clue twice gives one clue and resets only once`() {
+        val f = Fixture(EASY)
+        f.takePlugin()
+        f.setTrail(length = 3, progress = 1)
+        val loot = f.loot(f.clue)
+
+        f.take(loot)
+        f.assertTrail(length = 0, progress = 0)
+        f.setTrail(length = 3, progress = 1)
+
+        f.take(loot)
+        assertEquals(1, f.player.inv.count(f.clue))
+        assertEquals(0, f.groundCount(f.clue))
+        f.assertTrail(length = 3, progress = 1)
+    }
+
     private class Fixture(difficulty: Int = TrailTiers.BEGINNER) {
         val tier: TrailTierRow = TrailTiers.tier(difficulty)
         val clue: String
-            get() = checkNotNull(tier.clueObj).symbol()
+            get() = (tier.clueObj ?: TrailTiers.clueObjs(tier.difficulty).first()).symbol()
 
         val box = tier.boxObj.symbol()
         var countAnswer = 0
         val random = DefaultGameRandom(seed = 7L)
-        private val events = EventBus()
+        val events = EventBus()
         private val client = RecordingClient()
         private val coroutine = GameCoroutine("treasure-trails-test")
         private var result: Result<Unit>? = null
@@ -750,6 +900,7 @@ class TreasureTrailsItemTest {
                     getAlignment = { TextAlignment() },
                     getNpcInteractions = { NpcInteractions(events) },
                     getWornInteractions = { WornInteractions(events, WornUnequipOp(events), noPrices) },
+                    getHeldInteractions = { held },
                 )
 
         @OptIn(InternalApi::class)
@@ -774,6 +925,15 @@ class TreasureTrailsItemTest {
         private val noPrices = object : MarketPrices {
             override fun get(type: dev.openrune.types.ItemServerType): Int? = null
         }
+        private val held =
+            Guice.createInjector(Module { binder ->
+                binder.bind(EventBus::class.java).toInstance(events)
+                binder.bind(ObjRepository::class.java).toInstance(objRepo)
+                binder.bind(MarketPrices::class.java).toInstance(noPrices)
+                binder.bind(GroundItemDropResolver::class.java)
+                    .toInstance(GroundItemDropResolver(emptySet()))
+                binder.bind(HeldEquipOp::class.java).toInstance(HeldEquipOp(events, emptySet()))
+            }).getInstance(HeldInteractions::class.java)
         private val rewards = TrailRewards(objRepo, noPrices)
         private val npcs = NpcList()
         private val collision = CollisionFlagMap()
@@ -811,6 +971,32 @@ class TreasureTrailsItemTest {
         fun completed(): Int = player.vars[TrailTiers.varp(tier.completedVarp)]
 
         fun openCasket() = with(rewards) { access().openCasket(tier) }
+
+        fun takePlugin() {
+            val plugin = ObjTakePlugin(objRepo, PlayerObjTakeValidator(setOf(ClueTakeHook())))
+            with(plugin) { ScriptContext(events, CheatCommandMap(), EngineQueueCache()).startup() }
+        }
+
+        fun take(obj: Obj) = run { events.publish(this, ObjDefaultEvents.Op3(obj)) }
+
+        fun drop(slot: Int) = run { opHeld5(slot) }
+
+        fun loot(obj: String): Obj {
+            val killed = Npc(charlie().type, player.coords)
+            return Obj.fromPvn(player, killed, InvObj(obj, 1)).also { check(objRepo.add(it, duration = 100)) }
+        }
+
+        fun groundCount(obj: String): Int = ground()[obj.asRSCM()] ?: 0
+
+        fun setTrail(length: Int, progress: Int) {
+            state.length = length
+            state.progress = progress
+        }
+
+        fun assertTrail(length: Int, progress: Int) {
+            assertEquals(length, state.length)
+            assertEquals(progress, state.progress)
+        }
 
         fun shownRewards(): Map<Int, Int> =
             totals(checkNotNull(player.invMap[TrailRewards.REWARD_INV]).objs.filterNotNull())

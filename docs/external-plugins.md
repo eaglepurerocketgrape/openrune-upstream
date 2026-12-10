@@ -184,3 +184,6 @@ A weak queue scheduled by a queue handler counts down on that same tick, regardl
 how many ordinary player queues are pending. For a continuation that should run `N` ticks
 later, schedule it with `N + 1` cycles. Each queue counts down at most once per tick.
 A handler that repeatedly requeues itself with one cycle without suspending never yields.
+
+Apply skill-cycle modifiers before adding the continuation's extra cycle. Clamp the queued
+delay to at least two after those modifiers so accelerated actions still yield between attempts.

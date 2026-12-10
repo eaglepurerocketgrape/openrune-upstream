@@ -26,6 +26,8 @@ internal const val SceneFadeTicks = 2
 
 internal const val SceneFadeDuration = 50
 
+private const val OVERLAPPING_EXIT_FADE_TICKS = 3
+
 internal suspend fun ProtectedAccess.lockedScene(
     vantage: CoordGrid,
     faceAt: CoordGrid,
@@ -191,7 +193,7 @@ internal suspend fun ProtectedAccess.endScene(
             clientDuration = fadeInDuration,
         )
 
-        delay(if (overlapFades) 3 else SceneFadeTicks)
+        delay(if (overlapFades) OVERLAPPING_EXIT_FADE_TICKS else SceneFadeTicks)
         if (!overlapFades) closeFadeOverlayNow()
     } catch (cancelled: Throwable) {
         runTeardown()

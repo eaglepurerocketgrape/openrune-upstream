@@ -7,6 +7,7 @@ import dev.openrune.rscm.RSCMType
 import java.util.Locale
 import net.rsprot.protocol.game.outgoing.interfaces.IfSetPosition
 import org.rsmod.api.attr.AttributeKey
+import org.rsmod.api.enums.NamedEnums.quest_complete_jingle_millis
 import org.rsmod.api.invtx.add
 import org.rsmod.api.invtx.invTransaction
 import org.rsmod.api.invtx.select
@@ -70,8 +71,10 @@ data class Quest(
     val closeDialogue: QuestClose = QuestClose.OnFinished,
     val closeScroll: QuestClose = QuestClose.Never,
     val completeJingle: String = QUEST_COMPLETE_JINGLE,
-    val completeJingleLengthMillis: Int = 0,
 ) {
+
+    private val completeJingleMillis =
+        quest_complete_jingle_millis.getValue(completeJingle.asRSCM(RSCMType.JINGLE))
 
     private var Player.questState: Int
         get() = vars[questVarbit ?: questVarp]
@@ -101,7 +104,6 @@ data class Quest(
             closeDialogue: QuestClose = QuestClose.OnFinished,
             closeScroll: QuestClose = QuestClose.Never,
             completeJingle: String = QUEST_COMPLETE_JINGLE,
-            completeJingleLengthMillis: Int = 0,
         ): Quest {
 
             val rowKeyID = "dbrow.${rowKey}".asRSCM()
@@ -122,7 +124,6 @@ data class Quest(
                 closeDialogue = closeDialogue,
                 closeScroll = closeScroll,
                 completeJingle = completeJingle,
-                completeJingleLengthMillis = completeJingleLengthMillis,
             )
             questsByKey[rowKey.normalizedQuestKey()] = quest
             return quest
@@ -262,7 +263,7 @@ data class Quest(
         access.player.questsCompleted++
         access.mes("Congratulations, you've completed a quest: @q_mes@$displayName</col>")
 
-        access.player.midiJingle(completeJingle, completeJingleLengthMillis)
+        access.player.midiJingle(completeJingle, completeJingleMillis)
 
         scheduleClose(access, closeDialogue, QUEST_DIALOGUE_CLOSE_TIMER) { ifCloseChat() }
         access.ifOpenMain("interface.questscroll")

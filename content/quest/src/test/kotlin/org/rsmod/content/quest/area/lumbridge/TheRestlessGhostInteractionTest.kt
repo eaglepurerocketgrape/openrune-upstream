@@ -39,6 +39,7 @@ import org.rsmod.api.player.interact.LocUInteractions
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessContextFactory
 import org.rsmod.api.player.protect.clearPendingAction
+import org.rsmod.api.player.ui.ifClose
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.registry.controller.ControllerRegistry
 import org.rsmod.api.registry.loc.LocRegistry
@@ -59,6 +60,7 @@ import org.rsmod.content.quest.area.misthalin.lockedScene
 import org.rsmod.content.quest.manager.ItemRewardDisplay
 import org.rsmod.content.quest.manager.Quest
 import org.rsmod.content.quest.manager.QuestEvents
+import org.rsmod.content.quest.manager.QuestScrollScript
 import org.rsmod.content.quest.manager.rewards
 import org.rsmod.coroutine.GameCoroutine
 import org.rsmod.events.EventBus
@@ -234,8 +236,8 @@ class TheRestlessGhostInteractionTest {
         assertEquals(1, f.player.vars["varp.qp"])
         assertEquals(1125, f.player.statMap.getXP("stat.prayer"))
         assertEquals(
-            listOf("jingle.quest_complete_1".asRSCM()),
-            f.packets().filterIsInstance<MidiJingle>().map { it.id },
+            listOf("jingle.quest_complete_1".asRSCM() to 6325),
+            f.packets().filterIsInstance<MidiJingle>().map { it.id to it.lengthInMillis },
         )
     }
 
@@ -251,6 +253,7 @@ class TheRestlessGhostInteractionTest {
             assertEquals(ReleaseScene.ReturnTile, f.player.coords, "tick $ticks")
             assertEquals(0, f.player.vars["varbit.cutscene_status"], "tick $ticks")
             assertEquals(0, f.player.restlessGhostReturnTile, "tick $ticks")
+            assertFalse(f.player.ui.containsOverlay("interface.fade_overlay"), "tick $ticks")
         }
     }
 
@@ -284,10 +287,26 @@ class TheRestlessGhostInteractionTest {
         assertEquals(ReleaseScene.ReturnTile, f.player.coords)
         assertEquals(0, f.player.vars["varbit.cutscene_status"])
         assertTrue(f.player.ui.containsModal("interface.questscroll"))
+        assertTrue(f.player.ui.containsOverlay("interface.fade_overlay"))
+        repeat(5) { f.tick() }
+        assertTrue(f.player.ui.containsModal("interface.questscroll"))
+        assertTrue(f.player.ui.containsOverlay("interface.fade_overlay"))
+        f.player.ifClose(f.events)
+        assertFalse(f.player.ui.containsModal("interface.questscroll"))
+        assertFalse(f.player.ui.containsOverlay("interface.fade_overlay"))
         f.player.clearPendingAction(f.events)
         f.quest.completeQuest(f.access())
         assertEquals(1, f.player.vars["varp.qp"])
         assertEquals(1125, f.player.statMap.getXP("stat.prayer"))
+    }
+
+    @Test fun `closing a reward scroll preserves a fade owned by an active scene`() {
+        val f = Fixture()
+        f.access().ifOpenMain("interface.questscroll")
+        f.access().fadeOverlay(0, 255, 0, 0, 50)
+        f.player.ifClose(f.events)
+        assertFalse(f.player.ui.containsModal("interface.questscroll"))
+        assertTrue(f.player.ui.containsOverlay("interface.fade_overlay"))
     }
 
     @Test fun `completed quest coffin does not summon another ghost`() {
@@ -373,6 +392,7 @@ class TheRestlessGhostInteractionTest {
                 AiPlayerInteractions(events, PlayerList()))) { scripts.register() }
             with(TheRestlessGhostDialogue(quest)) { scripts.register() }
             with(QuestEvents()) { scripts.startup() }
+            with(QuestScrollScript(events)) { scripts.startup() }
             val locU = LocUInteractions::class.java.getDeclaredConstructor(EventBus::class.java)
                 .apply { isAccessible = true }.newInstance(events)
             val bridge = LocUOpScript::class.java.getDeclaredConstructor(LocUInteractions::class.java)

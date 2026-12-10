@@ -15,6 +15,7 @@ import org.rsmod.content.quest.area.misthalin.SceneCreepRate
 import org.rsmod.content.quest.area.misthalin.SceneRegion
 import org.rsmod.content.quest.area.misthalin.lockedScene
 import org.rsmod.content.quest.manager.Quest
+import org.rsmod.content.quest.manager.questScrollClosesFade
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.player.SessionStateEvent
@@ -132,7 +133,9 @@ internal class TheRestlessGhostCutscene(
             }
         }
 
-        quest.completeQuest(access)
+        if (quest.completeQuest(access)) {
+            access.player.questScrollClosesFade = true
+        }
     }
 
     private fun ProtectedAccess.openGate(r: SceneRegion) {

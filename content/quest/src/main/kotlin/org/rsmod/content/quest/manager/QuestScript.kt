@@ -81,7 +81,6 @@ abstract class QuestScript(
     val closeDialogue: QuestClose = QuestClose.OnFinished,
     val closeScroll: QuestClose = QuestClose.Never,
     val completeJingle: String = QUEST_COMPLETE_JINGLE,
-    val completeJingleLengthMillis: Int = 0,
 ) : PluginScript() {
 
     val quest =
@@ -94,7 +93,6 @@ abstract class QuestScript(
             closeDialogue,
             closeScroll,
             completeJingle,
-            completeJingleLengthMillis,
         )
 
     abstract fun subTitle(): String

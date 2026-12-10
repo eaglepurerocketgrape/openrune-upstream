@@ -340,6 +340,8 @@ Reference them by weight in a main table:
 
 Herb rolls with multiple sizes (1× / 2× / 3× herb) are inlined by the wiki dumper as nested `rsWeightedTable` blocks.
 
+Map-area zone counts use a short to support all 256 zones across four planes. Rebuild the server cache with `./gradlew buildCache` after changing the encoding.
+
 ---
 
 ## When to use `DropRollItem(...)` / `dropRollable(...)`

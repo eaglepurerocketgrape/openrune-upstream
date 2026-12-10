@@ -123,6 +123,7 @@ class GemDropTableTest {
             val cache = ServerCacheManager.init(revision)
             try {
                 for (square in cache.archives(MAPS)) {
+                    if (square > 25286 || cache.data(MAPS, square, 0) == null || cache.data(MAPS, square, 1) == null) continue
                     val bytes = cache.data(MAPS, square, 7) ?: continue
                     val key = MapSquareKey(square shr 8, square and 0xFF)
                     MapAreaDefinitions.putAreas(index, key, MapAreaDecoder.decode(InlineByteBuf(bytes)))

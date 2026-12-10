@@ -336,7 +336,27 @@ class ChildrenOfTheSunInteractionTest {
         assertTrue(f.output().contains("Good to see you"), f.output())
     }
 
-    @Test fun `guards appear only while the player is marking`() {
+    @Test fun `reporting enables the disguised guards without allowing marks yet`() {
+        val f = Fixture(CotsStage.ReportToTobyn)
+        f.script.syncGuards(f.player)
+        for (guard in 1..10) {
+            assertEquals(3, f.player.vars[CotsNpc.guardVarbit(guard)], "guard $guard")
+        }
+        f.mark(1)
+        assertEquals(0, f.script.markedCount(f.player))
+        assertEquals(CotsStage.ReportToTobyn, f.stage())
+        f.talk(Tobyn)
+        f.finish()
+        assertEquals(CotsStage.Marking, f.stage())
+        for (guard in 1..10) {
+            assertEquals(1, f.player.vars[CotsNpc.guardVarbit(guard)], "guard $guard")
+        }
+        f.mark(1)
+        f.script.syncGuards(f.player)
+        assertEquals(2, f.player.vars["varbit.vmq1_guard_1"])
+    }
+
+    @Test fun `marked guards stay marked until the roof transition hides them`() {
         val f = Fixture(CotsStage.Marking)
         f.script.syncGuards(f.player)
         assertEquals(1, f.player.vars["varbit.vmq1_guard_1"])
@@ -499,9 +519,10 @@ class ChildrenOfTheSunInteractionTest {
             delegations++
         }
 
-        override suspend fun eavesdrop(access: ProtectedAccess) {
+        override suspend fun eavesdrop(access: ProtectedAccess, onHeard: () -> Unit) {
             eavesdrops++
             stageDuringEavesdrop = fixture().stage()
+            onHeard()
         }
 
         override suspend fun toRoof(access: ProtectedAccess) {

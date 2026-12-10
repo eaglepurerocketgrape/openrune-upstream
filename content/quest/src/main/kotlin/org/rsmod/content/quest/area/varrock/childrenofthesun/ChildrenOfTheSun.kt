@@ -128,14 +128,16 @@ internal constructor(private val scenes: CotsScenes, private val tails: CotsTail
     }
 
     fun syncGuards(player: Player) {
-        val marking = stage(player) in CotsStage.Marking..CotsStage.MarkedAll
+        val stage = stage(player)
+        val marking = stage in CotsStage.Marking..CotsStage.MarkedAll
         for (guard in 1..CotsNpc.GuardCount) {
             val varbit = CotsNpc.guardVarbit(guard)
             val current = player.vars[varbit]
             val wanted =
                 when {
+                    stage == CotsStage.ReportToTobyn -> GuardNoOp
                     !marking -> GuardHidden
-                    current == GuardHidden -> GuardUnmarked
+                    current == GuardHidden || current == GuardNoOp -> GuardUnmarked
                     else -> current
                 }
             if (current != wanted) {
@@ -204,8 +206,7 @@ internal constructor(private val scenes: CotsScenes, private val tails: CotsTail
 
     internal suspend fun ProtectedAccess.finishTail() {
         setStage(CotsStage.Eavesdropping)
-        scenes.eavesdrop(this)
-        setStage(CotsStage.ReportToTobyn)
+        scenes.eavesdrop(this) { setStage(CotsStage.ReportToTobyn) }
     }
 
     private suspend fun ProtectedAccess.talkToAlina(npc: Npc) {
@@ -626,6 +627,7 @@ internal constructor(private val scenes: CotsScenes, private val tails: CotsTail
         private const val GuardHidden = 0
         private const val GuardUnmarked = 1
         private const val GuardMarked = 2
+        private const val GuardNoOp = 3
 
         private val JournalSteps =
             listOf(

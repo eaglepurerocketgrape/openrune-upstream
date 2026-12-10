@@ -30,6 +30,7 @@ constructor(
         },
         ItemRewardDisplay("obj.ghostskull"),
         questVarbit = "varbit.restless_ghost_progress",
+        completeJingleLengthMillis = 6325,
     ) {
 
     private val cutscene = TheRestlessGhostCutscene(quest, regionRepo, npcRepo, locRepo, worldRepo)

@@ -312,3 +312,17 @@ onOpLoc3(row.enterObject) {
     mes("There are $count players in the public room.")
 }
 ```
+
+## Quest cutscene transitions
+
+Quest scenes using `lockedScene` retain sequential entry and exit fades by default.
+The Restless Ghost opts into `overlapFades`: setup starts with the entry fade, the
+camera and actors appear two ticks later with the reveal, and the scene body starts
+without waiting for that reveal to finish. Exit fades and world restoration share
+one tick; the dialogue stays open until the reward three ticks later. Cancellation
+still closes interfaces and restores the player synchronously.
+
+`SceneRegion.map` preserves both camera rates when translating coordinates into an
+instance. Non-pausing NPC dialogue accepts a null mesanim for an unanimated head.
+Quest completion can specify a jingle duration in milliseconds; omitted durations
+remain zero. Reward-scroll lines are cleared before the configured rewards are filled.

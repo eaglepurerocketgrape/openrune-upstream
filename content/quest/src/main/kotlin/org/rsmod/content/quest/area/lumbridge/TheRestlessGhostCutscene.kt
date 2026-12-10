@@ -40,7 +40,14 @@ internal object ReleaseScene {
     val SoulRiver: CoordGrid = CoordGrid(3253, 3181)
 
     val OpeningCamera: SceneCamera =
-        SceneCamera(eye = CoordGrid(3252, 3193), eyeHeight = 350, lookAt = GateOpenTile, 200)
+        SceneCamera(
+            eye = CoordGrid(3252, 3193),
+            eyeHeight = 350,
+            lookAt = GateOpenTile,
+            lookAtHeight = 200,
+            rate = 100,
+            rate2 = 100,
+        )
 
     val FollowCamera: SceneCamera =
         SceneCamera(
@@ -99,7 +106,7 @@ internal class TheRestlessGhostCutscene(
         ) { r ->
             startDialogue {
                 ghost.say(FirstSay)
-                chatNpcSpecificNp(GhostTitle, GhostType, silent, ReleaseLine)
+                chatNpcSpecificNp(GhostTitle, GhostType, null, ReleaseLine)
                 delay(SecondSayTicks)
 
                 ghost.say(SecondSay)
@@ -126,7 +133,6 @@ internal class TheRestlessGhostCutscene(
         }
 
         quest.completeQuest(access)
-        access.midiJingle(CompletionJingle)
     }
 
     private fun ProtectedAccess.openGate(r: SceneRegion) {
@@ -192,6 +198,7 @@ internal class TheRestlessGhostCutscene(
                 camera = scene.map(camera),
                 returnTo = returnTo,
                 underFade = { access.underFade(scene) },
+                overlapFades = true,
             ) {
                 body(scene)
             }
@@ -230,8 +237,6 @@ internal class TheRestlessGhostCutscene(
         const val ReleaseLine = "Release! Thank you stranger.."
         const val FirstSay = "Release! Thank you"
         const val SecondSay = "stranger.."
-
-        const val CompletionJingle = "jingle.quest_complete_1"
 
         const val CaptureFrameRate = 100
 

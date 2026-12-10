@@ -14,7 +14,6 @@ import org.rsmod.content.quest.area.misthalin.SceneCamera
 import org.rsmod.content.quest.area.misthalin.SceneCreepRate
 import org.rsmod.content.quest.area.misthalin.SceneRegion
 import org.rsmod.content.quest.area.misthalin.lockedScene
-import org.rsmod.content.quest.manager.Quest
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.player.SessionStateEvent
@@ -60,7 +59,6 @@ internal object ReleaseScene {
 }
 
 internal class TheRestlessGhostCutscene(
-    private val quest: Quest,
     private val regionRepo: RegionRepository,
     private val npcRepo: NpcRepository,
     private val locRepo: LocRepository,
@@ -124,9 +122,6 @@ internal class TheRestlessGhostCutscene(
                 delay(HoldTicks)
             }
         }
-
-        quest.completeQuest(access)
-        access.midiJingle(CompletionJingle)
     }
 
     private fun ProtectedAccess.openGate(r: SceneRegion) {
@@ -230,8 +225,6 @@ internal class TheRestlessGhostCutscene(
         const val ReleaseLine = "Release! Thank you stranger.."
         const val FirstSay = "Release! Thank you"
         const val SecondSay = "stranger.."
-
-        const val CompletionJingle = "jingle.quest_complete_1"
 
         const val CaptureFrameRate = 100
 

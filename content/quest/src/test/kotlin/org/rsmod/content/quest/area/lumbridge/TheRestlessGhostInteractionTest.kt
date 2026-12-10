@@ -3,6 +3,7 @@ package org.rsmod.content.quest.area.lumbridge
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.types.InventoryServerType
+import dev.openrune.types.varp.VarpLifetime
 import dev.openrune.util.Wearpos
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
@@ -200,6 +201,89 @@ class TheRestlessGhostInteractionTest {
         assertTrue(f.output().contains("Maybe I should open it first."))
     }
 
+    @Test fun `skull placement commits completion on the next tick before rewards`() {
+        val f = Fixture(TheRestlessGhostStage.SkullFound)
+        f.useSkull("loc.openghostcoffin")
+        assertEquals(1, f.player.inv.count("obj.ghostskull"))
+        assertEquals(TheRestlessGhostStage.SkullFound, f.quest.getQuestStage(f.player))
+        assertEquals(0, f.player.vars["varbit.restless_ghost_coffin_var"])
+        f.tick()
+        assertEquals(0, f.player.inv.count("obj.ghostskull"))
+        assertEquals(TheRestlessGhostStage.Complete, f.player.vars["varp.prieststart"])
+        assertEquals(1, f.player.vars["varbit.restless_ghost_coffin_var"])
+        assertEquals(0, f.player.vars["varp.qp"])
+        assertEquals(0, f.player.statMap.getXP("stat.prayer"))
+        assertFalse(f.player.ui.containsModal("interface.questscroll"))
+        f.finish()
+        assertEquals(1, f.player.vars["varp.qp"])
+        assertEquals(1125, f.player.statMap.getXP("stat.prayer"))
+    }
+
+    @Test fun `interruption before skull commit preserves the item and progress`() {
+        val f = Fixture(TheRestlessGhostStage.SkullFound)
+        f.useSkull("loc.openghostcoffin")
+        f.cancel()
+        assertEquals(1, f.player.inv.count("obj.ghostskull"))
+        assertEquals(TheRestlessGhostStage.SkullFound, f.quest.getQuestStage(f.player))
+        assertEquals(0, f.player.vars["varbit.restless_ghost_coffin_var"])
+        assertEquals(0, f.player.vars[RESTLESS_GHOST_REWARDS_PENDING])
+        assertEquals(0, f.player.vars["varp.qp"])
+        assertEquals(0, f.player.statMap.getXP("stat.prayer"))
+    }
+
+    @Test fun `a skull removed during placement cannot complete the quest`() {
+        val f = Fixture(TheRestlessGhostStage.SkullFound)
+        f.useSkull("loc.openghostcoffin")
+        f.player.inv[0] = null
+        f.tick()
+        assertEquals(TheRestlessGhostStage.SkullFound, f.quest.getQuestStage(f.player))
+        assertEquals(0, f.player.vars["varbit.restless_ghost_coffin_var"])
+        assertEquals(0, f.player.vars[RESTLESS_GHOST_REWARDS_PENDING])
+        assertEquals(0, f.player.vars["varp.qp"])
+    }
+
+    @Test fun `cancellation during release restores the world and settles rewards once`() {
+        for (ticks in listOf(1, 3, 6, 12, 20, 24)) {
+            val f = Fixture(TheRestlessGhostStage.SkullFound)
+            f.useSkull("loc.openghostcoffin")
+            repeat(ticks) { f.tick() }
+            f.cancel()
+            assertEquals(TheRestlessGhostStage.Complete, f.quest.getQuestStage(f.player))
+            assertEquals(0, f.player.inv.count("obj.ghostskull"))
+            assertEquals(ReleaseScene.ReturnTile, f.player.coords)
+            assertEquals(0, f.player.restlessGhostReturnTile)
+            assertEquals(0, f.player.vars["varbit.cutscene_status"])
+            assertEquals(0, f.player.vars[RESTLESS_GHOST_REWARDS_PENDING])
+            assertEquals(1, f.player.vars["varp.qp"])
+            assertEquals(1125, f.player.statMap.getXP("stat.prayer"))
+            assertFalse(f.quest.completeDeferredQuest(f.access(), RESTLESS_GHOST_REWARDS_PENDING))
+            assertEquals(1, f.player.vars["varbit.quests_completed_count"])
+        }
+    }
+
+    @OptIn(InternalApi::class)
+    @Test fun `saved pending completion survives a new player and is claimed once`() {
+        val f = Fixture(TheRestlessGhostStage.SkullFound)
+        f.useSkull("loc.openghostcoffin")
+        f.tick()
+        val saved = f.player.vars.backing.filterKeys {
+            ServerCacheManager.getVarp(it)?.scope == VarpLifetime.Perm
+        }
+        f.cancel()
+        val restored = Fixture()
+        restored.player.vars.backing.putAll(saved)
+        restoreRestlessGhostLogin(restored.player)
+        assertEquals(TheRestlessGhostStage.Complete, restored.quest.getQuestStage(restored.player))
+        assertEquals(1, restored.player.vars[RESTLESS_GHOST_REWARDS_PENDING])
+        assertEquals(0, restored.player.vars["varp.qp"])
+        assertTrue(restored.quest.completeDeferredQuest(restored.access(), RESTLESS_GHOST_REWARDS_PENDING))
+        assertEquals(1, restored.player.vars["varp.qp"])
+        assertEquals(1125, restored.player.statMap.getXP("stat.prayer"))
+        assertEquals(0, restored.player.vars[RESTLESS_GHOST_REWARDS_PENDING])
+        assertFalse(restored.quest.completeDeferredQuest(restored.access(), RESTLESS_GHOST_REWARDS_PENDING))
+        assertEquals(1, restored.player.vars["varbit.quests_completed_count"])
+    }
+
     @Test fun `returning the skull finishes the scene and grants the reward only once`() {
         val f = Fixture(TheRestlessGhostStage.SkullFound)
         f.useSkull("loc.openghostcoffin")
@@ -294,7 +378,7 @@ class TheRestlessGhostInteractionTest {
             val locs = LocRepository(clock, LocRegistry(storage, normal,
                 LocRegistryRegion(updates, collision, storage, regions)), regions)
             npcRepo = NpcRepository(clock, npcRegistry, npcs)
-            val scene = TheRestlessGhostCutscene(quest, RegionRepository(regions), npcRepo, locs, WorldRepository(updates))
+            val scene = TheRestlessGhostCutscene(RegionRepository(regions), npcRepo, locs, WorldRepository(updates))
             val scripts = ScriptContext(events, CheatCommandMap(), EngineQueueCache())
             with(scene) { scripts.register() }
             with(TheRestlessGhostScenery(quest, locs, npcRepo, WorldRepository(updates), scene,
@@ -341,6 +425,18 @@ class TheRestlessGhostInteractionTest {
                 checkNotNull(ServerCacheManager.getItem("obj.ghostskull".asRSCM())),
                 ServerCacheManager.fromComponent("component.inventory:items"), 0)
             dispatch(checkNotNull(event))
+        }
+
+        fun cancel() {
+            assertTrue(coroutine.isSuspended)
+            coroutine.cancel()
+        }
+
+        fun tick() {
+            player.currentMapClock++
+            player.processedMapClock = player.currentMapClock
+            coroutine.advance()
+            result?.getOrThrow()
         }
 
         fun finish(options: List<Int> = emptyList()) {

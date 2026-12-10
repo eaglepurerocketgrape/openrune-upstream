@@ -158,14 +158,19 @@ internal class TheRestlessGhostScenery(
         mes("You put the skull in the coffin.")
         anim(PlaceSkullAnim)
         soundSynth(PlaceSkullSound)
+        delay(1)
         if (invDel(inv, GhostSkull).failure) {
             return
         }
 
         player.coffinSkullReturned = 1
 
-        delay(1)
-        cutscene.release(this)
+        quest.deferCompletion(this, RESTLESS_GHOST_REWARDS_PENDING)
+        try {
+            cutscene.release(this)
+        } finally {
+            quest.completeDeferredQuest(this, RESTLESS_GHOST_REWARDS_PENDING)
+        }
 
         locRepo.change(coffin, OpenCoffin, CoffinOpenTicks)
     }

@@ -46,6 +46,9 @@ public object ClientScripts {
         count: Int,
     ): Unit = player.runClientScript(LOOTTRACKER_ADD_LOOT_SCRIPT, npcId, eventId, objId, count)
 
+    public fun buffBarInit(player: Player): Unit =
+        player.runClientScript("clientscript.[clientscript,buff_bar_2_init]".asRSCM(RSCMType.CLIENTSCRIPT))
+
     public fun buffBarLayoutRedraw(player: Player) {
         player.runClientScript(5937)
     }

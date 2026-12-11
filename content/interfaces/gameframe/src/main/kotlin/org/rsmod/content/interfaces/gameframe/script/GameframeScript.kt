@@ -51,7 +51,15 @@ internal constructor(
     override fun ScriptContext.startup() {
         loadAll()
 
-        onPlayerInit { player.openLoginGameframe() }
+        onPlayerInit {
+            player.openLoginGameframe()
+            val player = player
+            worldQueues.add(1) {
+                if (player.isSlotAssigned) {
+                    ClientScripts.buffBarInit(player)
+                }
+            }
+        }
 
         for ((topLevel, gameframe) in gameframes) {
             if (!gameframe.isGameplay) continue

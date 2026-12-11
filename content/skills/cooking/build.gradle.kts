@@ -1,5 +1,7 @@
 plugins {
     id("base-conventions")
+    id("integration-test-suite")
+    id("game-cache-test-conventions")
 }
 
 dependencies {
@@ -8,4 +10,7 @@ dependencies {
     implementation(projects.content.skills.utils)
     implementation(projects.content.generic.genericLocs)
     implementation(projects.content.quest)
+    integrationImplementation(libs.fastutil)
+    integrationImplementation(projects.api.account)
+    integrationImplementation(projects.content.interfaces.settings)
 }

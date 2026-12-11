@@ -33,6 +33,7 @@ import org.rsmod.api.player.protect.ProtectedAccessContextFactory
 import org.rsmod.api.player.stat.PlayerSkillXP
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.stats.xpmod.XpModifiers
+import org.rsmod.api.table.cooking.CookingFoodsRow
 import org.rsmod.coroutine.GameCoroutine
 import org.rsmod.events.EventBus
 import org.rsmod.game.cheat.CheatCommandMap
@@ -97,7 +98,7 @@ class CookingFeedbackTest {
         f.roll = false
 
         f.useRawOnFire(0)
-        assertEquals(1, f.player.inv.physicalCount("obj.burntfish5"))
+        assertEquals(1, f.player.inv.physicalCount(f.burnt))
         assertEquals(0, f.player.inv.physicalCount("obj.raw_bass"))
         assertEquals(0, f.player.inv.physicalCount("obj.bass"))
         assertEquals(0, f.player.streak)
@@ -109,7 +110,7 @@ class CookingFeedbackTest {
         for (slot in 1..2) {
             f.player.inv[slot] = InvObj("obj.raw_bass")
             f.useRawOnFire(slot)
-            assertEquals(slot + 1, f.player.inv.physicalCount("obj.burntfish5"))
+            assertEquals(slot + 1, f.player.inv.physicalCount(f.burnt))
             assertEquals(0, f.player.inv.physicalCount("obj.raw_bass"))
             assertEquals(0, f.player.inv.physicalCount("obj.bass"))
             assertEquals(0, f.player.streak)
@@ -141,7 +142,7 @@ class CookingFeedbackTest {
         f.useRawOnFire(0)
         assertEquals(1, f.player.inv.physicalCount("obj.raw_bass"))
         assertEquals(0, f.player.inv.physicalCount("obj.bass"))
-        assertEquals(0, f.player.inv.physicalCount("obj.burntfish5"))
+        assertEquals(0, f.player.inv.physicalCount(f.burnt))
         assertEquals(29, f.player.streak)
         assertTrue(f.fries().isEmpty())
     }
@@ -153,7 +154,7 @@ class CookingFeedbackTest {
 
         f.run { f.events.publish(this, f.fireCook()) }
         assertEquals(0, f.player.inv.physicalCount("obj.bass"))
-        assertEquals(0, f.player.inv.physicalCount("obj.burntfish5"))
+        assertEquals(0, f.player.inv.physicalCount(f.burnt))
         assertEquals(12, f.player.streak)
         assertTrue(f.fries().isEmpty())
     }
@@ -177,6 +178,7 @@ class CookingFeedbackTest {
             getEventBus = { events }, getAlignment = { TextAlignment() },
         )
         private val raw = checkNotNull(ServerCacheManager.getItem("obj.raw_bass".asRSCM()))
+        val burnt = CookingFoodsRow.all().single { it.raw.id == raw.id }.burnt.internalName
         private val fire = checkNotNull(ServerCacheManager.getObject("loc.fire_cook".asRSCM()))
         private val range = checkNotNull(ServerCacheManager.getObject("loc.range".asRSCM()))
 

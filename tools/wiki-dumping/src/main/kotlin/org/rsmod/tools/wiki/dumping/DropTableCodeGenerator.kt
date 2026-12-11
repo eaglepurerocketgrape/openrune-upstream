@@ -1077,9 +1077,9 @@ object DropTableCodeGenerator {
         val checks = mutableListOf<String>()
         checks +=
             if (requireWealth) {
-                "player.wearingRingOfWealth()"
+                "player.wearingRingOfWealth(imbuedOnly = true)"
             } else {
-                "!player.wearingRingOfWealth()"
+                "!player.wearingRingOfWealth(imbuedOnly = true)"
             }
         if (requireWilderness) {
             checks += "player.coords.isInWilderness()"

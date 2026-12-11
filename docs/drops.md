@@ -244,9 +244,13 @@ In **Kotlin**, use `clue(ClueTier.<Tier>)`, with an optional condition:
 
 ```kotlin
 1 outOf 121 chance clue(ClueTier.Easy)
-1 outOf 60 chance clue(ClueTier.Hard) { player -> player.wearingRingOfWealth() }
+1 outOf 60 chance clue(ClueTier.Hard) { player -> player.wearingRingOfWealth(imbuedOnly = true) }
 1 outOf 75 separate clue(ClueTier.Elite)
 ```
+
+Ring-of-wealth clue conditions require an imbued ring, with or without teleport charges.
+The TOML `require_ring_of_wealth` and `exclude_ring_of_wealth` hooks select those
+imbued-only clue rates; ordinary rings do not qualify.
 
 Clue rolls in a tertiary table pick up `DropRateBoosts.clueScrollBoostPercent` automatically. It is
 the Mortimer clue modifier plus `varp.clue_drop_rate_percent` (permanent, per player): a value of
@@ -273,8 +277,8 @@ Replace `true` with real logic when you implement the check.
 
 | Helper | Purpose |
 |--------|---------|
-| `nothing()` | Empty main-table roll; respects ring of wealth by default |
-| `ringNothing()` | Empty roll for separate-roll tables (always empty) |
+| `nothing()` | Empty roll, unaffected by a Ring of wealth |
+| `ringNothing()` | Empty roll excluded by any worn Ring of wealth, charged or uncharged, imbued or ordinary |
 | `onBuilder { brimstoneKeyRoll() }` | Tertiary brimstone key roll from combat level (wiki `{{Brimstone rarity}}`) |
 | `onBuilder { brimstoneKeyRoll(konarTaskBonus = true) }` | Same, with Konar task bonus |
 | `SharedDropTables.gem` / `.herb` / `.seed` / etc. | Standard OSRS subtables in `tables/shared/` |

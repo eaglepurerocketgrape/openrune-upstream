@@ -68,10 +68,14 @@ constructor(
             config.condition = andCondition(config.condition, questCondition)
         }
         if (hooks.requireRingOfWealth) {
-            config.condition = andCondition(config.condition) { player -> player.wearingRingOfWealth() }
+            config.condition = andCondition(config.condition) { player ->
+                player.wearingRingOfWealth(imbuedOnly = true)
+            }
         }
         if (hooks.excludeRingOfWealth) {
-            config.condition = andCondition(config.condition) { player -> !player.wearingRingOfWealth() }
+            config.condition = andCondition(config.condition) { player ->
+                !player.wearingRingOfWealth(imbuedOnly = true)
+            }
         }
         if (hooks.requireWilderness) {
             config.condition = andCondition(config.condition) { player -> player.coords.isInWilderness(areaChecker) }

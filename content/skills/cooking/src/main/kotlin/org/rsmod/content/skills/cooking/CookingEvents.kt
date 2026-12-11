@@ -244,7 +244,9 @@ class CookingEvents @Inject constructor(
         }
         if (burned) {
             spam("You accidentally burn the ${food.cooked.name.lowercase()}.")
-            vars["varbit.cooking_success_count"] = 0
+            if (vars["varbit.cooking_success_count"] != 0) {
+                vars["varbit.cooking_success_count"] = 0
+            }
         } else {
             spam("You successfully cook the ${food.cooked.name.lowercase()}.")
             if (vars["varbit.cooking_success_count"] < MAX_SUCCESS_COUNT) {

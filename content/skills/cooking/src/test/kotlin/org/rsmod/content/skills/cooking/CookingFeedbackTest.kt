@@ -89,9 +89,10 @@ class CookingFeedbackTest {
     }
 
     @Test
-    fun `fire burn consumes raw, plays the same fry and resets a positive streak`() {
+    fun `fire burns reset a positive streak without resending zero for subsequent burns`() {
         val f = fixture()
         f.player.streak = 30
+        f.player.processedMapClock = 1
         f.player.inv[0] = InvObj("obj.raw_bass")
         f.roll = false
 
@@ -101,6 +102,21 @@ class CookingFeedbackTest {
         assertEquals(0, f.player.inv.physicalCount("obj.bass"))
         assertEquals(0, f.player.streak)
         assertEquals(listOf(FRY), f.fries())
+        assertEquals(listOf(0), f.messages.filterIsInstance<VarpSmall>()
+            .filter { it.id == "varp.millcheck_multi".asRSCM() }.map { it.value })
+
+        f.messages.clear()
+        for (slot in 1..2) {
+            f.player.inv[slot] = InvObj("obj.raw_bass")
+            f.useRawOnFire(slot)
+            assertEquals(slot + 1, f.player.inv.physicalCount("obj.burntfish5"))
+            assertEquals(0, f.player.inv.physicalCount("obj.raw_bass"))
+            assertEquals(0, f.player.inv.physicalCount("obj.bass"))
+            assertEquals(0, f.player.streak)
+        }
+        assertEquals(listOf(FRY, FRY), f.fries())
+        assertTrue(f.messages.filterIsInstance<VarpSmall>()
+            .none { it.id == "varp.millcheck_multi".asRSCM() })
     }
 
     @Test

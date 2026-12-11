@@ -473,28 +473,34 @@ class TheRestlessGhostInteractionTest {
             val selections = options.iterator()
             repeat(400) {
                 if (coroutine.isIdle) return
-                if (coroutine.isAwaiting(ResumePauseButtonInput::class)) {
-                    val parent = listOf("chat_left", "chat_right", "messagebox", "chatmenu", "objectbox")
-                        .firstOrNull { player.ui.containsModal("interface.$it") }
-                        ?: error("Unknown dialogue: ${output()}")
-                    val input = when (parent) {
-                        "chatmenu" -> ResumePauseButtonInput("component.chatmenu:options", if (selections.hasNext()) selections.next() else 1)
-                        "objectbox" -> ResumePauseButtonInput("component.objectbox:universe", -1)
-                        else -> ResumePauseButtonInput("component.$parent:continue", -1)
-                    }
-                    coroutine.resumeWith(input)
-                } else {
-                    player.currentMapClock++
-                    player.processedMapClock = player.currentMapClock
-                    player.pendingSequence = EntitySeq.NULL
-                    player.pendingFaceAngle = EntityFaceAngle.NULL
-                    movement.process(player)
-                    coroutine.advance()
-                    PlayerFaceSquareProcessor().process(player)
-                }
-                result?.getOrThrow()
+                advance(selections)
             }
             fail<Unit>("Interaction did not finish: ${output()}")
+        }
+
+        private fun advance(selections: Iterator<Int> = emptyList<Int>().iterator()) {
+            if (coroutine.isAwaiting(ResumePauseButtonInput::class)) {
+                val parent = listOf("interface.chat_left", "interface.chat_right", "interface.messagebox", "interface.chatmenu", "interface.objectbox")
+                    .firstOrNull { player.ui.containsModal(it) }
+                    ?: error("Unknown dialogue: ${output()}")
+                val input = when (parent) {
+                    "interface.chatmenu" -> ResumePauseButtonInput("component.chatmenu:options", if (selections.hasNext()) selections.next() else 1)
+                    "interface.objectbox" -> ResumePauseButtonInput("component.objectbox:universe", -1)
+                    "interface.chat_left" -> ResumePauseButtonInput("component.chat_left:continue", -1)
+                    "interface.chat_right" -> ResumePauseButtonInput("component.chat_right:continue", -1)
+                    else -> ResumePauseButtonInput("component.messagebox:continue", -1)
+                }
+                coroutine.resumeWith(input)
+            } else {
+                player.currentMapClock++
+                player.processedMapClock = player.currentMapClock
+                player.pendingSequence = EntitySeq.NULL
+                player.pendingFaceAngle = EntityFaceAngle.NULL
+                movement.process(player)
+                coroutine.advance()
+                PlayerFaceSquareProcessor().process(player)
+            }
+            result?.getOrThrow()
         }
 
         private fun dispatch(event: OpEvent) {

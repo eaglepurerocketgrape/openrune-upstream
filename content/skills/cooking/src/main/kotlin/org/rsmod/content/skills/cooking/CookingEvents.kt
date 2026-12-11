@@ -244,9 +244,14 @@ class CookingEvents @Inject constructor(
         }
         if (burned) {
             spam("You accidentally burn the ${food.cooked.name.lowercase()}.")
+            vars["varbit.cooking_success_count"] = 0
         } else {
             spam("You successfully cook the ${food.cooked.name.lowercase()}.")
+            if (vars["varbit.cooking_success_count"] < MAX_SUCCESS_COUNT) {
+                vars["varbit.cooking_success_count"]++
+            }
         }
+        soundSynth("synth.fry")
     }
 
     private data class CookTask(
@@ -258,6 +263,7 @@ class CookingEvents @Inject constructor(
 
     private companion object {
         const val DEFAULT_COOK_TICKS = 4
+        const val MAX_SUCCESS_COUNT = 30
 
         // A queue added mid-processing is decremented on the same tick, so delay 1 re-fires instantly.
         const val MIN_REQUEUE_TICKS = 2

@@ -320,5 +320,7 @@ With `overlapFades`, setup starts with the entry fade; the camera, actors and sc
 body begin two ticks later without waiting for the reveal fade to finish.
 Exit fades and world restoration share one tick, retaining dialogue and the
 transparent fade overlay. The helper returns three ticks later; the caller owns
-the remaining dialogue and overlay lifetime. Cancellation still closes interfaces
-and restores the player synchronously.
+the remaining dialogue and overlay lifetime. Transfer the overlay to a reward
+scroll only after its rewards have been delivered; cancelled scenes do not transfer
+overlay ownership. Cancellation still closes interfaces and restores the player
+synchronously.

@@ -78,5 +78,6 @@ class CuratorHaigHalen @Inject constructor(private val shieldOfArrav: ShieldOfAr
                 "qualified to help us on the dig. If you're interested, visit the Dig Site " +
                 "to the east and talk to the examiners there.",
         )
+        mesbox("You do not meet all of the requirements to start the Bone Voyage quest.")
     }
 }

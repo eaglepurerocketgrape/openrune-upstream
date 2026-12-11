@@ -21,6 +21,7 @@ import org.rsmod.api.script.onOpNpcU
 import org.rsmod.api.script.onPlayerCoordsChanged
 import org.rsmod.api.script.onPlayerSoftTimer
 import org.rsmod.content.quest.manager.Quest
+import org.rsmod.content.quest.manager.questScrollClosesFade
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.loc.BoundLocInfo
@@ -158,14 +159,25 @@ internal class TheRestlessGhostScenery(
         mes("You put the skull in the coffin.")
         anim(PlaceSkullAnim)
         soundSynth(PlaceSkullSound)
+        delay(1)
         if (invDel(inv, GhostSkull).failure) {
             return
         }
 
         player.coffinSkullReturned = 1
 
-        delay(1)
-        cutscene.release(this)
+        quest.deferCompletion(this, RESTLESS_GHOST_REWARDS_PENDING)
+        var released = false
+        try {
+            cutscene.release(this)
+            released = true
+        } finally {
+            // UNVERIFIED: Interrupted-release reward presentation (wiki description).
+            val rewarded = quest.completeDeferredQuest(this, RESTLESS_GHOST_REWARDS_PENDING)
+            if (released) {
+                if (rewarded) player.questScrollClosesFade = true else closeFadeOverlayNow()
+            }
+        }
 
         locRepo.change(coffin, OpenCoffin, CoffinOpenTicks)
     }

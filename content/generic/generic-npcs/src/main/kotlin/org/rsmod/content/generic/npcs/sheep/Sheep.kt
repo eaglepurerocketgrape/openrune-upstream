@@ -8,12 +8,9 @@ import org.rsmod.api.random.GameRandom
 import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.script.onAiContentTimer
-import org.rsmod.api.script.onAiTimer
 import org.rsmod.api.script.onNpcQueue
 import org.rsmod.api.script.onOpContentNpc1
 import org.rsmod.api.script.onOpContentNpcU
-import org.rsmod.api.script.onOpNpc1
-import org.rsmod.api.script.onOpNpcU
 import org.rsmod.game.entity.Npc
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
@@ -53,6 +50,8 @@ constructor(
             mes("You need a set of shears to do this.")
             return
         }
+        val uid = npc.uid
+        val type = npc.visType
         val sheared = npcParam(npc, params.next_npc_stage)
         anim("seq.human_shearing")
         soundSynth("synth.shear_sheep", delay = 10)
@@ -60,6 +59,10 @@ constructor(
         delay(1)
         npcPlayerFaceClose(npc)
         delay(1)
+        // Regrowth restores the visible type without changing the uid.
+        if (npc.uid != uid || npc.visType != type) {
+            return
+        }
         npcChangeType(npc, sheared, duration = 50)
         mes("You get some wool.")
         invAddOrDrop(objRepo, "obj.wool")

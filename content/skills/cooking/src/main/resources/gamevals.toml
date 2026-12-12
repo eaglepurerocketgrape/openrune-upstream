@@ -1,13 +1,13 @@
 [gamevals.varp]
 cooking_skillmulti_quantity = 64480
-brewing_pending_batch_1 = 64489
-brewing_pending_batch_2 = 64490
-brewing_pending_batch_3 = 64491
-brewing_pending_batch_4 = 64492
-brewing_ready_tick_1 = 64493
-brewing_ready_tick_2 = 64494
-brewing_ready_tick_3 = 64495
-brewing_ready_tick_4 = 64496
+brewing_pending_batch_1 = 64462
+brewing_pending_batch_2 = 64463
+brewing_pending_batch_3 = 64464
+brewing_pending_batch_4 = 64465
+brewing_ready_tick_1 = 64466
+brewing_ready_tick_2 = 64467
+brewing_ready_tick_3 = 64468
+brewing_ready_tick_4 = 64469
 
 [gamevals.dbtable]
 cooking_foods =65531

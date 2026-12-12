@@ -28,7 +28,7 @@ class BrewingEvents @Inject constructor(private val clock: MapClock) : PluginScr
 
     private val ales = CookingAlesRow.all()
 
-    // Keep deadlines comparable across boots without using wall time to advance a running world.
+    // Persist boot-independent deadlines; Int wraparound is fine because only differences are used.
     private val epochTickOffset = (System.currentTimeMillis() / GAME_TICK_MILLIS).toInt() - clock.cycle
 
     private data class Brewery(
@@ -314,6 +314,11 @@ class BrewingEvents @Inject constructor(private val clock: MapClock) : PluginScr
             if (normal == 0) continue
 
             val remaining = player.vars[brewery.readyTick] - now
+            if (remaining > FERMENT_TICKS) {
+                VarPlayerIntMapSetter.set(player, brewery.readyTick, now + FERMENT_TICKS)
+                next = minOf(next, FERMENT_TICKS)
+                continue
+            }
             if (remaining > 0) {
                 next = minOf(next, remaining)
                 continue

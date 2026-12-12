@@ -54,10 +54,9 @@ internal object SlayerRewardUnlocks {
             return
         }
 
-        SlayerRewardsPoints.spendPoints(access.player, cost)
         SlayerTaskManager.unlockReward(access, unlockRow.bit)
-        SlayerRewardsPoints.syncPoints(access)
-        access.mes("Congratulations, you've unlocked '${unlockRow.name}'.")
+        SlayerRewardsPoints.spendPoints(access.player, cost)
+        access.mes("You have unlocked <col=ef1020>${unlockRow.name}</col>.")
     }
 
     fun confirmFullExtensionUnlock(access: ProtectedAccess) {

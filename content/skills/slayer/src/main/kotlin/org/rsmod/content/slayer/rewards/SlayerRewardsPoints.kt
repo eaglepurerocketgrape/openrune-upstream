@@ -38,6 +38,10 @@ object SlayerRewardsPoints {
 
     fun update(player: Player) {
         player.runClientScript(SLAYER_REWARDS_TASKS_INIT_CS)
+        syncTaskVars(player)
+    }
+
+    internal fun syncTaskVars(player: Player) {
         VarPlayerIntMapSetter.set(player, "varp.if1", player.vars["varp.slayer_count"])
         VarPlayerIntMapSetter.set(player, "varp.if2", player.vars["varp.slayer_target"])
     }

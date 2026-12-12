@@ -39,7 +39,7 @@ internal object SlayerRewardTasks {
 
         SlayerRewardsPoints.spendPoints(access.player, cancelCost)
         SlayerTaskManager.resetTask(access)
-        SlayerRewardsPoints.syncPoints(access)
+        SlayerRewardsPoints.syncTaskVars(access.player)
         access.mes("Your Slayer assignment has been cancelled.")
     }
 
@@ -69,7 +69,7 @@ internal object SlayerRewardTasks {
 
         VarPlayerIntMapSetter.set(access.player, varbit, access.vars["varp.slayer_target"])
         SlayerTaskManager.resetTask(access)
-        SlayerRewardsPoints.syncPoints(access)
+        SlayerRewardsPoints.syncTaskVars(access.player)
     }
 
     private val unblockConfirmComsubToSlot =

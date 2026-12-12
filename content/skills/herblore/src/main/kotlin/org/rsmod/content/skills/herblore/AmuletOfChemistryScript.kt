@@ -3,7 +3,7 @@ package org.rsmod.content.skills.herblore
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onOpHeld3
 import org.rsmod.api.script.onOpHeld4
-import org.rsmod.api.script.onOpWorn1
+import org.rsmod.api.script.onOpWorn2
 import org.rsmod.game.inv.isType
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
@@ -13,7 +13,7 @@ class AmuletOfChemistryScript : PluginScript() {
     override fun ScriptContext.startup() {
         onOpHeld3(AmuletOfChemistry.AMULET) { openOptions(it.slot) }
         onOpHeld4(AmuletOfChemistry.AMULET) { breakAmulet(it.slot) }
-        onOpWorn1(AmuletOfChemistry.AMULET) { openOptionsWorn() }
+        onOpWorn2(AmuletOfChemistry.AMULET) { openOptionsWorn() }
     }
 
     private suspend fun ProtectedAccess.openOptions(slot: Int) {

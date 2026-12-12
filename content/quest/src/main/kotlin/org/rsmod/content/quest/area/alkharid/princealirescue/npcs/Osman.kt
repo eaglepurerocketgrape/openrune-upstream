@@ -135,6 +135,7 @@ class Osman @Inject constructor(private val princeAli: PrinceAliRescueQuest) : P
                 // UNVERIFIED: Furnace instruction presentation (wiki description).
                 mesbox("Use the key print and a bronze bar on a furnace to make a copy of the key.")
             } else {
+                // TODO(content): Correct mesanims. The dialogue is from the wiki transcript.
                 chatNpc(shifty, "Good. Bring me a bronze bar, and I'll get a copy made.")
             }
         } else {

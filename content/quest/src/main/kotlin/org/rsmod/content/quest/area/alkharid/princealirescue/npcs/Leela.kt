@@ -180,6 +180,7 @@ class Leela @Inject constructor(private val princeAli: PrinceAliRescueQuest) : P
         )
         if (KEY_PRINT in player.inv) {
             chatPlayer(happy, "I already have the imprint!")
+            // TODO(content): Correct mesanims. The dialogue is from the wiki transcript.
             chatNpc(
                 neutral,
                 "Then you should take it to my father along with a bronze bar. " +

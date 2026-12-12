@@ -97,6 +97,36 @@ class BrewingEventsTest {
         }
 
     @Test
+    fun GameTestState.`a restored brew waits at most one fermentation interval`() =
+        runInjectedGameTest(Dependencies::class, null, BrewingEvents::class) { deps ->
+            val site = brewery()
+            val brewer = player
+            prepare(brewer, site, deps.locUses)
+            transfer(brewer, site)
+
+            val readyTick = "varp.brewing_ready_tick_1"
+            brewer.setVarp(readyTick, brewer.vars[readyTick] + 1000)
+            val saved = deps.accounts.capture(brewer)
+            val uuid = brewer.uuid
+            unregisterPlayer(brewer)
+            val restored = registerPlayer(
+                player = Player().apply {
+                    currentMapClock = mapClock.cycle
+                    vars.backing.putAll(saved.varps)
+                },
+                uuid = uuid,
+            )
+            restored.inv[0] = InvObj(GLASS)
+
+            advance(50)
+            assertEquals(2, restored.vars[BARREL])
+            advance()
+            use(restored, site.barrel, GLASS, deps.locUses)
+            assertEquals(1, restored.ales())
+            assertEquals(0, restored.vars[BARREL])
+        }
+
+    @Test
     fun GameTestState.`an old stuck barrel can be reused without awarding a lost batch`() =
         runInjectedGameTest(Dependencies::class, null, BrewingEvents::class) { deps ->
             val site = brewery()

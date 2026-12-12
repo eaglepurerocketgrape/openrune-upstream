@@ -10,4 +10,5 @@ dependencies {
     implementation(projects.content.generic.genericLocs)
     implementation(projects.content.quest)
     testImplementation(projects.api.invStorage)
+    testImplementation(libs.rsprot.api)
 }

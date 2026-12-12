@@ -180,18 +180,24 @@ class Leela @Inject constructor(private val princeAli: PrinceAliRescueQuest) : P
         )
         if (KEY_PRINT in player.inv) {
             chatPlayer(happy, "I already have the imprint!")
-            // UNVERIFIED: Furnace instruction presentation (wiki description).
-            mesbox("Use the key print and a bronze bar on a furnace to make a copy of the key.")
+            chatNpc(
+                neutral,
+                "Then you should take it to my father along with a bronze bar. " +
+                    "He'll then be able to make us a copy.",
+            )
             return
         }
-        chatPlayer(worried, "That doesn't sound easy.")
+        chatPlayer(quiz, "That doesn't sound easy.")
         chatNpc(
             neutral,
             "My suggestion is that you pretend to be interested in joining her bandits. From there, " +
                 "you should be able to steer the conversation towards the key.",
         )
-        // UNVERIFIED: Furnace instruction presentation (wiki description).
-        mesbox("Use the key print and a bronze bar on a furnace to make a copy of the key.")
+        chatNpc(
+            neutral,
+            "Once you have the imprint, take it to my father along with a bronze bar. " +
+                "He'll then be able to make us a copy.",
+        )
     }
 
     private suspend fun Dialogue.disguiseIdeas() {

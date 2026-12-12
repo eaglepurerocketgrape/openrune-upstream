@@ -3,7 +3,6 @@ package org.rsmod.content.quest.area.lumbridge
 import jakarta.inject.Singleton
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.content.quest.manager.ItemRewardDisplay
-import org.rsmod.content.quest.manager.QuestProgressState
 import org.rsmod.content.quest.manager.QuestScript
 import org.rsmod.content.quest.manager.rewards
 import org.rsmod.plugin.scripts.ScriptContext
@@ -59,15 +58,21 @@ class RuneMysteriesQuest : QuestScript(
                 ).finalise()
             }
 
+            objective("If I lose the Research Notes, I'll need to ask Aubury for some more.") {
+                visibleWhen {
+                    quest.getQuestStage(access.player) == STAGE_NOTES &&
+                        !access.player.rmNotesGiven &&
+                        !access.inv.contains(RESEARCH_NOTES)
+                }
+            }
+
             objective(
-                "I delivered the Package to Aubury at his Rune Shop in south east Varrock. " +
+                "I delivered the Package to Aubury in his Rune Shop in south east Varrock. " +
                     "He confirmed Sedridor's suspicions and asked me to take some Research Notes " +
                     "back to him, which I did. I should see what Sedridor has learnt from them.",
             ) {
                 visibleWhen {
-                    quest.getQuestStage(access.player) >= STAGE_NOTES &&
-                        !access.inv.contains(RESEARCH_NOTES) &&
-                        quest.questState(access.player) != QuestProgressState.FINISHED
+                    quest.getQuestStage(access.player) == STAGE_NOTES && access.player.rmNotesGiven
                 }
             }
         }

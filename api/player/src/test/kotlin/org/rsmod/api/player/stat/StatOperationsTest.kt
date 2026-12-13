@@ -43,6 +43,9 @@ class StatOperationsTest {
 
         player.statSub(HITPOINTS, constant = 0, percent = 100)
         assertEquals(0, player.hitpoints)
+
+        player.statSub(HITPOINTS, constant = 100, percent = 100)
+        assertEquals(0, player.hitpoints)
     }
 
     @Test
@@ -60,8 +63,8 @@ class StatOperationsTest {
         player.statAdd(HITPOINTS, constant = 5, percent = 0)
         assertEquals(6, player.hitpoints)
 
-        player.statAdd(HITPOINTS, constant = 2, percent = 0)
-        assertEquals(8, player.hitpoints)
+        player.statAdd(HITPOINTS, constant = 10, percent = 0)
+        assertEquals(16, player.hitpoints)
     }
 
     @Test
@@ -75,6 +78,9 @@ class StatOperationsTest {
         assertEquals(255, player.hitpoints)
 
         player.statAdd(HITPOINTS, constant = 0, percent = 100)
+        assertEquals(255, player.hitpoints)
+
+        player.statAdd(HITPOINTS, constant = 100, percent = 100)
         assertEquals(255, player.hitpoints)
     }
 

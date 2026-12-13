@@ -7,20 +7,15 @@ import org.rsmod.api.droptable.DropRollItem
 import org.rsmod.api.droptable.RegisterDropTable
 import org.rsmod.api.droptable.clue
 import org.rsmod.api.droptable.nothing
+import org.rsmod.api.droptable.rsPlayerGuaranteedTable
 import org.rsmod.api.droptable.rsPlayerTertiaryTable
 import org.rsmod.api.droptable.rsPlayerWeightedTable
 import org.rsmod.content.drops.brimstoneKeyRoll
 import org.rsmod.content.drops.tables.shared.SharedDropTables
 import org.rsmod.game.entity.Player
 
-@field:RegisterDropTable
-@JvmField
-public val phantomMuspahDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
-    tableIdentifier = "Phantom Muspah Drops",
-    npcs = npcs("npc.muspah", "npc.muspah_final", "npc.muspah_melee", "npc.muspah_soulsplit", "npc.muspah_teleport"),
-    mainRolls = 2,
-    mainTable = rsPlayerWeightedTable(total = 235) {
-        name("Phantom Muspah Drops")
+private val MUSPAH_SECONDARY = rsPlayerWeightedTable(total = 235) {
+        name("Phantom Muspah Secondary")
         10 weight "obj.cert_rune_kiteshield" count 3
         5 weight "obj.dragon_plateskirt" count 1
         5 weight "obj.cert_rune_platelegs" count 3
@@ -56,23 +51,6 @@ public val phantomMuspahDropTable: RSDropTable<Player, DropRollItem> = RSDropTab
         4 weight "obj.cert_raw_shark" count 28
         4 weight "obj.shark_lure" count 56
         3 weight "obj.cert_mantaray" count 28
-        60 outOf 100 separate "obj.ancient_essence" count 540..599
-        23 outOf 100 separate "obj.ancient_essence" count 885..995
-        10 outOf 100 separate "obj.ancient_essence" count 1970..2060
-        4 outOf 100 separate "obj.frozen_cache" count 1
-        2 outOf 100 separate "obj.ancient_icon" count 1
-        1 outOf 100 separate "obj.venator_shard" count 1 condition { player ->
-            // Drops Need Manual: When a Venator shard is received, no regular loot will be dropped alongside it.
-             true
-        }
-        1 outOf 9 separate rsPlayerWeightedTable {
-            1 weight "obj.shark" count 4..6
-            1 weight "obj.summer_pie" count 4..6
-            1 weight "obj.3doseancientbrew" count 1..2
-            1 weight "obj.3doserangerspotion" count 1..3
-            1 weight "obj.3dose2restore" count 2..3
-            1 weight "obj.3doseprayerrestore" count 2..3
-        }
         5 outOf 752 separate "obj.cert_unidentified_kwuarm" count 6
         4 outOf 752 separate rsPlayerWeightedTable {
             4 weight "obj.cert_unidentified_dwarf_weed" count 6
@@ -82,6 +60,49 @@ public val phantomMuspahDropTable: RSDropTable<Player, DropRollItem> = RSDropTab
 
         5 weight SharedDropTables.rareDrop
         9 weight nothing()
+}
+
+private val MUSPAH_SUPPLIES = rsPlayerGuaranteedTable {
+    add(rsPlayerWeightedTable {
+        1 weight "obj.shark" count 4..6
+        1 weight "obj.summer_pie" count 4..6
+    })
+    add(rsPlayerWeightedTable {
+        1 weight "obj.3doseancientbrew" count 1..2
+        1 weight "obj.3doserangerspotion" count 1..3
+    })
+    add(rsPlayerWeightedTable {
+        1 weight "obj.3dose2restore" count 2..3
+        1 weight "obj.3doseprayerrestore" count 2..3
+    })
+}
+
+private val MUSPAH_NON_SHARD_LOOT = RSDropTable(
+    tableIdentifier = "Phantom Muspah Non-shard Loot",
+    guaranteed = rsPlayerGuaranteedTable {
+        add(rsPlayerWeightedTable(total = 99) {
+            60 weight DropRollItem("obj.ancient_essence", 540..599)
+            23 weight DropRollItem("obj.ancient_essence", 885..995, (885..995 step 5).toList())
+            10 weight DropRollItem("obj.ancient_essence", 1970..2060, (1970..2060 step 10).toList())
+            4 weight DropRollItem("obj.frozen_cache", 1)
+            2 weight DropRollItem("obj.ancient_icon", 1)
+        })
+        add(rsPlayerWeightedTable(total = 9) {
+            7 weight MUSPAH_SECONDARY
+            2 weight MUSPAH_SUPPLIES
+        })
+    },
+    mainTable = MUSPAH_SECONDARY,
+)
+
+@field:RegisterDropTable
+@JvmField
+public val phantomMuspahDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
+    tableIdentifier = "Phantom Muspah Drops",
+    npcs = npcs("npc.muspah", "npc.muspah_final", "npc.muspah_melee", "npc.muspah_soulsplit", "npc.muspah_teleport"),
+    mainTable = rsPlayerWeightedTable(total = 100) {
+        1 weight DropRollItem("obj.venator_shard", 1)
+        99 weight MUSPAH_NON_SHARD_LOOT
     },
     tertiaries = rsPlayerTertiaryTable {
         onBuilder { brimstoneKeyRoll() }

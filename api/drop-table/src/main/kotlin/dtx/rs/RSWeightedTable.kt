@@ -1,5 +1,6 @@
 package dtx.rs
 
+import dtx.core.ArgKey
 import dtx.core.ArgMap
 import dtx.core.RollResult
 import dtx.impl.chance.RateBoosts
@@ -44,15 +45,16 @@ public class RSWeightedTable<T, R>(
         }
 
         val localMax = entries.maxOf { it.rangeEnd }
+        val random = otherArgs[RANDOM]
 
         if (entries.any { it.boosted }) {
             val multiplier = RateBoosts.multiplierFor(target, otherArgs)
             if (multiplier != 1.0) {
-                return selectBoosted(target, otherArgs, entries, localMax, multiplier)
+                return selectBoosted(target, otherArgs, entries, localMax, multiplier, random)
             }
         }
 
-        val baseRoll = Random.nextInt(0, localMax)
+        val baseRoll = random.nextInt(0, localMax)
         val flatMod = rollModifier(target, 0.0)
 
         val roll = (baseRoll * flatMod).toInt()
@@ -72,8 +74,9 @@ public class RSWeightedTable<T, R>(
         entries: List<RSWeightEntry<T, R>>,
         total: Int,
         multiplier: Double,
+        random: Random,
     ): RollResult<R> {
-        val roll = Random.nextDouble()
+        val roll = random.nextDouble()
         var cumulative = 0.0
         for (entry in entries) {
             if (!entry.boosted) continue
@@ -89,7 +92,7 @@ public class RSWeightedTable<T, R>(
         if (restTotal <= 0) {
             return RollResult.Nothing()
         }
-        var pick = Random.nextInt(restTotal)
+        var pick = random.nextInt(restTotal)
         for (entry in rest) {
             pick -= entry.rangeEnd - entry.rangeStart
             if (pick < 0) {
@@ -100,6 +103,8 @@ public class RSWeightedTable<T, R>(
     }
 
     public companion object {
+        public val RANDOM: ArgKey<Random> = ArgKey("weightedTableRandom", Random.Default)
+
         private const val MIN_WEIGHT = 0.0001
         private val EmptyTable = RSWeightedTable<Any?, Any?>("", emptyList())
 

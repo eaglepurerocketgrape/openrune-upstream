@@ -4,6 +4,7 @@ import dev.openrune.rscm.RSCM
 import dev.openrune.rscm.RSCMType
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
+import org.rsmod.api.player.vars.resyncVar
 import org.rsmod.api.table.slayer.SlayerUnlockRow
 import org.rsmod.content.slayer.core.MortimerAssignment
 import org.rsmod.content.slayer.core.SlayerTaskManager
@@ -23,7 +24,8 @@ internal object SlayerRewardTasks {
     }
 
     private fun confirmCancel(access: ProtectedAccess) {
-        if (access.vars["varp.slayer_target"] == 0) {
+        val target = access.vars["varp.slayer_target"]
+        if (target == 0) {
             access.mes("You do not have a Slayer assignment right now.")
             return
         }
@@ -37,10 +39,18 @@ internal object SlayerRewardTasks {
             return
         }
 
-        SlayerRewardsPoints.spendPoints(access.player, cancelCost)
+        val player = access.player
+        VarPlayerIntMapSetter.set(player, "varp.if2", target)
+        SlayerRewardsPoints.spendPoints(player, cancelCost)
         SlayerTaskManager.resetTask(access)
-        SlayerRewardsPoints.syncPoints(access)
-        access.mes("Your Slayer assignment has been cancelled.")
+
+        player.resyncVar("varp.if6")
+        player.resyncVar("varp.if5")
+        player.resyncVar("varp.if4")
+        VarPlayerIntMapSetter.set(player, "varp.if3", 0)
+        VarPlayerIntMapSetter.set(player, "varp.if2", target)
+        VarPlayerIntMapSetter.set(player, "varp.if1", 0)
+        access.mes("Your task has been cancelled.")
     }
 
     private fun confirmBlock(access: ProtectedAccess) {

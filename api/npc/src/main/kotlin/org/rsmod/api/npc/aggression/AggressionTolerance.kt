@@ -4,6 +4,7 @@ import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import org.rsmod.api.player.hook.PlayerPostTickHook
 import org.rsmod.api.player.vars.intVarp
 import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Npc
@@ -11,7 +12,8 @@ import org.rsmod.game.entity.Player
 import org.rsmod.map.CoordGrid
 
 @Singleton
-public class AggressionTolerance @Inject constructor(private val mapClock: MapClock) {
+public class AggressionTolerance @Inject constructor(private val mapClock: MapClock) :
+    PlayerPostTickHook {
     private val exemptTypes =
         checkNotNull(ServerCacheManager.getEnum("enum.aggression_tolerance_exempt".asRSCM())).values.keys
 
@@ -30,7 +32,7 @@ public class AggressionTolerance @Inject constructor(private val mapClock: MapCl
         return now - (start - 1) >= TOLERANCE_TICKS
     }
 
-    public fun onMovement(player: Player) {
+    override fun onPostTick(player: Player) {
         if (player.toleranceStart == 0) {
             return
         }

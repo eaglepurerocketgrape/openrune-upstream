@@ -129,7 +129,7 @@ class CrabWorld {
         val from = ZoneKey.from(player.coords)
         player.coords = to
         players.change(player, from, ZoneKey.from(to))
-        tolerance.onMovement(player)
+        tolerance.onPostTick(player)
     }
 
     fun tick(count: Int = 1) {

@@ -86,7 +86,7 @@ class AggressionToleranceTest {
         player.pendingStepCount = 2
         player.lastProcessedCoord = here.translateX(1)
         PathingEntityCommon.telejump(player, collision, here.translateX(2))
-        tolerance.onMovement(player)
+        tolerance.onPostTick(player)
         assertTrue(tolerance.isTolerant(npc, player))
     }
 
@@ -105,7 +105,7 @@ class AggressionToleranceTest {
 
     private fun move(player: Player, to: CoordGrid) {
         player.coords = to
-        tolerance.onMovement(player)
+        tolerance.onPostTick(player)
     }
 
     companion object {

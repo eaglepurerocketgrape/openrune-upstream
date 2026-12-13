@@ -1,6 +1,7 @@
 plugins {
     id("base-conventions")
     id("game-cache-test-conventions")
+    id("integration-test-suite")
 }
 
 dependencies {
@@ -29,4 +30,6 @@ dependencies {
     implementation(projects.api.registry)
     implementation(projects.api.shops)
     implementation(libs.rsprot.api)
+    integrationImplementation(projects.api.death)
+    integrationImplementation(libs.rsprot.api)
 }

@@ -3,6 +3,7 @@ package org.rsmod.api.game.process.player
 import jakarta.inject.Inject
 import org.rsmod.api.account.autosave.PlayerAutosaveOrchestrator
 import org.rsmod.api.game.process.GameLifecycle
+import org.rsmod.api.npc.aggression.AggressionTolerance
 import org.rsmod.api.player.forceDisconnect
 import org.rsmod.api.player.hook.PlayerPostTickHook
 import org.rsmod.api.player.output.MiscOutput
@@ -30,6 +31,7 @@ constructor(
     private val exceptionHandler: GameExceptionHandler,
     private val playerAutosave: PlayerAutosaveOrchestrator,
     private val postTickHooks: Set<PlayerPostTickHook>,
+    private val aggressionTolerance: AggressionTolerance,
 ) {
     public fun process() {
         updateProtocolInfo()
@@ -116,6 +118,7 @@ constructor(
     }
 
     private fun Player.processPostTickHooks() {
+        aggressionTolerance.onMovement(this)
         for (hook in postTickHooks) {
             hook.onPostTick(this)
         }

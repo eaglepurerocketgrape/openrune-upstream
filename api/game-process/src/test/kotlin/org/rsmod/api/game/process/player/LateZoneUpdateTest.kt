@@ -110,6 +110,7 @@ class LateZoneUpdateTest {
                 GameExceptionHandler { error, _ -> failures += error },
                 mockk<PlayerAutosaveOrchestrator>(relaxed = true),
                 hook?.let { setOf(PlayerPostTickHook { player -> it(player, updates) }) } ?: emptySet(),
+                mockk(relaxed = true),
             )
             // The ladder's zone is already visible on the initial approach (the reported failure).
             for (player in players) {

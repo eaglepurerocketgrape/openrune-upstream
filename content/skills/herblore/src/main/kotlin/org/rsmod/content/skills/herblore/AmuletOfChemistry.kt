@@ -15,6 +15,7 @@ object AmuletOfChemistry {
     const val STOP_ON_CRUMBLE_VARBIT = "varbit.alchemy_anim_toggles"
 
     const val AMULET = "obj.amulet_of_chemistry"
+    // TODO: Implement the alchemist's amulet's separate charges, Check, Charge, and non-crumbling bonus.
 
     private val ALWAYS_FOUR_DOSE_UNF_POTS = setOf("obj.torstol")
     private val DOSE_PATTERN = Regex("^obj\\.(\\d)dose(.+)$")

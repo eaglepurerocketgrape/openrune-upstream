@@ -3,6 +3,8 @@ package org.rsmod.api.account
 import com.fasterxml.jackson.databind.ObjectMapper
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
+import dev.or2.central.account.AccountData
+import dev.or2.central.account.CharacterData
 import dev.or2.sql.OpenRuneSql
 import io.mockk.coEvery
 import io.mockk.every
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.rsmod.api.account.autosave.PlayerAutosaveOrchestrator
+import org.rsmod.api.account.character.CharacterAccountLoginSegment
 import org.rsmod.api.account.character.CharacterDataStage
 import org.rsmod.api.account.character.inv.CharacterInventoryApplier
 import org.rsmod.api.account.character.inv.CharacterInventoryPipeline
@@ -91,6 +94,40 @@ class AccountSaveCoherenceTest {
         assertTrue(writes.rows("game/inventory/upsert_inventory_obj.sql").isEmpty())
         assertTrue(writes.rows("game/inventory/delete_obj_by_inventory_slot.sql").any { it[3] == 0 })
         assertEquals("[1]", request.account.attrsJson.getValue("save_test"))
+    }
+
+    @Test
+    fun `logout saves a loaded grinder recipe but not the Doom claim flag`() {
+        val player = player()
+        player.vars.backing.put("varp.dom_loot_claimed".asRSCM(), 1)
+        player.vars.backing.put("varp.ecto_grinder_recipe".asRSCM(), 42)
+        player.pendingLogout = true
+        manager.save(player) {}
+        manager.capturePendingSaves()
+
+        val writes = SqlWrites()
+        persist(requests.single(), writes)
+        val vars = writes.rows("game/character/character_varps_insert.sql").associate { it[2] to it[3] }
+        assertEquals(42, vars["varp.ecto_grinder_recipe"])
+        assertTrue("varp.dom_loot_claimed" !in vars)
+    }
+
+    @Test
+    fun `login skips temporary flags retained by old saves`() {
+        val claimFlag = "varp.dom_loot_claimed".asRSCM()
+        val grinderRecipe = "varp.ecto_grinder_recipe".asRSCM()
+        val character = mockk<CharacterData>(relaxed = true) {
+            every { varps } returns mapOf(claimFlag to 1, grinderRecipe to 42)
+        }
+        val account = mockk<AccountData>(relaxed = true) {
+            every { characterData } returns character
+            every { trustedDevices } returns emptyList()
+        }
+        val player = Player()
+        CharacterAccountApplier().apply(player, CharacterAccountLoginSegment(account))
+
+        assertEquals(0, player.vars.backing[claimFlag])
+        assertEquals(42, player.vars.backing[grinderRecipe])
     }
 
     @Test

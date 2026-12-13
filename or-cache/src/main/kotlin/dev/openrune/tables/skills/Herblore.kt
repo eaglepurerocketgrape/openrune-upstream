@@ -245,6 +245,7 @@ object Herblore {
                     output("obj.3doseprayerrestore")
                     category("Potions")
                 }
+                column(COL_BREW_TICKS, 2, 3)
             }
             row("dbrow.herblore_super_attack") {
                 production {

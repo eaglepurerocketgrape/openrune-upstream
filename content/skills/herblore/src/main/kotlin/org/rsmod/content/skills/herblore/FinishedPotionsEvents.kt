@@ -151,7 +151,7 @@ constructor(
         } else {
             potion.secondaries.firstOrNull() ?: potion.unfPot
         }
-        mes("You mix the ${itemForMessage.name.lowercase()} into your potion.")
+        spam("You mix the ${itemForMessage.name.lowercase()} into your potion.")
 
         bonus?.let { mes(it.message) }
 

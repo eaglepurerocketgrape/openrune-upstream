@@ -11,6 +11,7 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.rsprot.api)
     testImplementation(libs.fastutil)
+    implementation(projects.api.attr)
     implementation(projects.api.death)
     implementation(projects.api.generated)
     implementation(projects.api.market)
@@ -22,5 +23,6 @@ dependencies {
     integrationImplementation(projects.api.death)
     integrationImplementation(projects.api.deathPlugin)
     integrationImplementation(projects.api.music)
+    integrationImplementation(projects.api.net)
     integrationImplementation(projects.api.registry)
 }

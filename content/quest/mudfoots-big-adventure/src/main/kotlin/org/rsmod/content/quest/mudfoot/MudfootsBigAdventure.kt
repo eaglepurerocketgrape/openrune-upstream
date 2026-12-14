@@ -459,6 +459,8 @@ constructor(
                 "coins I promised, I also have some lamps here that I think you'll find useful. " +
                 "I just need you to make some space for them.",
         )
+        // TODO(content): Correct mesanims. The dialogue is from the wiki transcript.
+        chatPlayer(neutral, "Okay, I'll be back shortly.")
     }
 
     private suspend fun Dialogue.mudfootDeparts(change: () -> Unit) {

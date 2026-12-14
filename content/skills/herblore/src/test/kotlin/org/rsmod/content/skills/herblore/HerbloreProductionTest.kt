@@ -197,6 +197,64 @@ class HerbloreProductionTest {
     }
 
     @Test
+    fun `guam tar consumes the selected ground guam rather than a carried leaf`() {
+        val f = Fixture()
+        val inv = f.player.inv
+        inv[0] = InvObj("obj.swamp_tar", 15)
+        inv[1] = InvObj("obj.ground_guam")
+        inv[2] = InvObj("obj.guam_leaf")
+        inv[3] = InvObj("obj.pestle_and_mortar")
+
+        f.use(0, 1)
+        f.processQueue()
+
+        assertEquals(0, inv.physicalCount("obj.ground_guam"))
+        assertEquals(1, inv.physicalCount("obj.guam_leaf"))
+        assertEquals(0, inv.physicalCount("obj.swamp_tar"))
+        assertEquals(15, inv.physicalCount("obj.salamander_tar_green"))
+        assertEquals(1, inv.physicalCount("obj.pestle_and_mortar"))
+        assertEquals(300, f.xp())
+    }
+
+    @Test
+    fun `guam tar cannot start without a pestle and mortar`() {
+        val f = Fixture()
+        val inv = f.player.inv
+        inv[0] = InvObj("obj.swamp_tar", 15)
+        inv[1] = InvObj("obj.guam_leaf")
+        val before = inv.indices.map { inv[it] }
+
+        f.use(0, 1)
+
+        assertTrue(f.player.weakQueueList.isEmpty)
+        assertEquals(before, inv.indices.map { inv[it] })
+        assertEquals(0, f.xp())
+        assertTrue(
+            f.messages.filterIsInstance<MessageGame>().single().message.contains("pestle and mortar")
+        )
+    }
+
+    @Test
+    fun `dropping the pestle and mortar before a repeat batch preserves the remaining inputs`() {
+        val f = Fixture()
+        val inv = f.player.inv
+        inv[0] = InvObj("obj.swamp_tar", 30)
+        inv[1] = InvObj("obj.guam_leaf")
+        inv[2] = InvObj("obj.guam_leaf")
+        inv[3] = InvObj("obj.pestle_and_mortar")
+        f.use(0, 1)
+        f.processQueue()
+        inv[3] = null
+        val before = inv.indices.map { inv[it] }
+
+        f.processQueue()
+
+        assertEquals(before, inv.indices.map { inv[it] })
+        assertEquals(300, f.xp())
+        assertTrue(f.player.weakQueueList.isEmpty)
+    }
+
+    @Test
     fun `crushing replaces the ingredient in a full inventory`() {
         val f = Fixture()
         val inv = f.player.inv

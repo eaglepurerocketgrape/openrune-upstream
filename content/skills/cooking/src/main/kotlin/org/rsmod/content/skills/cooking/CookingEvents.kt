@@ -201,8 +201,7 @@ class CookingEvents @Inject constructor(
             return
         }
         anim(cookAnim(surface))
-        val cycle = player.skillCycles("stat.cooking", food.cookTicks ?: DEFAULT_COOK_TICKS)
-        weakQueue("queue.cooking_cook", cycle, CookTask(food, surface, amount, 0))
+        weakQueue("queue.cooking_cook", 1, CookTask(food, surface, amount, 0))
     }
 
     private fun ProtectedAccess.processCookTick(task: CookTask) {
@@ -245,7 +244,8 @@ class CookingEvents @Inject constructor(
         if (burned) {
             spam("You accidentally burn the ${food.cooked.name.lowercase()}.")
         } else {
-            spam("You successfully cook the ${food.cooked.name.lowercase()}.")
+            val article = food.successArticle ?: "the"
+            spam("You successfully cook $article ${food.cooked.name.lowercase()}.")
         }
     }
 

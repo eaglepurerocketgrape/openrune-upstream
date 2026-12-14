@@ -111,6 +111,7 @@ constructor(
         }
         mes("The door opens...")
         worldRepo.locAnim(door, "seq.dragon_slayer_qip_magic_door_open")
+        worldRepo.soundArea(door.coords, "synth.dragonslayer_magicdoor", radius = 7)
         delay(MAGIC_DOOR_OPEN_CYCLES)
 
         val closedDoor = LocInfo(door.layer, door.coords, door.entity)

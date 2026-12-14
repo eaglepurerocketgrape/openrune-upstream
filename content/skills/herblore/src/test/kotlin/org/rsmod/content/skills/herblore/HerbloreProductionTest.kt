@@ -7,6 +7,8 @@ import java.nio.file.Path
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
+import net.rsprot.protocol.game.outgoing.interfaces.IfSetObject
+import net.rsprot.protocol.game.outgoing.interfaces.IfSetText
 import net.rsprot.protocol.game.outgoing.misc.player.MessageGame
 import net.rsprot.protocol.game.outgoing.sound.SynthSound
 import org.junit.jupiter.api.AfterAll
@@ -218,20 +220,34 @@ class HerbloreProductionTest {
 
     @Test
     fun `guam tar cannot start without a pestle and mortar`() {
-        val f = Fixture()
-        val inv = f.player.inv
-        inv[0] = InvObj("obj.swamp_tar", 15)
-        inv[1] = InvObj("obj.guam_leaf")
-        val before = inv.indices.map { inv[it] }
+        for (herb in listOf("obj.guam_leaf", "obj.ground_guam")) {
+            val f = Fixture()
+            val inv = f.player.inv
+            inv[0] = InvObj("obj.swamp_tar", 15)
+            inv[1] = InvObj(herb)
+            val before = inv.indices.map { inv[it] }
 
-        f.use(0, 1)
+            f.use(0, 1) {
+                assertTrue(f.player.ui.containsModal("interface.objectbox"))
+                ResumePauseButtonInput("component.objectbox:universe", 0)
+            }
 
-        assertTrue(f.player.weakQueueList.isEmpty)
-        assertEquals(before, inv.indices.map { inv[it] })
-        assertEquals(0, f.xp())
-        assertTrue(
-            f.messages.filterIsInstance<MessageGame>().single().message.contains("pestle and mortar")
-        )
+            assertTrue(f.player.weakQueueList.isEmpty)
+            assertEquals(before, inv.indices.map { inv[it] })
+            assertEquals(0, f.xp())
+            assertEquals(
+                "You need a pestle & mortar to mix the herb into the swamp tar.",
+                f.messages.filterIsInstance<MessageGame>().single().message,
+            )
+            assertEquals(
+                "You need a pestle & mortar to mix the herb into the<br>swamp tar.",
+                f.messages.filterIsInstance<IfSetText>().single().text,
+            )
+            assertEquals(
+                IfSetObject("component.objectbox:item".asRSCM(), "obj.pestle_and_mortar".asRSCM(), 400),
+                f.messages.filterIsInstance<IfSetObject>().single(),
+            )
+        }
     }
 
     @Test
@@ -279,7 +295,10 @@ class HerbloreProductionTest {
         inv[0] = InvObj("obj.2dose1attack")
         inv[1] = InvObj("obj.brut_roe")
 
-        f.use(0, 1, makeOne = true)
+        f.use(0, 1) {
+            assertTrue(f.player.ui.containsModal("interface.skillmulti"))
+            ResumePauseButtonInput("component.skillmulti:a", 1)
+        }
         f.processQueue()
 
         assertEquals(1, inv.physicalCount("obj.brutal_2dose1attack"))
@@ -358,7 +377,7 @@ class HerbloreProductionTest {
             repeat(count) { player.inv[it] = InvObj("obj.spade") }
         }
 
-        fun use(first: Int, second: Int, makeOne: Boolean = false) = run(makeOne) {
+        fun use(first: Int, second: Int, resume: (() -> ResumePauseButtonInput)? = null) = run(resume) {
             val firstType = checkNotNull(ServerCacheManager.getItem(checkNotNull(player.inv[first]).id))
             val secondType = checkNotNull(ServerCacheManager.getItem(checkNotNull(player.inv[second]).id))
             assertTrue(events.publish(this, HeldUEvents.Type(firstType, first, secondType, second)))
@@ -371,7 +390,10 @@ class HerbloreProductionTest {
             run { assertTrue(events.publish(this, PlayerQueueEvents.Protected(queue.args, queue.id))) }
         }
 
-        private fun run(makeOne: Boolean = false, action: suspend ProtectedAccess.() -> Unit) {
+        private fun run(
+            resume: (() -> ResumePauseButtonInput)? = null,
+            action: suspend ProtectedAccess.() -> Unit,
+        ) {
             player.activeCoroutine = coroutine
             val access = ProtectedAccess(player, coroutine, context)
             var outcome: Result<Unit>? = null
@@ -380,9 +402,8 @@ class HerbloreProductionTest {
                 override val context = EmptyCoroutineContext
                 override fun resumeWith(result: Result<Unit>) { outcome = result }
             })
-            if (makeOne) {
-                assertTrue(player.ui.containsModal("interface.skillmulti"))
-                coroutine.resumeWith(ResumePauseButtonInput("component.skillmulti:a", 1))
+            if (resume != null) {
+                coroutine.resumeWith(resume())
             }
             checkNotNull(outcome).getOrThrow()
         }

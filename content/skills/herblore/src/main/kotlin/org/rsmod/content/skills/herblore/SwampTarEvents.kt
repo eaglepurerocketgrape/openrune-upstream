@@ -36,8 +36,7 @@ class SwampTarEvents : PluginScript() {
         }
 
         if (!inv.contains(PESTLE_AND_MORTAR)) {
-            // UNVERIFIED: Missing-tool message wording (wiki description).
-            mes("You need a pestle and mortar to make this tar.")
+            objbox(PESTLE_AND_MORTAR, "You need a pestle & mortar to mix the herb into the<br>swamp tar.")
             return
         }
 

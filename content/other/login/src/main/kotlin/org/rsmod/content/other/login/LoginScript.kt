@@ -69,7 +69,7 @@ constructor(
         sendOpVisibility()
         sendWelcomeMessage()
         val validDidYouKnow = DidyouknowRow.all().filter { it.mobileonly != true }.random()
-        mes("Did you know? ${validDidYouKnow.tip}", ChatType.DidYouKnow)
+        mes("Did you know? ${validDidYouKnow.tip}</col>", ChatType.DidYouKnow)
         sendVars()
     }
 

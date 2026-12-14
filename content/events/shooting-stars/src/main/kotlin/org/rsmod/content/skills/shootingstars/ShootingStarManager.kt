@@ -20,6 +20,8 @@ import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
 import org.rsmod.game.headbar.Headbar
+import org.rsmod.game.interact.InteractionLocOp
+import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.loc.BoundLocInfo
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
@@ -394,10 +396,7 @@ constructor(
     }
 
     fun clearStar(announce: Boolean, replacedByNewStar: Boolean = false) {
-        for (player in playerList) {
-            if (player.attr[MINING_STAR] != true) {
-                continue
-            }
+        forEachMiningPlayer(starLoc?.coords) { player ->
             player.attr[MINING_STAR] = false
             player.cancelActiveCoroutine()
             player.clearInteraction()
@@ -433,8 +432,9 @@ constructor(
             return
         }
 
+        val outgoing = starLoc
         val coords = currentLocation?.coords ?: return
-        starLoc?.let { locRepo.del(it, Int.MAX_VALUE) }
+        outgoing?.let { locRepo.del(it, Int.MAX_VALUE) }
         starLoc =
             locRepo.add(
                 coords,
@@ -445,9 +445,25 @@ constructor(
             )
         spawnHeadbarNpc(coords)
 
+        forEachMiningPlayer(outgoing?.coords) { player ->
+            player.mes("The star has depleted slightly.")
+        }
+    }
+
+    private inline fun forEachMiningPlayer(coords: CoordGrid?, action: (Player) -> Unit) {
         for (player in playerList) {
-            if (player.attr[MINING_STAR] == true) {
-                player.mes("The star has depleted slightly.")
+            if (player.attr[MINING_STAR] != true) {
+                continue
+            }
+            val interaction = player.interaction as? InteractionLocOp
+            if (interaction != null &&
+                interaction.target.coords == coords &&
+                (interaction.op == InteractionOp.Op1 || interaction.op == InteractionOp.Op3) &&
+                ServerCacheManager.getObject(interaction.target.id)?.internalName in ShootingStarStages.LOC_NAMES
+            ) {
+                action(player)
+            } else {
+                player.attr[MINING_STAR] = false
             }
         }
     }

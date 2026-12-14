@@ -94,12 +94,14 @@ public class BurnLogEvents @Inject constructor(
         player.spam(
             when (method) {
                 BurnMethod.Tinderbox -> "You attempt to light the logs."
+                // UNVERIFIED: bow attempt message type (guess)
                 BurnMethod.Bow -> "You attempt to light the logs with your bow."
             },
         )
 
         val cycles = player.skillCycles("stat.firemaking", 4)
         // Ground ops run after this tick's queue pass; held ops run before it.
+        // UNVERIFIED: first-roll offset matches inventory lights for ground logs (guess)
         val delay = if (groundObj == null) cycles else (cycles - 1).coerceAtLeast(1)
         weakQueue("queue.firemaking_light", delay, BurnTask(log, obj, method, coords))
     }

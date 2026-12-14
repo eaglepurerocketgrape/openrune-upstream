@@ -439,21 +439,21 @@ constructor(
     }
 
     private suspend fun Dialogue.bountyPaid() {
-        if (player.inv.freeSpace() < REWARD_SLOTS) {
+        if (quest.canReceiveItemRewards(access)) {
             chatNpc(
-                neutral,
-                "Here's your half of the bounty, along with some lamps, but you'll need to make " +
-                    "some space in your inventory first, adventurer.",
+                happy,
+                "Right then... Thanks for all of your help with those thieves, adventurer. Here's " +
+                    "your half of the bounty, along with some lamps that I think you'll find useful. " +
+                    "All the best!",
             )
-            return
+            if (quest.completeQuest(access)) return
         }
         chatNpc(
-            happy,
-            "Right then... Thanks for all of your help with those thieves, adventurer. Here's " +
-                "your half of the bounty, along with some lamps that I think you'll find useful. " +
-                "All the best!",
+            neutral,
+            "Right then... Let's get you sorted with your half of the bounty. Alongside the " +
+                "coins I promised, I also have some lamps here that I think you'll find useful. " +
+                "I just need you to make some space for them.",
         )
-        quest.completeQuest(access)
     }
 
     private suspend fun Dialogue.mudfootDeparts(change: () -> Unit) {
@@ -744,7 +744,6 @@ constructor(
         const val LAMP_COUNT = 4
         const val MAX_LAMPS_COUNTED = 7
         const val BOUNTY_SHARE = 500
-        const val REWARD_SLOTS = 5
         const val LAMP = "obj.mba_lamp"
         const val LAMP_XP = 500.0
         const val LAMP_TITLE = "Choose the skill you wish to gain XP in."

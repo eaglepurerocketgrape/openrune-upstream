@@ -31,9 +31,11 @@ class CoalBagScript : PluginScript() {
         if (CoalBag.storedAmount(player) != 0) return
 
         val moved = withdrawFromBank("obj.coal", CoalBag.capacity(player))
+        // TODO(content): [verify:in_game] Verify the bank Fill response when no coal moves.
         if (moved == 0) return
 
         CoalBag.addStored(player, moved)
+        // TODO(content): [verify:in_game] Verify the bank Fill reply for one piece of coal.
         if (moved > 1) {
             player.mes("The coal bag contains $moved pieces of coal.")
         }

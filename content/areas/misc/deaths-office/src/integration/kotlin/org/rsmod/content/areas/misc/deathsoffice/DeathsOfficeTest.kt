@@ -1,5 +1,7 @@
 package org.rsmod.content.areas.misc.deathsoffice
 
+import com.google.inject.AbstractModule
+import com.google.inject.multibindings.Multibinder
 import dev.openrune.ServerCacheManager
 import dev.openrune.definition.type.widget.IfEvent
 import dev.openrune.rscm.RSCM.asRSCM
@@ -8,11 +10,16 @@ import dev.openrune.types.ItemServerType
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
+import org.rsmod.api.death.PlayerRespawnHook
+import org.rsmod.api.death.PlayerRespawnPoint
 import org.rsmod.api.player.ui.ifOpenMainModal
 import org.rsmod.api.player.ui.ifSetEvents
 import org.rsmod.api.testing.GameTestState
 import org.rsmod.api.testing.scope.GameTestScope
 import org.rsmod.content.other.gravestones.deathOffice
+import org.rsmod.content.other.gravestones.graveDuration
+import org.rsmod.content.other.gravestones.inDeathTutorial
+import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.InvObj
 import org.rsmod.map.CoordGrid
 
@@ -152,13 +159,40 @@ class DeathsOfficeTest {
             assertTrue(player.inv.count(stack.internalName) <= Int.MAX_VALUE)
         }
 
+    @Test
+    fun GameTestState.`first death portal exit uses the chosen respawn and starts the grave timer`() =
+        runOfficeTest {
+            player.inDeathTutorial = true
+            player.graveDuration = 1500
+            val portal = placeMapLoc(player.coords.translateZ(1), "loc.death_office_exitportal")
+            player.opLoc1(portal)
+            advance(ticks = 6)
+
+            assertEquals(EDGEVILLE.level, player.coords.level)
+            assertTrue(player.coords.chebyshevDistance(EDGEVILLE) <= 2)
+            assertFalse(player.inDeathTutorial)
+            assertTrue(player.graveDuration in 1 until 1500)
+        }
+
     private fun GameTestState.runOfficeTest(body: GameTestScope.() -> Unit) =
-        runGameTest(DeathsOfficeScript::class) {
+        runInjectedGameTest(PlayerRespawnPoint::class, RespawnHooks(), DeathsOfficeScript::class) {
             player.placeAt(CoordGrid(3171, 5726))
             player.clearAllInvs()
             player.deathOffice.fillNulls()
             body()
         }
+
+    private class RespawnHooks : AbstractModule() {
+        override fun configure() {
+            Multibinder.newSetBinder(binder(), PlayerRespawnHook::class.java)
+                .addBinding()
+                .toInstance(object : PlayerRespawnHook {
+                    override val isFallback = true
+
+                    override fun respawnCoords(player: Player): CoordGrid = EDGEVILLE
+                })
+        }
+    }
 
     private fun GameTestScope.openOffice() {
         player.ifOpenMainModal("interface.death_office", eventBus)
@@ -181,6 +215,7 @@ class DeathsOfficeTest {
         ServerCacheManager.fromComponent(name.asRSCM(RSCMType.COMPONENT))
 
     private companion object {
+        val EDGEVILLE = CoordGrid(3094, 3469)
         const val ITEMS = "component.death_office:items"
         const val TAKE_1 = "component.death_office:1"
         const val TAKE_X = "component.death_office:x"

@@ -215,9 +215,19 @@ data class Quest(
         return true
     }
 
+    internal fun canReceiveItemRewards(access: ProtectedAccess): Boolean =
+        itemRewards.isEmpty() || itemRewardTransaction(access, emptyList()).success
+
     private fun grantItemRewards(access: ProtectedAccess, additionalRewards: List<InvObj>): Boolean {
         if (itemRewards.isEmpty() && additionalRewards.isEmpty()) return true
-        val transaction = access.player.invTransaction(access.inv, autoCommit = false) {
+        val transaction = itemRewardTransaction(access, additionalRewards)
+        if (transaction.failure) return false
+        transaction.commitAll()
+        return true
+    }
+
+    private fun itemRewardTransaction(access: ProtectedAccess, additionalRewards: List<InvObj>) =
+        access.player.invTransaction(access.inv, autoCommit = false) {
             val inventory = select(access.inv)
             for (reward in additionalRewards) {
                 add(inventory, reward.id, reward.count, vars = reward.vars)
@@ -226,10 +236,6 @@ data class Quest(
                 add(inventory, reward.id, reward.count, vars = reward.vars)
             }
         }
-        if (transaction.failure) return false
-        transaction.commitAll()
-        return true
-    }
 
     fun <T> attribute(
         name: String,

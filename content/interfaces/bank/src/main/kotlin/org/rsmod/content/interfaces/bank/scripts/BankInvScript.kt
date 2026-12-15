@@ -2,6 +2,7 @@ package org.rsmod.content.interfaces.bank.scripts
 
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM
+import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.ItemServerType
 import dev.openrune.types.aconverted.interf.IfButtonOp
@@ -15,6 +16,7 @@ import org.rsmod.api.config.constants
 import org.rsmod.api.config.refs.params
 import org.rsmod.api.enums.BankEnums.bank_equipment_tab_to_slots_map
 import org.rsmod.api.invtx.invCompress
+import org.rsmod.api.invtx.invDel
 import org.rsmod.api.invtx.invTransaction
 import org.rsmod.api.invtx.moveAll
 import org.rsmod.api.invtx.select
@@ -1116,8 +1118,28 @@ constructor(
             return
         }
 
-        val event = HeldBanksideEvents.Type(player, slot, type)
+        var withdrew = false
+        val event =
+            HeldBanksideEvents.Type(player, slot, type, { item, limit ->
+                withdrawForBankside(item, limit).also { if (it > 0) withdrew = true }
+            })
         publish(event)
+        if (withdrew) {
+            setBanksideExtraOps()
+        }
+    }
+
+    private fun ProtectedAccess.withdrawForBankside(item: String, limit: Int): Int {
+        val id = item.asRSCM(RSCMType.OBJ)
+        val slot = bank.indexOfFirst { it?.id == id }
+        if (slot == -1) return 0
+
+        val count = minOf(limit, checkNotNull(bank[slot]).count)
+        val removed = player.invDel(bank, id, count, slot = slot, placehold = alwaysPlacehold).completed()
+        if (bank[slot] == null) {
+            notifySlotUpdate(slot)
+        }
+        return removed
     }
 
     private fun ProtectedAccess.wornOp(wornSlot: Int, op: IfButtonOp) {

@@ -6,4 +6,5 @@ plugins {
 dependencies {
     implementation(projects.api.pluginCommons)
     integrationImplementation(projects.api.combat.combatWeapon)
+    integrationImplementation(projects.content.skills.smithing)
 }

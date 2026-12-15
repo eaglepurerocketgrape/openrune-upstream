@@ -21,6 +21,7 @@ public class HeldBanksideEvents {
         override val player: Player,
         public val slot: Int,
         public val type: ItemServerType,
+        public val withdrawFromBank: (item: String, limit: Int) -> Int,
         override val id: Long = type.id.toLong(),
     ) : KeyedEvent, PlayerEvent
 }

@@ -1,6 +1,11 @@
 package org.rsmod.content.skills.smithing.coalbag
 
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
+import org.rsmod.api.player.events.interact.HeldBanksideEvents
+import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onOpHeld2
 import org.rsmod.api.script.onOpHeld3
@@ -15,11 +20,23 @@ class CoalBagScript : PluginScript() {
             onOpHeld1(bag) { fillBag() }
             onOpHeld3(bag) { checkBag() }
             onOpHeld4(bag) { emptyBag() }
+            onEvent<HeldBanksideEvents.Type>(bag.asRSCM(RSCMType.OBJ)) { fillFromBank() }
         }
 
         onOpHeld2("obj.coal_bag") { openBag() }
         onOpHeld2("obj.coal_bag_open") { closeBag() }
+    }
 
+    private fun HeldBanksideEvents.Type.fillFromBank() {
+        if (CoalBag.storedAmount(player) != 0) return
+
+        val moved = withdrawFromBank("obj.coal", CoalBag.capacity(player))
+        if (moved == 0) return
+
+        CoalBag.addStored(player, moved)
+        if (moved > 1) {
+            player.mes("The coal bag contains $moved pieces of coal.")
+        }
     }
 
     private fun ProtectedAccess.fillBag() {

@@ -1,18 +1,25 @@
 package org.rsmod.content.interfaces.bank.scripts
 
 import dev.openrune.ServerCacheManager
+import dev.openrune.types.aconverted.interf.IfButtonOp
 import dev.openrune.types.util.UncheckedType
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.rsmod.api.config.refs.params
+import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.testing.GameTestState
 import org.rsmod.api.testing.factory.itemType
 import org.rsmod.content.interfaces.bank.BankTab
+import org.rsmod.content.skills.smithing.coalbag.CoalBag
+import org.rsmod.content.skills.smithing.coalbag.CoalBagScript
+import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.type.getOrNull
+import org.rsmod.game.type.placeholder
 
 /* Obj transaction system is not thread-safe. */
 /*
@@ -23,6 +30,66 @@ import org.rsmod.game.type.getOrNull
 @Execution(ExecutionMode.SAME_THREAD)
 @OptIn(UncheckedType::class)
 class BankInvScriptTest {
+    private var Player.leavePlaceholders by boolVarBit("varbit.bank_leaveplaceholders")
+
+    @ParameterizedTest
+    @CsvSource(
+        "obj.coal_bag,2147483647,false,false,27",
+        "obj.coal_bag_open,10,false,false,10",
+        "obj.coal_bag_open,1,true,false,1",
+        "obj.coal_bag_open,0,true,false,0",
+        "obj.coal_bag,40,false,true,36",
+    )
+    fun `fill coal bag from the bank without losing coal`(
+        bag: String,
+        bankCoal: Int,
+        placeholders: Boolean,
+        smithingCape: Boolean,
+        moved: Int,
+        state: GameTestState,
+    ) = state.runBankTest(CoalBagScript::class) {
+        val coal = itemType("obj.coal")
+        val coalPlaceholder = placeholder(coal)
+        val bank = bank(player)
+        val other = InvObj("obj.coins")
+        bank[0] = if (bankCoal == 0) InvObj(coalPlaceholder) else InvObj(coal, bankCoal)
+        bank[1] = other
+        player.bankTabSize1 = 1
+        player.bankTabSizeMain = 1
+        player.selectedTab = BankTab.Tab1
+        player.leavePlaceholders = placeholders
+
+        player.inv[0] = InvObj(bag)
+        player.inv[1] = InvObj(coal)
+        for (slot in 2 until player.inv.size) {
+            player.inv[slot] = InvObj("obj.tinderbox")
+        }
+        if (smithingCape) {
+            val cape = itemType("obj.skillcape_smithing")
+            player.worn[cape.wearpos1] = InvObj(cape)
+        }
+        openBank(player)
+        val component = ServerCacheManager.fromComponent("component.bankside:items")
+
+        repeat(2) { player.ifButton(component, comsub = 0, op = IfButtonOp.Op9) }
+        advance()
+
+        assertEquals(moved, CoalBag.storedAmount(player))
+        assertEquals(bankCoal - moved, bank.physicalCount("obj.coal"))
+        assertEquals(1, player.inv.physicalCount("obj.coal"))
+        if (bankCoal > moved) {
+            assertEquals(InvObj(coal, bankCoal - moved), bank[0])
+            assertEquals(other, bank[1])
+        } else if (placeholders) {
+            assertEquals(coalPlaceholder.id, bank[0]?.id)
+            assertEquals(other, bank[1])
+        } else {
+            assertEquals(BankTab.Main, player.selectedTab)
+            assertEquals(0, player.bankTabSize1)
+            assertEquals(other, bank[0])
+        }
+    }
+
     @Test
     fun GameTestState.`withdraw single obj`() =
         runBankTest {

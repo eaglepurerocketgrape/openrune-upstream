@@ -265,7 +265,9 @@ class FishingContainerConservationTest {
 
     private fun GameTestScope.emptyIntoBank() {
         val type = checkNotNull(ServerCacheManager.getItem(BARREL.asRSCM(RSCMType.OBJ)))
-        eventBus.publish(HeldBanksideEvents.Type(player, 0, type))
+        eventBus.publish(HeldBanksideEvents.Type(player, 0, type, { _, _ ->
+            error("Emptying a fish barrel must not withdraw bank items.")
+        }))
     }
 
     private val GameTestScope.box: Inventory

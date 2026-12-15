@@ -3,6 +3,7 @@ package org.rsmod.content.interfaces.bank.scripts
 import com.google.inject.AbstractModule
 import com.google.inject.Scopes
 import dev.openrune.types.aconverted.interf.IfButtonOp
+import kotlin.reflect.KClass
 import org.rsmod.api.combat.weapon.scripts.WeaponAttackStylesScript
 import org.rsmod.api.combat.weapon.styles.AttackStyles
 import org.rsmod.api.player.vars.boolVarBit
@@ -17,6 +18,7 @@ import org.rsmod.content.interfaces.bank.configs.BankSubComponents
 import org.rsmod.content.interfaces.bank.openBank
 import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.Inventory
+import org.rsmod.plugin.scripts.PluginScript
 
 typealias bank_comsubs = BankSubComponents
 
@@ -38,7 +40,10 @@ var Player.insertMode by boolVarBit("varbit.bank_insertmode")
 var Player.withdrawCert by boolVarBit("varbit.bank_withdrawnotes")
 var Player.selectedTab by enumVarBit<BankTab>("varbit.bank_currenttab")
 
-fun GameTestState.runBankTest(testBody: GameTestScope.() -> Unit) {
+fun GameTestState.runBankTest(
+    vararg scripts: KClass<out PluginScript>,
+    testBody: GameTestScope.() -> Unit,
+) {
     runInjectedGameTest(
         AttackStyles::class,
         object : AbstractModule() {
@@ -49,6 +54,7 @@ fun GameTestState.runBankTest(testBody: GameTestScope.() -> Unit) {
         BankInvScript::class,
         BankOpenScript::class,
         WeaponAttackStylesScript::class,
+        *scripts,
     ) { testBody() }
 }
 

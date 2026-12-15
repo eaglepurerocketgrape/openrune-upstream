@@ -19,7 +19,6 @@ class CoalBagScript : PluginScript() {
 
         onOpHeld2("obj.coal_bag") { openBag() }
         onOpHeld2("obj.coal_bag_open") { closeBag() }
-
     }
 
     private fun ProtectedAccess.fillBag() {
@@ -45,7 +44,7 @@ class CoalBagScript : PluginScript() {
     private fun ProtectedAccess.emptyBag() {
         val current = CoalBag.storedAmount(player)
         if (current <= 0) {
-            mes("Your coal bag is empty.")
+            mes("The coal bag is empty.")
             return
         }
 
@@ -56,7 +55,12 @@ class CoalBagScript : PluginScript() {
         }
 
         CoalBag.removeStored(player, added)
-        mes("You empty $added coal from the coal bag.")
+        when (current - added) {
+            0 -> mes("The coal bag is now empty.")
+            1 -> mes("The coal bag still contains one piece of coal.")
+            // UNVERIFIED: text when several pieces remain (guess)
+            else -> mes("You empty $added coal from the coal bag.")
+        }
     }
 
     private fun ProtectedAccess.checkBag() {

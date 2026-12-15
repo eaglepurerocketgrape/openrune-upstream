@@ -1,10 +1,17 @@
 package org.rsmod.content.skills.fishing.scripts
 
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
+import org.rsmod.api.invtx.add
+import org.rsmod.api.invtx.delete
+import org.rsmod.api.invtx.invTransaction
+import org.rsmod.api.invtx.select
 import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onOpNpc3
 import org.rsmod.game.entity.Npc
+import org.rsmod.objtx.TransactionResult
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
@@ -32,8 +39,9 @@ class KylieMinnow : PluginScript() {
             return
         }
 
-        val minnows = access.invTotal(access.inv, MINNOW)
-        if (minnows < 40) {
+        val inv = access.inv
+        val maxSharks = access.invTotal(inv, MINNOW) / MINNOWS_PER_SHARK
+        if (maxSharks == 0) {
             chatNpc(
                 sad,
                 "You'll be needing at least 40 minnows to trade for a shark! " +
@@ -41,30 +49,23 @@ class KylieMinnow : PluginScript() {
             )
             return
         }
-        if (access.inv.isFull()) {
+        if (inv.isFull()) {
             chatNpc(neutral, "I can't trade you any sharks while you don't have any space for them!")
             return
         }
 
         chatNpc(happy, "I can give you a shark for every 40 minnows that you give me. How many sharks would you like?")
-        val maxSharks = minnows / 40
         val requested = access.countDialog("How many sharks? (max $maxSharks)").coerceIn(0, maxSharks)
-        if (requested <= 0) return
+        if (requested == 0) return
 
-        var given = 0
-        while (given < requested && access.invTotal(access.inv, MINNOW) >= 40) {
-            access.invDel(access.inv, MINNOW, 40)
-            val result = access.invAdd(access.inv, RAW_SHARK, 1)
-            if (result.failure) {
-                access.invAdd(access.inv, MINNOW, 40)
-                break
-            }
-            given++
+        val result = player.invTransaction(inv) {
+            val target = select(inv)
+            delete(target, MINNOW.asRSCM(RSCMType.OBJ), requested * MINNOWS_PER_SHARK)
+            add(target, RAW_SHARK.asRSCM(RSCMType.OBJ), requested, cert = true)
         }
-
-        if (given > 0) {
-            chatNpc(happy, "There you go! Enjoy your shark${if (given == 1) "" else "s"}!")
-        } else {
+        if (result.success) {
+            chatNpc(happy, "There you go! Enjoy your shark${if (requested == 1) "" else "s"}!")
+        } else if (result.err == TransactionResult.NotEnoughSpace) {
             chatNpc(neutral, "I can't trade you any sharks while you don't have any space for them!")
         }
     }
@@ -74,6 +75,7 @@ class KylieMinnow : PluginScript() {
         private const val KYLIE_LOCKED = "npc.minnow_fisherman_locked"
         private const val KYLIE_MULTI = "npc.minnow_fisherman_multi"
         private const val MINNOW = "obj.minnow"
+        private const val MINNOWS_PER_SHARK = 40
         private const val RAW_SHARK = "obj.raw_shark"
     }
 }

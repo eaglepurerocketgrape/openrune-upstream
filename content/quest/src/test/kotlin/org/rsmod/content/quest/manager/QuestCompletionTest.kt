@@ -171,6 +171,26 @@ class QuestCompletionTest {
         }
     }
 
+    @Test
+    fun `deferred presentation does not delay or repeat persistent rewards`() {
+        val f = Fixture()
+        assertTrue(f.quest.commitCompletion(f.access))
+
+        val committed = f.snapshot()
+        assertEquals(f.quest.maxSteps, committed.stage)
+        assertEquals(f.quest.questPoints, committed.questPoints)
+        assertEquals(1, committed.completedCount)
+        assertEquals(600, committed.xp)
+        GEMS.forEach { assertEquals(1, f.player.inv.count(it)) }
+        assertFalse(committed.questScroll)
+        assertFalse(f.quest.commitCompletion(f.access))
+
+        f.quest.presentCompletion(f.access)
+        val shown = f.snapshot()
+        assertTrue(shown.questScroll)
+        assertEquals(committed, shown.copy(questScroll = false, packets = committed.packets))
+    }
+
     private enum class Entry {
         SetStage,
         Complete,

@@ -8,11 +8,14 @@ import dev.openrune.rscm.RSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.aconverted.interf.IfButtonOp
 import org.junit.jupiter.api.Test
+import org.rsmod.api.config.constants
 import org.rsmod.api.player.hook.PrayerEnableHook
+import org.rsmod.api.player.stat.prayerLvl
 import org.rsmod.api.player.ui.ifOpenTop
 import org.rsmod.api.player.ui.ifSetEvents
 import org.rsmod.api.testing.GameTestState
 import org.rsmod.api.testing.scope.GameTestScope
+import org.rsmod.content.interfaces.prayer.tab.scripts.PrayerDrainScript
 import org.rsmod.content.interfaces.prayer.tab.scripts.PrayerTabScript
 import org.rsmod.content.interfaces.prayer.tab.scripts.QuickPrayerScript
 
@@ -64,6 +67,21 @@ class PrayerCollisionTest {
             assertActive(repo)
         }
 
+    @Test
+    fun GameTestState.`depletion restores the normal health regeneration timer`() =
+        prayerTest { repo ->
+            select(repo, RAPID_HEAL)
+            assertActive(repo, RAPID_HEAL)
+            player.setCurrentLevel("stat.prayer", 1)
+
+            advanceUntil(predicate = { player.vars[RAPID_HEAL] == 0 }, timeoutTicks = 50)
+
+            assertEquals(0, player.prayerLvl)
+            val remaining =
+                player.softTimerMap.remainingCycles("timer.health_regen", player.currentMapClock)
+            assertEquals(constants.health_regen_interval, remaining)
+        }
+
     private fun GameTestState.prayerTest(test: GameTestScope.(PrayerRepository) -> Unit) {
         val repo = PrayerRepository().apply { load() }
         val module = object : AbstractModule() {
@@ -75,6 +93,7 @@ class PrayerCollisionTest {
         runInjectedGameTest(
             PrayerRepository::class,
             module,
+            PrayerDrainScript::class,
             PrayerTabScript::class,
             QuickPrayerScript::class,
         ) {

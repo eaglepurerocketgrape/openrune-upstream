@@ -81,6 +81,7 @@ public val Player.overheadsLocked: Boolean
     get() = currentMapClock < overheadLockExpiration
 
 public fun Player.disablePrayers() {
+    resetRapidHealTimer()
     enabledPrayers = 0
     resetPrayerState()
 }
@@ -89,9 +90,7 @@ public fun Player.disablePrayersIndividually(): Int {
     var active = enabledPrayers
     if (active == 0) return 0
 
-    if (vars["varbit.prayer_rapidheal"] != 0) {
-        softTimer("timer.health_regen", constants.health_regen_interval)
-    }
+    resetRapidHealTimer()
     if (vars["varbit.prayer_preserve"] != 0) {
         softTimer("timer.stat_boost_restore", constants.stat_boost_restore_interval)
     }
@@ -103,6 +102,12 @@ public fun Player.disablePrayersIndividually(): Int {
     }
     resetPrayerState()
     return count
+}
+
+private fun Player.resetRapidHealTimer() {
+    if (vars["varbit.prayer_rapidheal"] != 0) {
+        softTimer("timer.health_regen", constants.health_regen_interval)
+    }
 }
 
 private fun Player.resetPrayerState() {

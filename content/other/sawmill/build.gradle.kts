@@ -11,5 +11,6 @@ dependencies {
     testImplementation(libs.fastutil)
     implementation(projects.api.pluginCommons)
     implementation(projects.api.shops)
+    implementation(projects.content.other.plankSack)
     implementation(projects.content.skills.utils)
 }

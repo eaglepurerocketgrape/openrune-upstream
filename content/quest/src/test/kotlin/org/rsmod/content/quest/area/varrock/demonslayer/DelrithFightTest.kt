@@ -17,15 +17,18 @@ import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.game.process.player.PlayerFaceSquareProcessor
 import org.rsmod.api.game.process.player.PlayerMovementProcessor
 import org.rsmod.api.game.process.player.PlayerRegionProcessor
+import org.rsmod.api.game.process.world.WorldQueueListProcess
 import org.rsmod.api.net.rsprot.handlers.MoveGameClickHandler
 import org.rsmod.api.net.rsprot.handlers.MoveMinimapClickHandler
 import org.rsmod.api.npc.events.NpcHitEvents
 import org.rsmod.api.npc.interact.AiPlayerInteractions
+import org.rsmod.api.npc.isValidTarget
 import org.rsmod.api.player.cinematic.Cinematic
 import org.rsmod.api.player.cinematic.MinimapState
 import org.rsmod.api.player.dialogue.align.TextAlignment
 import org.rsmod.api.player.hook.PlayerTeleportValidator
 import org.rsmod.api.player.input.ResumePauseButtonInput
+import org.rsmod.api.player.interact.NpcInteractions
 import org.rsmod.api.player.protect.ProtectedAccessContextFactory
 import org.rsmod.api.player.protect.ProtectedAccessLauncher
 import org.rsmod.api.player.protect.clearPendingAction
@@ -50,15 +53,18 @@ import org.rsmod.game.area.AreaIndex
 import org.rsmod.game.cheat.CheatCommandMap
 import org.rsmod.game.client.Client
 import org.rsmod.game.entity.ControllerList
+import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
 import org.rsmod.game.entity.player.SessionStateEvent
 import org.rsmod.game.entity.util.EntityFaceAngle
+import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.Inventory
 import org.rsmod.game.map.LocZoneStorage
 import org.rsmod.game.queue.EngineQueueCache
+import org.rsmod.game.queue.WorldQueueList
 import org.rsmod.game.region.Region
 import org.rsmod.game.region.RegionListLarge
 import org.rsmod.game.region.RegionListSmall
@@ -194,6 +200,48 @@ class DelrithFightTest {
         f.player.cancelActiveCoroutine()
     }
 
+    @Test fun `lethal hits weaken Delrith once on the following tick without replacing him`() {
+        val f = Fixture()
+        f.summon()
+        f.finishSummon()
+        f.player.clearPendingAction(f.events)
+        val delrith = f.combatDelrith()
+        val oldUid = delrith.uid
+        delrith.queue("queue.hit", 3)
+        delrith.timer("timer.npc_poison", 3)
+
+        repeat(2) { f.lethalHit(delrith) }
+        assertTrue(delrith.isVisType("npc.delrith"))
+        assertFalse(f.player.ui.containsModal("interface.chat_right"))
+        assertFalse("queue.death" in delrith.queueList)
+
+        f.tick()
+
+        assertSame(delrith, f.npcs[oldUid.slotId])
+        assertNull(oldUid.resolve(f.npcs))
+        assertTrue(delrith.isVisType("npc.delrith_weakened"))
+        assertTrue(delrith.isValidTarget())
+        assertTrue(delrith.queueList.isEmpty)
+        assertFalse(delrith.timerMap.isNotEmpty)
+        assertTrue(f.player.ui.containsModal("interface.chat_right"))
+        assertTrue(NpcInteractions(f.events).hasOpTrigger(f.player, delrith, InteractionOp.Op1))
+        f.logout()
+    }
+
+    @Test fun `logging out before weakening leaves no NPC or incantation to resume`() {
+        val f = Fixture()
+        val region = f.summon()
+        f.finishSummon()
+        f.lethalHit(f.combatDelrith())
+        f.logout()
+
+        f.tick()
+
+        f.assertReleased(region)
+        assertFalse(f.player.ui.containsModal("interface.chat_right"))
+        assertEquals(DemonSlayerQuest.STAGE_KEYS, f.player.vars[QUEST_STAGE])
+    }
+
     @Test fun `walking away from the final banishment message completes the quest once`() {
         val f = Fixture()
         val region = f.summon()
@@ -224,7 +272,7 @@ class DelrithFightTest {
         assertEquals(0, f.player.vars["varbit.quests_completed_count"])
         assertEquals(1, f.player.vars[SEEN_SUMMONING])
         assertFalse(f.player.ui.containsModal("interface.questscroll"))
-        assertTrue(f.npcs.any { it.isType("npc.delrith_weakened") && it.isSlotAssigned })
+        assertTrue(f.npcs.any { it.isVisType("npc.delrith_weakened") && it.isSlotAssigned })
         f.collectRegions()
         assertTrue(f.regionRepo.isValid(region))
         f.logout()
@@ -282,10 +330,13 @@ class DelrithFightTest {
         private val factory = mockk<ProtectedAccessContextFactory> { every { create() } returns context }
         private val quest = DemonSlayerQuest(mockk(), mockk())
         private val players = PlayerList()
+        private val worldQueues = WorldQueueList()
+        private val worldQueueProcess = WorldQueueListProcess(worldQueues)
         private val fight = DelrithFight(quest, mockk(relaxed = true), regionRepo,
             NpcRepository(clock, npcRegistry, npcs),
             LocRepository(clock, LocRegistry(storage, normal, LocRegistryRegion(updates, collision, storage, regions)), regions),
-            WorldRepository(updates), ProtectedAccessLauncher(factory), AiPlayerInteractions(events, players), players)
+            WorldRepository(updates), ProtectedAccessLauncher(factory), AiPlayerInteractions(events, players), players,
+            worldQueues)
         private val movement = PlayerMovementProcessor(collision, RouteFactory(collision), StepFactory(collision), events)
 
         @Suppress("UNCHECKED_CAST")
@@ -336,14 +387,21 @@ class DelrithFightTest {
             fail<Unit>("Summoning did not finish")
         }
 
+        fun combatDelrith() = npcs.single { it.isVisType("npc.delrith") && it.isSlotAssigned }
+
+        fun lethalHit(delrith: Npc) {
+            delrith.hitpoints = 0
+            delrith.queue("queue.death", 1)
+            events.publish(NpcHitEvents.Impact(delrith, mockk()))
+        }
+
         fun sayIncantation() {
             finishSummon()
             player.clearPendingAction(events)
             val words = DemonSlayerQuest.INCANTATION_VARBITS
             words.forEachIndexed { i, varbit -> VarPlayerIntMapSetter.set(player, varbit, i) }
-            val delrith = npcs.single { it.isType("npc.delrith") && it.isSlotAssigned }
-            delrith.hitpoints = 0
-            events.publish(NpcHitEvents.Impact(delrith, mockk()))
+            lethalHit(combatDelrith())
+            tick()
             player.resumeActiveCoroutine(ResumePauseButtonInput("component.chat_right:continue", -1))
             for (i in words.indices) {
                 awaitDialogue()
@@ -354,6 +412,7 @@ class DelrithFightTest {
 
         fun tick() {
             player.currentMapClock++
+            worldQueueProcess.process()
             player.processedMapClock = player.currentMapClock
             player.pendingSequence = EntitySeq.NULL
             player.pendingFaceAngle = EntityFaceAngle.NULL

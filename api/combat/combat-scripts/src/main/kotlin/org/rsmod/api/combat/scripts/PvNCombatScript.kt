@@ -9,7 +9,6 @@ import org.rsmod.api.combat.commons.styles.AttackStyle
 import org.rsmod.api.combat.manager.MagicRuneManager
 import org.rsmod.api.combat.npc.aggressivePlayer
 import org.rsmod.api.combat.npc.lastCombat
-import org.rsmod.api.combat.player.aggressiveNpc
 import org.rsmod.api.combat.player.armedSpecialAtMeleeDistance
 import org.rsmod.api.combat.player.attackRange
 import org.rsmod.api.combat.player.resolveAutocastSpell
@@ -18,6 +17,7 @@ import org.rsmod.api.combat.weapon.styles.AttackStyles
 import org.rsmod.api.combat.weapon.types.AttackTypes
 import org.rsmod.api.death.NpcAttackValidateHook
 import org.rsmod.api.death.NpcAttackValidateResult
+import org.rsmod.api.player.activeNpcOpponent
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.righthand
 import org.rsmod.api.script.advanced.onDefaultApNpc2
@@ -27,6 +27,7 @@ import org.rsmod.api.specials.SpecialAttackRegistry
 import org.rsmod.api.spells.MagicSpellRegistry
 import org.rsmod.api.spells.autocast.AutocastWeapons
 import org.rsmod.game.entity.Npc
+import org.rsmod.game.entity.NpcList
 import org.rsmod.game.type.getOrNull
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
@@ -43,6 +44,7 @@ constructor(
     private val specials: SpecialAttackRegistry,
     private val attackValidateHooks: Set<NpcAttackValidateHook>,
     private val pjTimer: WildernessPjTimer,
+    private val npcs: NpcList,
 ) : PluginScript() {
     override fun ScriptContext.startup() {
         onDefaultApNpc2 { attemptCombatAp(it.npc) }
@@ -166,11 +168,10 @@ constructor(
                 return AttackCheck.Denied
             }
 
-            if (isInPvnCombat()) {
-                if (aggressiveNpc != null && aggressiveNpc != npc.uid) {
-                    spam("I'm already under attack.")
-                    return AttackCheck.Denied
-                }
+            val opponent = player.activeNpcOpponent(npcs)
+            if (opponent != null && opponent != npc) {
+                spam("I'm already under attack.")
+                return AttackCheck.Denied
             }
 
             // TODO(combat): Support for npcs that only target a single player, such as barrows.

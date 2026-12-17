@@ -378,6 +378,7 @@ class PriestInPerilTest {
                 interactions = mockk(),
                 collision = mockk(),
                 areas = mockk(),
+                npcs = mockk(),
             )
 
         fun death(pvp: Boolean = false, uim: Boolean = false) =

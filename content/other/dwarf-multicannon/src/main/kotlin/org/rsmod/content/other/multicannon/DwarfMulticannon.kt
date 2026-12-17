@@ -36,7 +36,7 @@ import org.rsmod.api.npc.hit.queueHit
 import org.rsmod.api.npc.isValidTarget
 import org.rsmod.api.npc.vars.intVarn
 import org.rsmod.api.npc.vars.typePlayerUidVarn
-import org.rsmod.api.player.isInPvnCombat
+import org.rsmod.api.player.activeNpcOpponent
 import org.rsmod.api.player.isInPvpCombat
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.output.runClientScript
@@ -47,7 +47,6 @@ import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.player.vars.boolVarp
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.player.vars.intVarp
-import org.rsmod.api.player.vars.typeNpcUidVarp
 import org.rsmod.api.random.GameRandom
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.repo.npc.NpcRepository
@@ -71,6 +70,7 @@ import org.rsmod.api.table.McannonNpcsRow
 import org.rsmod.content.quest.manager.QuestRequirements
 import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Npc
+import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.HitType
 import org.rsmod.game.loc.LocAngle
@@ -91,6 +91,7 @@ constructor(
     private val locRepo: LocRepository,
     private val worldRepo: WorldRepository,
     private val npcRepo: NpcRepository,
+    private val npcs: NpcList,
     private val collision: CollisionFlagMap,
     private val random: GameRandom,
     private val npcHitModifier: NpcHitModifier,
@@ -496,9 +497,16 @@ constructor(
         return target
     }
 
-    private fun Player.isUnderAttackFor(npc: Npc): Boolean =
-        !areas.inArea("area.multiway", npc.coords) &&
-            (isInPvpCombat() || isInPvnCombat() && aggressiveNpc != null && aggressiveNpc != npc.uid)
+    private fun Player.isUnderAttackFor(npc: Npc): Boolean {
+        if (areas.inArea("area.multiway", npc.coords)) {
+            return false
+        }
+        if (isInPvpCombat()) {
+            return true
+        }
+        val opponent = activeNpcOpponent(npcs)
+        return opponent != null && opponent != npc
+    }
 
     private fun Player.mayShoot(npc: Npc): Boolean {
         if (areas.inArea("area.multiway", npc.coords)) {
@@ -917,6 +925,5 @@ private var Player.cannonWorld: Int by intVarBit("varbit.mcannon_world")
 private var Player.cannonLoadX: Int by intVarBit("varbit.option_cannonballs_load_x")
 private var Player.cannonOrnament: Boolean by boolVarp("varp.mcannon_ornament")
 private val Player.inInstance: Boolean by boolVarBit("varbit.player_in_instance")
-private val Player.aggressiveNpc by typeNpcUidVarp("varp.aggressive_npc")
 private val Npc.lastCombat: Int by intVarn("varn.lastcombat")
 private val Npc.aggressivePlayer by typePlayerUidVarn("varn.aggressive_player")

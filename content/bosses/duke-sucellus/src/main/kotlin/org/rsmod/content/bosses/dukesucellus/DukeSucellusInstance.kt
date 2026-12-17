@@ -45,14 +45,15 @@ import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onNpcQueue
 import org.rsmod.api.script.onOpHeldU
 import org.rsmod.api.script.onOpLoc1
+import org.rsmod.api.script.onOpLoc2
 import org.rsmod.api.script.onOpLoc3
-import org.rsmod.api.script.onOpLoc5
 import org.rsmod.api.script.onOpLocU
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.headbar.Headbar
 import org.rsmod.game.hit.HitType as EngineHitType
+import org.rsmod.game.inv.Inventory
 import org.rsmod.game.loc.BoundLocInfo
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocShape
@@ -100,8 +101,8 @@ constructor(
         }
 
         onEnterObject { enterInstance() }
-        onExitObject { defaultLeaveFlow() }
-        onOpLoc5(ESCAPE_LOC) { quickEscape() }
+        onExitObject { leaveThroughGate() }
+        onOpLoc2(ESCAPE_LOC) { quickEscape() }
         onOpNpc1(SLEEP_NPC) { feed(it.npc) }
         val awakeType = ServerCacheManager.getNpc(BOSS_NPC.asRSCM(RSCMType.NPC))!!
         onNpcQueue(awakeType, "queue.death") { dukeDeath() }
@@ -149,7 +150,24 @@ constructor(
     }
 
     private suspend fun ProtectedAccess.quickEscape() {
-        withInstanceLeaveTransition { defaultLeaveFlow() }
+        withInstanceLeaveTransition { leaveThroughGate() }
+    }
+
+    private suspend fun ProtectedAccess.leaveThroughGate() {
+        val session = manager.sessionForPlayer(player)
+        val exit = if (session?.key == key) session.placement.exitCoord else null
+        defaultLeaveFlow()
+        if (exit != null && player.coords == exit) {
+            // UNVERIFIED: Gate-exit inventory update timing and feedback (wiki description).
+            clearPrepItems(inv)
+        }
+    }
+
+    private fun clearPrepItems(inv: Inventory) {
+        for (slot in inv.indices) {
+            val obj = inv[slot] ?: continue
+            if (obj.id in EXIT_PREP_ITEM_IDS) inv[slot] = null
+        }
     }
 
     private suspend fun ProtectedAccess.enterInstance() {
@@ -677,6 +695,12 @@ constructor(
         private const val SALT_YIELD_SIX_LEVEL = 80
         private const val SALT_ITEM = "obj.duke_sucellus_salt"
         private const val POISON_ITEM = "obj.duke_sucellus_potion_1_3"
+        private val EXIT_PREP_ITEM_IDS = intArrayOf(
+            POISON_ITEM.asRSCM(RSCMType.OBJ),
+            ARDER_POWDER_ITEM.asRSCM(RSCMType.OBJ),
+            MUSCA_POWDER_ITEM.asRSCM(RSCMType.OBJ),
+            SALT_ITEM.asRSCM(RSCMType.OBJ),
+        )
         private const val PESTLE_MORTAR_ITEM = "obj.pestle_and_mortar"
         private const val WALL_PICKAXE_ITEM = "obj.iron_pickaxe"
 

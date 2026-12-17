@@ -1,12 +1,14 @@
 package org.rsmod.content.areas.city.lumbridge
 
 import jakarta.inject.Inject
+import org.rsmod.annotations.InternalApi
 import org.rsmod.api.player.cinematic.Cinematic
 import org.rsmod.api.player.cinematic.MinimapState
 import org.rsmod.api.player.output.ChatType
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.script.onIfModalButton
@@ -27,11 +29,11 @@ class LumbridgeSwampLocs @Inject constructor(private val locRepo: LocRepository)
         onOpLoc1("loc.goblin_cave_entrance") { enterCave() }
         onIfModalButton("component.cws_warning_13:warn1") {
             ifClose()
-            descend(dark = !hasLight())
+            descend(dark = !player.hasLight())
         }
         onIfModalButton("component.cws_warning_13:warn2") { ifClose() }
         onOpLoc1("loc.swamp_cave_climbing_rope") { climbRope() }
-        onPlayerSoftTimer(INSECT_TIMER) { player.insectWarning() }
+        onPlayerSoftTimer(INSECT_TIMER) { player.insectWarning(id.toShort()) }
         onOpLoc1("loc.ham_multi_trapdoor") {
             arriveDelay()
             mes("You try to open the trap door.", ChatType.Spam)
@@ -41,12 +43,12 @@ class LumbridgeSwampLocs @Inject constructor(private val locRepo: LocRepository)
         onOpLoc1("loc.zanarisdoor") { shedDoor(it.loc) }
     }
 
-    private fun ProtectedAccess.hasLight(): Boolean =
-        LIGHT_SOURCES.any { inv.count(it) > 0 || player.worn.count(it) > 0 }
+    private fun Player.hasLight(): Boolean =
+        LIGHT_SOURCES.any { inv.count(it) > 0 || worn.count(it) > 0 }
 
     private suspend fun ProtectedAccess.enterCave() {
         arriveDelay()
-        val light = hasLight()
+        val light = player.hasLight()
         if (inv.count(TINDERBOX) > 0) {
             descend(dark = !light)
             return
@@ -68,7 +70,7 @@ class LumbridgeSwampLocs @Inject constructor(private val locRepo: LocRepository)
         player.darkness = DARK
         Cinematic.setMinimapState(player, MinimapState.MinimapHidden)
         ifOpenFullOverlay(DARKNESS_OVERLAY)
-        softTimer(INSECT_TIMER, INSECT_WARNING_TICKS)
+        softTimer(INSECT_TIMER, INSECT_WARNING_TICKS, afterInteractions = true)
     }
 
     private suspend fun ProtectedAccess.climbRope() {
@@ -84,10 +86,29 @@ class LumbridgeSwampLocs @Inject constructor(private val locRepo: LocRepository)
         telejump(SWAMP_EXIT)
     }
 
-    private fun Player.insectWarning() {
-        clearSoftTimer(INSECT_TIMER)
-        if (darkness == 0) return
-        mes("You hear tiny insects skittering over the ground...")
+    @OptIn(InternalApi::class)
+    private fun Player.insectWarning(timerId: Short) {
+        if (
+            pendingLogout ||
+                hitpoints == 0 ||
+                darkness != DARK ||
+                level != CAVE_SOUTH_WEST.level ||
+                !isWithinArea(CAVE_SOUTH_WEST, CAVE_NORTH_EAST) ||
+                hasLight()
+        ) {
+            clearSoftTimer(INSECT_TIMER)
+            return
+        }
+
+        val timers = checkNotNull(postInteractionSoftTimerMap)
+        val interval = timers.extractInterval(checkNotNull(timers[timerId]))
+        if (interval == INSECT_WARNING_TICKS) {
+            mes("You hear tiny insects skittering over the ground...")
+            softTimer(INSECT_TIMER, INSECT_SWARM_TICKS, afterInteractions = true)
+        } else {
+            mes("Tiny biting insects swarm all over you!")
+            clearSoftTimer(INSECT_TIMER)
+        }
         soundSynth("synth.insect_swarm")
     }
 
@@ -110,11 +131,17 @@ class LumbridgeSwampLocs @Inject constructor(private val locRepo: LocRepository)
         const val DARKNESS_OVERLAY = "interface.darkness_dark"
         const val INSECT_TIMER = "timer.swamp_cave_insects"
         const val INSECT_WARNING_TICKS = 16
+        const val INSECT_SWARM_TICKS = 15
         const val DARK = 3
         const val DOOR_TICKS = 2
         const val TINDERBOX = "obj.tinderbox"
 
         val CAVE_LANDING = CoordGrid(3167, 9573, 0)
+
+        // UNVERIFIED: exact cave edge tiles (map squares and tunnel crossings).
+        val CAVE_SOUTH_WEST = CoordGrid(3136, 9536, 0)
+        val CAVE_NORTH_EAST = CoordGrid(3263, 9600, 0)
+
         val SWAMP_EXIT = CoordGrid(3168, 3172, 0)
         val SHED_DOOR_OPEN = CoordGrid(3201, 3169, 0)
         val ZANARIS = CoordGrid(2412, 4434, 0)

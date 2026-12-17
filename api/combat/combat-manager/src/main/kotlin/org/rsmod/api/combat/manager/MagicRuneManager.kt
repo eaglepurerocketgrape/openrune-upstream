@@ -8,6 +8,7 @@ import jakarta.inject.Inject
 import kotlin.collections.any
 import kotlin.contracts.contract
 import org.rsmod.api.combat.commons.magic.MagicSpell
+import org.rsmod.api.combat.commons.magic.MagicSpellChecks
 import org.rsmod.api.combat.commons.magic.SpellQuestRequirement
 import org.rsmod.api.combat.commons.magic.Spellbook
 import org.rsmod.api.config.refs.BaseParams
@@ -197,8 +198,9 @@ constructor(
 
         // A saved Sunfire rune still counts as used, so the spell keeps its bonus.
         val usedSunfire =
-            sources.filterIsInstance<MagicRunes.Source.InvSource>().any {
-                it.obj == "obj.sunfirerune" && player.inv[it.slot].isType(it.obj)
+            sources.any {
+                it.obj == "obj.sunfirerune" &&
+                    (it !is MagicRunes.Source.InvSource || player.inv[it.slot].isType(it.obj))
             }
 
         // An empty transaction reports failure, and pouch-only or fully saved casts have none.
@@ -273,7 +275,7 @@ constructor(
         return if (runePack != null) {
             listOf(runePack)
         } else {
-            validateReqs(player, spell.objReqs)
+            validateReqs(player, spell)
         }
     }
 
@@ -290,13 +292,13 @@ constructor(
 
     private fun validateReqs(
         player: Player,
-        reqs: List<MagicSpell.ObjRequirement>,
+        spell: MagicSpell,
     ): List<MagicRunes.Validation> =
         MagicRunes.validateRequirements(
             inv = player.inv,
             worn = player.worn,
             pouch = player.currentRunePouch(),
-            requirements = MagicRunes.RequirementList.from(reqs),
+            requirements = MagicRunes.RequirementList.from(spell.objReqs),
             useFakeRunes = player.useFakeRunes(),
             runeFountain = player.nearFountainOfRune(),
             compact = compact,
@@ -305,6 +307,7 @@ constructor(
             fakes = fakes,
             runeSubs = runeSubs,
             staffSubs = staffSubs,
+            preferSunfire = MagicSpellChecks.isFireSpell(spell.obj),
         )
 
     /**

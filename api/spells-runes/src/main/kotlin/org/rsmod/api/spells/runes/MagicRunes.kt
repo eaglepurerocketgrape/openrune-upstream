@@ -47,6 +47,7 @@ public object MagicRunes {
         fakes: FakeRuneRepository,
         runeSubs: RuneSubstituteRepository,
         staffSubs: StaffSubstituteRepository,
+        preferSunfire: Boolean,
     ): List<Validation> {
         val validationList = mutableListOf<Validation>()
 
@@ -129,6 +130,7 @@ public object MagicRunes {
                     subs = runeSubs,
                     fakes = fakes,
                     validations = validationList,
+                    preferSunfire = preferSunfire,
                 )
 
             // If this rune result is invalid, we defer handling it in case a combo rune can still
@@ -229,6 +231,7 @@ public object MagicRunes {
         subs: RuneSubstituteRepository,
         fakes: FakeRuneRepository,
         validations: List<Validation>,
+        preferSunfire: Boolean = false,
     ): Validation {
         require(required > 0) { "`required` must be greater than 0. (required=$required)" }
 
@@ -241,11 +244,8 @@ public object MagicRunes {
             return Validation.Valid.Unlimited
         }
 
-        if (unlimited.isHighPrioritySource(rune, righthand, lefthand)) {
-            return Validation.Valid.Unlimited
-        }
-
-        if (useFakeRunes) {
+        val highPrioritySource = unlimited.isHighPrioritySource(rune, righthand, lefthand)
+        if (!highPrioritySource && useFakeRunes) {
             val fake = fakes[rune]
             if (fake != null) {
                 val invFakeSlot = inv.indexOfFirst { it.isType(fake) }
@@ -266,11 +266,20 @@ public object MagicRunes {
             }
         }
 
-        if (unlimited.isLowPrioritySource(rune, righthand, lefthand)) {
-            return Validation.Valid.Unlimited
-        }
+        val unlimitedSource =
+            highPrioritySource || unlimited.isLowPrioritySource(rune, righthand, lefthand)
+        val runeToSpend =
+            if (unlimitedSource) {
+                if (!preferSunfire || useFakeRunes || !rune.isType("obj.firerune")) {
+                    return Validation.Valid.Unlimited
+                }
+                subs[rune]?.firstOrNull { it.isType("obj.sunfirerune") }
+                    ?: return Validation.Valid.Unlimited
+            } else {
+                rune
+            }
 
-        val invRuneSlot = inv.indexOfFirst { it.isType(rune) }
+        val invRuneSlot = inv.indexOfFirst { it.isType(runeToSpend) }
         val invRuneObj = inv[invRuneSlot]
         val invRuneCount =
             (invRuneObj?.count ?: 0) - allocatedCount(validations) {
@@ -279,9 +288,14 @@ public object MagicRunes {
 
         // Fast-path: return single-list `HasEnough` validation when inv has enough runes.
         if (invRuneCount >= required) {
-            val internalName = RSCM.getReverseMapping(RSCMType.OBJ, rune.id)
+            val internalName = RSCM.getReverseMapping(RSCMType.OBJ, runeToSpend.id)
             val sources = listOf(Source.InvSource(internalName, invRuneSlot, required))
             return Validation.Valid.HasEnough(sources)
+        }
+
+        // UNVERIFIED: A short Sunfire stack falls back to the unlimited source (guess).
+        if (unlimitedSource && pouch == null) {
+            return Validation.Valid.Unlimited
         }
 
         val sources = mutableListOf<Source>()
@@ -290,11 +304,12 @@ public object MagicRunes {
         // Reduce remaining count from existing inv rune (if available).
         if (invRuneCount > 0) {
             remaining -= invRuneCount
-            val internalName = RSCM.getReverseMapping(RSCMType.OBJ, rune.id)
+            val internalName = RSCM.getReverseMapping(RSCMType.OBJ, runeToSpend.id)
             sources += Source.InvSource(internalName, invRuneSlot, invRuneCount)
         }
 
         if (pouch != null) {
+            val paymentCompactId = if (unlimitedSource) compact[runeToSpend] else compactId
             val pouchCompactRune1 = pouch.compactId1
             val pouchCompactRune2 = pouch.compactId2
             val pouchCompactRune3 = pouch.compactId3
@@ -303,22 +318,22 @@ public object MagicRunes {
             val pouchRuneCount: Int
             val pouchCountVarBit: String?
             when {
-                pouchCompactRune1 == compactId -> {
+                pouchCompactRune1 == paymentCompactId -> {
                     pouchRuneCount = pouch.count1
                     pouchCountVarBit = pouch.countVarBit1
                 }
 
-                pouchCompactRune2 == compactId -> {
+                pouchCompactRune2 == paymentCompactId -> {
                     pouchRuneCount = pouch.count2
                     pouchCountVarBit = pouch.countVarBit2
                 }
 
-                pouchCompactRune3 == compactId -> {
+                pouchCompactRune3 == paymentCompactId -> {
                     pouchRuneCount = pouch.count3
                     pouchCountVarBit = pouch.countVarBit3
                 }
 
-                pouchCompactRune4 == compactId -> {
+                pouchCompactRune4 == paymentCompactId -> {
                     pouchRuneCount = pouch.count4
                     pouchCountVarBit = pouch.countVarBit4
                 }
@@ -334,10 +349,14 @@ public object MagicRunes {
                     it is Source.VarBitSource && it.varbit == pouchCountVarBit
                 }
             if (pouchCountVarBit != null && availablePouchCount >= remaining) {
-                val internalName = RSCM.getReverseMapping(RSCMType.OBJ, rune.id)
+                val internalName = RSCM.getReverseMapping(RSCMType.OBJ, runeToSpend.id)
                 sources += Source.VarBitSource(pouchCountVarBit, remaining, internalName)
                 return Validation.Valid.HasEnough(sources)
             }
+        }
+
+        if (unlimitedSource) {
+            return Validation.Valid.Unlimited
         }
 
         val substitutes = subs[rune]

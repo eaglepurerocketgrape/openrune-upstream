@@ -68,6 +68,7 @@ class GenieRandomEventTest {
             player.setCurrentLevel("stat.attack", 3)
 
             player.withProtectedAccess { opHeld1(0) }
+            assertEquals(-1, player.vars["varp.if2"])
             player.activeCoroutine?.resumeWith(ResumePauseButtonInput(LAMP_SKILLS, 0))
             player.ifClose()
             player.withProtectedAccess { opHeld1(0) }

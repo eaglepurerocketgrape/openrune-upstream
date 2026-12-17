@@ -37,9 +37,16 @@ suspend fun ProtectedAccess.chooseLampSkill(
     minLevel: Int = 0,
     stats: Collection<String> = LampStats,
 ): String? {
-    val allowed = LampStats.indices.filter { LampStats[it] in stats }
+    val skillMask =
+        if (stats === LampStats || stats.containsAll(LampStats)) {
+            -1
+        } else {
+            LampStats.foldIndexed(0) { i, mask, stat ->
+                if (stat in stats) mask or (1 shl (i + 1)) else mask
+            }
+        }
     VarPlayerIntMapSetter.set(player, "varp.if1", minLevel)
-    VarPlayerIntMapSetter.set(player, "varp.if2", allowed.fold(0) { mask, i -> mask or (1 shl (i + 1)) })
+    VarPlayerIntMapSetter.set(player, "varp.if2", skillMask)
     ifOpenMainModal("interface.xpreward")
     ifSetText("component.xpreward:title", title)
     ifSetEvents("component.xpreward:universe", LampStats.indices, IfEvent.PauseButton)

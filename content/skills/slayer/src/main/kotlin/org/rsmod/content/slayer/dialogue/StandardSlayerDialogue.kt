@@ -33,6 +33,16 @@ object StandardSlayerDialogue {
         handleAssignment(npcId, profile)
     }
 
+    suspend fun Dialogue.requestVannakaAssignment() {
+        val npcId = SlayerMasters.Npc.vannaka
+        if (access.vars["varp.slayer_last_master"] == 0 && access.vars["varp.slayer_target"] == 0) {
+            // TODO: Implement Vannaka's first Slayer assignment introduction.
+            requestAssignment(npcId)
+            return
+        }
+        handleAssignment(npcId, SlayerMasterProfiles.forNpcOrDefault(npcId), direct = true)
+    }
+
     suspend fun Dialogue.openContact(
         npcId: Int,
         extras: List<Pair<String, SlayerMenuOption>> = emptyList(),
@@ -193,7 +203,11 @@ object StandardSlayerDialogue {
         return true
     }
 
-    private suspend fun Dialogue.handleAssignment(npcId: Int, profile: SlayerMasterProfile) {
+    private suspend fun Dialogue.handleAssignment(
+        npcId: Int,
+        profile: SlayerMasterProfile,
+        direct: Boolean = false,
+    ) {
         if (SlayerTaskManager.hasPendingMortimerChoice(access)) {
             chatNpc(
                 neutral,
@@ -204,7 +218,14 @@ object StandardSlayerDialogue {
 
         val currentTask = SlayerTaskManager.getCurrentSlayerTask(access)
         if (currentTask == null) {
-            assignNewTask(access.npcVisType(npc!!).internalName)
+            val master = access.npcVisType(npc!!).internalName
+            if (direct) {
+                assignNewTask(master) { taskName, count ->
+                    chatNpc(happy, "Your new task is to kill $count $taskName.")
+                }
+            } else {
+                assignNewTask(master)
+            }
             return
         }
 

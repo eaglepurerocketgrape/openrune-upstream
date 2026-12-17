@@ -18,6 +18,7 @@ import org.rsmod.content.slayer.dialogue.SlayerMasters.spriaStart
 import org.rsmod.content.slayer.dialogue.SlayerMasters.steveStart
 import org.rsmod.content.slayer.dialogue.StandardSlayerDialogue.openMain
 import org.rsmod.content.slayer.dialogue.StandardSlayerDialogue.requestAssignment
+import org.rsmod.content.slayer.dialogue.StandardSlayerDialogue.requestVannakaAssignment
 import org.rsmod.content.slayer.dialogue.masters.KonarDialogue.needAnotherAssignment as konarNeedAssignment
 import org.rsmod.content.slayer.dialogue.masters.KonarDialogue.start as konarStart
 import org.rsmod.content.slayer.dialogue.masters.KrystiliaDialogue.needAnotherAssignment as krystiliaNeedAssignment
@@ -87,6 +88,7 @@ class SlayerEvents @Inject constructor(
                     else SlayerMasters.Npc.spriaActive
                 )
                 SlayerMasters.Npc.steve -> requestAssignment(SlayerMasters.Npc.steve)
+                SlayerMasters.Npc.vannaka -> requestVannakaAssignment()
                 else -> requestAssignment(npcId)
             }
         }

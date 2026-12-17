@@ -2,6 +2,8 @@ package org.rsmod.content.quest.area.varrock.dragonslayer
 
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
+import io.mockk.mockk
+import io.mockk.verify
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -14,6 +16,10 @@ import org.junit.jupiter.api.parallel.ResourceLock
 import org.rsmod.annotations.InternalApi
 import org.rsmod.api.inv.storage.PlayerItemStorage
 import org.rsmod.api.invtx.InvTransactionsScript
+import org.rsmod.api.player.events.interact.LocEvents
+import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.protect.ProtectedAccessContextFactory
+import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.content.quest.area.varrock.dragonslayer.DragonSlayerQuest.Companion.planksMade
 import org.rsmod.events.EventBus
 import org.rsmod.game.cheat.CheatCommandMap
@@ -21,7 +27,13 @@ import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.InvVirtualStorageHolder
 import org.rsmod.game.inv.Inventory
+import org.rsmod.game.loc.BoundLocInfo
+import org.rsmod.game.loc.LocAngle
+import org.rsmod.game.loc.LocEntity
+import org.rsmod.game.loc.LocInfo
+import org.rsmod.game.loc.LocShape
 import org.rsmod.game.queue.EngineQueueCache
+import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.ScriptContext
 
 @Execution(ExecutionMode.SAME_THREAD)
@@ -175,6 +187,56 @@ class DragonSlayerItemMoveTest {
         assertEquals(MazeKeyGrant.AlreadyOwned, player.grantMazeKey())
         assertEquals(0, player.inv.count(MAZE_KEY))
         assertEquals(1, bank.count(MAZE_KEY))
+    }
+
+    @Test
+    fun `cancelling a maze door approach saves the key and retrying uses it once`() {
+        val near = CoordGrid(2926, 3253, 0)
+        val far = near.translateX(-1)
+        val key = "obj.redkey"
+        val player = player().apply {
+            client = mockk(relaxed = true)
+            coords = near.translateZ(-1)
+            currentMapClock = 100
+            processedMapClock = 100
+            inv[0] = InvObj(key, 1)
+        }
+        val locs = mockk<LocRepository>(relaxed = true)
+        val events = EventBus()
+        val scripts = ScriptContext(events, CheatCommandMap(), EngineQueueCache())
+        with(DragonSlayerMaze(mockk(), locs, mockk())) { scripts.startup() }
+        val type = checkNotNull(ServerCacheManager.getObject("loc.reddoor".asRSCM()))
+        val entity = LocEntity(type.id, LocShape.WallStraight.id, LocAngle.West.id)
+        val door = BoundLocInfo(LocInfo(0, near, entity), type)
+        val op = LocEvents.Op1(door, door, type)
+        val context = ProtectedAccessContextFactory.empty()
+
+        fun clickDoor() {
+            player.launch { assertTrue(events.publish(ProtectedAccess(player, this, context), op)) }
+        }
+
+        fun tick() {
+            player.currentMapClock++
+            player.processedMapClock = player.currentMapClock
+            player.advanceActiveCoroutine()
+        }
+
+        clickDoor()
+        assertEquals(near, player.routeDestination.peekFirst())
+        player.cancelActiveCoroutine()
+        assertEquals(1, player.inv.count(key))
+
+        tick()
+        clickDoor()
+        player.coords = near
+        tick()
+        assertEquals(0, player.inv.count(key))
+        assertEquals(far, player.routeDestination.peekFirst())
+        verify(exactly = 1) { locs.add(far, "loc.reddoor_open", any(), any(), any(), null) }
+
+        player.coords = far
+        tick()
+        assertFalse(player.forcedRoute)
     }
 
     private fun buyPiece(player: Player): Boolean =

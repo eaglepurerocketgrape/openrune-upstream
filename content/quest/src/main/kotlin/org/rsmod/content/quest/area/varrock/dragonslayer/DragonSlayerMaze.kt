@@ -75,7 +75,7 @@ constructor(
             soundSynth(LOCKED_SOUND)
             return
         }
-        passDoor(door, FRONT_DOOR_OPEN)
+        swingThrough(locRepo, door, FRONT_DOOR_OPEN, DOOR_SOUND)
     }
 
     private suspend fun ProtectedAccess.keyDoor(door: BoundLocInfo, keyDoor: KeyDoor) {
@@ -86,15 +86,11 @@ constructor(
             soundSynth(LOCKED_SOUND)
             return
         }
-        if (invDel(inv, key, 1).failure) {
-            return
+        swingThrough(locRepo, door, keyDoor.open, DOOR_SOUND) {
+            if (invDel(inv, key, 1).failure) return@swingThrough false
+            mes("The key disintegrates as it unlocks the door.")
+            true
         }
-        mes("The key disintegrates as it unlocks the door.")
-        passDoor(door, keyDoor.open)
-    }
-
-    private suspend fun ProtectedAccess.passDoor(door: BoundLocInfo, openLeaf: String) {
-        swingThrough(locRepo, door, openLeaf, DOOR_SOUND)
     }
 
     private suspend fun ProtectedAccess.openChest(chest: BoundLocInfo) {

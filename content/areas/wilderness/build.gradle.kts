@@ -1,6 +1,7 @@
 plugins {
     id("base-conventions")
     id("integration-test-suite")
+    id("game-cache-test-conventions")
 }
 
 dependencies {
@@ -20,4 +21,11 @@ dependencies {
     integrationImplementation(projects.api.dropTablePlugin)
     integrationImplementation(projects.api.net)
     integrationImplementation(projects.content.drops)
+    testImplementation(libs.mockk)
+    testImplementation(projects.api.deathPlugin)
+    testImplementation(projects.api.instances)
+    testImplementation(projects.api.market)
+    testImplementation(projects.api.registry)
+    testImplementation(projects.api.repo)
+    testImplementation(projects.api.serverConfig)
 }

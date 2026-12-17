@@ -43,6 +43,9 @@ object RunePouch {
             else -> 0
         }
 
+    fun hasRunes(player: Player): Boolean =
+        (0 until slotCount(player)).any { player.vars[quantityVarbits[it]] > 0 }
+
     /** The rune and amount in pouch slot [slot] (0-based), or null when it is empty. */
     fun slot(player: Player, slot: Int): Pair<String, Int>? {
         val amount = player.vars[quantityVarbits[slot]]

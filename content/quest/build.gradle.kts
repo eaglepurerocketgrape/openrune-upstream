@@ -22,6 +22,7 @@ dependencies {
     implementation(projects.api.attr)
     implementation(projects.api.bottomlessMilk)
     implementation(projects.content.generic.genericLocs)
+    implementation(projects.content.skills.magic.runePouch)
     implementation(projects.api.areaChecker)
     implementation(projects.api.death)
     implementation(projects.api.dropTablePlugin)

@@ -32,11 +32,6 @@ dependencies {
     implementation(projects.engine.plugin)
     implementation(projects.engine.routefinder)
 
-    testImplementation(libs.mockk)
     testImplementation(projects.engine.annotations)
     testImplementation(projects.api.invStorage)
-}
-
-dependencies {
-    testImplementation(libs.mockk)
 }

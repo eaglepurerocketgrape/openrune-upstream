@@ -5,7 +5,6 @@ plugins {
 }
 
 dependencies {
-    implementation(projects.api.pluginCommons)
     implementation(projects.api.attr)
     implementation(projects.api.areaChecker)
     implementation(projects.api.bossHpBarPlugin)
@@ -28,8 +27,6 @@ dependencies {
     testImplementation(projects.api.invPlugin)
     testImplementation(projects.api.gameProcess)
     testImplementation(projects.api.invStorage)
-    testImplementation(libs.fastutil)
-    testImplementation(libs.mockk)
 }
 
 dependencies {

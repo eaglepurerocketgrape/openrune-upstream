@@ -221,6 +221,9 @@ constructor(
 
     public fun sessionForId(id: InstanceId): InstanceSession? = sessions[id]
 
+    public fun exitFor(player: Player): CoordGrid? =
+        sessionForPlayer(player)?.placement?.exitCoord?.takeUnless { it == CoordGrid.ZERO }
+
     public fun sessionForRegion(regionId: Int): InstanceSession? =
         regionToInstance[regionId]?.let(sessions::get)
 
@@ -264,6 +267,12 @@ constructor(
         attachNpc(instanceId, npc)
         sessionForId(instanceId)?.let { startBossKillTimer(it, npc, worldClock.cycle) }
         return true
+    }
+
+    /** Restarts the kill timer for a boss already attached to its instance, e.g. on waking it. */
+    public fun startBossFight(npc: Npc) {
+        val session = instanceForNpc(npc)?.let(::sessionForId) ?: return
+        startBossKillTimer(session, npc, worldClock.cycle)
     }
 
     public fun canSpawnBosses(player: Player): Boolean {

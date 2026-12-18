@@ -6,6 +6,7 @@ import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import org.rsmod.api.death.NpcAttackValidateHook
 import org.rsmod.api.death.NpcAttackValidateResult
+import org.rsmod.api.npc.hit.NpcHitpointsFloorHook
 import org.rsmod.api.npc.interact.AiPlayerInteractions
 import org.rsmod.api.npc.opPlayer2
 import org.rsmod.api.player.cinematic.Cinematic
@@ -36,6 +37,7 @@ import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
 import org.rsmod.game.entity.player.PlayerUid
 import org.rsmod.game.entity.player.SessionStateEvent
+import org.rsmod.game.hit.Hit
 import org.rsmod.game.hit.HitBuilder
 import org.rsmod.game.inv.isType
 import org.rsmod.game.loc.LocAngle
@@ -44,6 +46,8 @@ import org.rsmod.game.region.Region
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
+
+private const val DELRITH = "npc.delrith"
 
 /** Delrith's summoning at the stone circle, the fight and the banishing incantation. */
 class DelrithFight
@@ -74,7 +78,13 @@ constructor(
         onPlayerCoordsChanged { onMoved(player, lastKnownCoords) }
         onEvent<SessionStateEvent.PrepareLogin> { restoreLogin(player) }
         onPlayerLogin { scenes.releaseLeakedRegion(player) }
-        onPlayerLogout { player.uuid?.let(sessions::remove)?.let(::dispose) }
+        onPlayerLogout {
+            val uuid = player.uuid
+            if (uuid != null) {
+                if (sessions[uuid]?.banishing == true) player.cancelActiveCoroutine()
+                sessions.remove(uuid)?.let(::dispose)
+            }
+        }
 
         val delrith = npcType(DELRITH)
         onModifyNpcHit(delrith) {
@@ -302,11 +312,14 @@ constructor(
             locRepo.add(table, "loc.qip_ds_stone_table", SCENE_TICKS, LocAngle.West,
                 LocShape.CentrepieceStraight)
             soundSynth("synth.ds_replace_table")
-            mesbox("...back into the dark dimension from which he came.")
             val exit = StoneCircle.toStatic(session.region, player.coords)
-            end(player)
-            quest.completeBanishing(this)
-            telejump(exit)
+            try {
+                mesbox("...back into the dark dimension from which he came.")
+            } finally {
+                end(player)
+                quest.completeBanishing(this)
+                telejump(exit, TeleportType.Exempt)
+            }
             anim("seq.qip_ds_recieving_silverlight")
             spotanim("spotanim.qip_ds_sword_glint_spotanim")
             soundSynth("synth.equip_silverlight")
@@ -353,7 +366,6 @@ constructor(
         if (isFromPlayer) sourceUid?.let { PlayerUid(it).resolve(playerList) } else null
 
     private companion object {
-        const val DELRITH = "npc.delrith"
         const val WEAKENED = "npc.delrith_weakened"
         const val DENATH = "npc.qip_ds_dark_wizard_denath_sneaky"
         const val DENATH_TITLE = "Denath"
@@ -382,10 +394,20 @@ constructor(
     }
 }
 
+internal class DelrithHitpointsFloor @Inject constructor(private val players: PlayerList) :
+    NpcHitpointsFloorHook {
+    override fun floor(npc: Npc, hit: Hit): Int {
+        if (!npc.isType(DELRITH)) return 0
+        val wieldsSilverlight =
+            hit.isFromPlayer && hit.resolvePlayerSource(players)?.righthand.isType(SILVERLIGHT)
+        return if (wieldsSilverlight) 0 else 1
+    }
+}
+
 /** Delrith can only be fought with Silverlight wielded. */
 class DelrithAttackHook : NpcAttackValidateHook {
     override fun validate(player: Player, npc: Npc): NpcAttackValidateResult {
-        if (!npc.isType("npc.delrith") || player.righthand.isType(SILVERLIGHT)) {
+        if (!npc.isType(DELRITH) || player.righthand.isType(SILVERLIGHT)) {
             return NpcAttackValidateResult.Pass
         }
         return NpcAttackValidateResult.Deny("I'd better wield Silverlight first.")

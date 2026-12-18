@@ -6,7 +6,6 @@ plugins {
 
 dependencies {
     implementation(projects.api.instances)
-    testImplementation(libs.mockk)
     testImplementation(projects.api.invPlugin)
     testImplementation(projects.api.objCharges)
     testImplementation(projects.api.gameProcess)
@@ -14,11 +13,9 @@ dependencies {
     testImplementation(projects.api.realm)
     testImplementation(projects.api.invStorage)
     testImplementation(projects.api.registry)
-    testImplementation(libs.fastutil)
     implementation(projects.content.bosses.moonsOfPeril)
     implementation(projects.content.other.sawmill)
     implementation(projects.content.interfaces.worldmap)
-    implementation(projects.api.pluginCommons)
     implementation(projects.api.attr)
     implementation(projects.api.bottomlessMilk)
     implementation(projects.content.generic.genericLocs)
@@ -34,6 +31,10 @@ dependencies {
     implementation(projects.api.spells)
     implementation(libs.rsprot.api)
     integrationImplementation(projects.api.death)
+    integrationImplementation(projects.api.deathPlugin)
     integrationImplementation(projects.api.hitPlugin)
+    integrationImplementation(projects.api.net)
+    integrationImplementation(projects.api.objPlugin)
+    integrationImplementation(projects.api.registry)
     integrationImplementation(libs.rsprot.api)
 }

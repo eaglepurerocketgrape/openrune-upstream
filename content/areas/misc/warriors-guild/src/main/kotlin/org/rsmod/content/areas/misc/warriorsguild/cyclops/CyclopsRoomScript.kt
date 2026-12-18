@@ -1,6 +1,7 @@
 package org.rsmod.content.areas.misc.warriorsguild.cyclops
 
 import jakarta.inject.Inject
+import org.rsmod.annotations.InternalApi
 import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.protect.ProtectedAccess
@@ -64,10 +65,12 @@ constructor(private val doors: GuildDoors, private val areas: AreaChecker) : Plu
         if (!canAfford(TOP)) return
         val owned = Defenders.bestOwned(player)
         startDialogue { kamfreenaWelcome(owned) }
-        if (!charge()) return
-        Defenders.remember(player, owned)
-        startRoom(TOP, minOf(owned + 1, Defenders.RUNE))
-        doors.pass(this, door, openLoc, partner = partner)
+        doors.pass(this, door, openLoc, partner = partner) {
+            if (!charge()) return@pass false
+            Defenders.remember(player, owned)
+            startRoom(TOP, minOf(owned + 1, Defenders.RUNE))
+            true
+        }
     }
 
     private suspend fun ProtectedAccess.basementDoor(door: BoundLocInfo) {
@@ -101,9 +104,11 @@ constructor(private val doors: GuildDoors, private val areas: AreaChecker) : Plu
             }
         }
         if (!canAfford(BASEMENT)) return
-        if (!charge()) return
-        startRoom(BASEMENT, Defenders.DRAGON)
-        doors.pass(this, door, BASEMENT_OPEN_DOOR)
+        doors.pass(this, door, BASEMENT_OPEN_DOOR) {
+            if (!charge()) return@pass false
+            startRoom(BASEMENT, Defenders.DRAGON)
+            true
+        }
     }
 
     private suspend fun ProtectedAccess.canAfford(room: Int): Boolean {
@@ -120,10 +125,14 @@ constructor(private val doors: GuildDoors, private val areas: AreaChecker) : Plu
         return false
     }
 
+    @OptIn(InternalApi::class)
     private fun ProtectedAccess.charge(): Boolean {
+        if (player.isPendingLogout()) return false
         if (player.wearsAttackCape()) return true
         if (inv.count(TokenLedger.TOKEN) < ENTRY_TOKENS) return false
-        return invDel(inv, TokenLedger.TOKEN, TOKENS_PER_MINUTE).success
+        if (!invDel(inv, TokenLedger.TOKEN, TOKENS_PER_MINUTE).success) return false
+        spam("$TOKENS_PER_MINUTE of your tokens crumble away.")
+        return true
     }
 
     private fun ProtectedAccess.startRoom(room: Int, tier: Int) {

@@ -1,13 +1,21 @@
 package org.rsmod.content.areas.misc.dwarvenmine.scripts
 
+import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.rsmod.api.player.interact.LocUInteractions
 import org.rsmod.api.testing.GameTestState
 import org.rsmod.api.testing.scope.GameTestScope
+import org.rsmod.content.quest.area.varrock.dragonslayer.DragonSlayerQuest
+import org.rsmod.content.quest.area.varrock.dragonslayer.DragonSlayerQuest.Companion.MIND_BOMB
+import org.rsmod.content.quest.area.varrock.dragonslayer.DragonSlayerQuest.Companion.STAGE_TASK
+import org.rsmod.content.quest.area.varrock.dragonslayer.DragonSlayerQuest.Companion.usedMindBomb
 import org.rsmod.game.entity.Player
+import org.rsmod.game.inv.InvObj
 import org.rsmod.game.loc.BoundLocInfo
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.map.CoordGrid
@@ -40,6 +48,52 @@ class MagicDoorTest {
             assertRestoration(door)
             crossDoor(other, door, WEST)
             assertRestoration(door)
+        }
+
+    @Test
+    fun GameTestState.`only the selected bomb becomes a glass in a full inventory and a repeat takes nothing`() =
+        runInjectedGameTest(LocUInteractions::class, null, DwarvenMineLocScript::class) { interactions ->
+            val door = placeDoor()
+            player.placeAt(WEST)
+            player.setVarBit("varbit.dragon_slayer_progress", STAGE_TASK)
+            player.fillInv(InvObj("obj.black_bead"))
+            val bomb = InvObj(MIND_BOMB)
+            val glass = InvObj("obj.beer_glass")
+            val itemType = checkNotNull(ServerCacheManager.getItem(bomb.id))
+            val doorType = checkNotNull(ServerCacheManager.getObject(door.id))
+            player.inv[0] = bomb
+            player.inv[12] = bomb
+            val expected = List(player.inv.size) { if (it == 12) glass else player.inv[it] }
+
+            player.withProtectedAccess {
+                interactions.interactOp(this, door, door, doorType, itemType, inv, 12)
+            }
+            assertEquals(expected, List(player.inv.size) { player.inv[it] })
+            assertEquals(1, player.usedMindBomb)
+
+            player.withProtectedAccess {
+                interactions.interactOp(this, door, door, doorType, itemType, inv, 0)
+            }
+            assertEquals(expected, List(player.inv.size) { player.inv[it] })
+        }
+
+    @Test
+    fun GameTestState.`a stale bomb slot does not consume another bomb or unlock the door`() =
+        runInjectedGameTest(DragonSlayerQuest::class) { quest ->
+            player.setVarBit("varbit.dragon_slayer_progress", STAGE_TASK)
+            unlockDoor(player)
+            player.usedMindBomb = 0
+            val bomb = InvObj(MIND_BOMB)
+            val filler = InvObj("obj.black_bead")
+            player.inv[0] = bomb
+            player.inv[12] = filler
+            val before = List(player.inv.size) { player.inv[it] }
+
+            player.withProtectedAccess {
+                assertFalse(with(quest) { putInMagicDoor(MIND_BOMB, 12) })
+            }
+            assertEquals(before, List(player.inv.size) { player.inv[it] })
+            assertEquals(0, player.usedMindBomb)
         }
 
     private fun GameTestScope.placeDoor(): BoundLocInfo =

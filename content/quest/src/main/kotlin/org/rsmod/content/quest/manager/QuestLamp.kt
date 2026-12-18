@@ -32,11 +32,12 @@ private val LampStats =
         "stat.sailing",
     )
 
-suspend fun ProtectedAccess.chooseLampSkill(
+suspend fun ProtectedAccess.withLampSkill(
     title: String,
     minLevel: Int = 0,
     stats: Collection<String> = LampStats,
-): String? {
+    redeem: suspend (String) -> Unit,
+) {
     val skillMask =
         if (stats === LampStats || stats.containsAll(LampStats)) {
             -1
@@ -47,13 +48,17 @@ suspend fun ProtectedAccess.chooseLampSkill(
         }
     VarPlayerIntMapSetter.set(player, "varp.if1", minLevel)
     VarPlayerIntMapSetter.set(player, "varp.if2", skillMask)
-    ifOpenMainModal("interface.xpreward")
-    ifSetText("component.xpreward:title", title)
-    ifSetEvents("component.xpreward:universe", LampStats.indices, IfEvent.PauseButton)
-    val input = pauseButton()
-    ifClose()
-    if (!input.isComponentType("component.xpreward:universe")) {
-        return null
+    VarPlayerIntMapSetter.set(player, "varbit.busy", 1)
+    try {
+        ifOpenMainModal("interface.xpreward")
+        ifSetEvents("component.xpreward:universe", LampStats.indices, IfEvent.PauseButton)
+        ifSetText("component.xpreward:title", title)
+        val input = pauseButton()
+        ifClose()
+        if (!input.isComponentType("component.xpreward:universe")) return
+        val stat = LampStats.getOrNull(input.subcomponent) ?: return
+        if (stat in stats) redeem(stat)
+    } finally {
+        VarPlayerIntMapSetter.set(player, "varbit.busy", 0)
     }
-    return LampStats.getOrNull(input.subcomponent)?.takeIf { it in stats }
 }

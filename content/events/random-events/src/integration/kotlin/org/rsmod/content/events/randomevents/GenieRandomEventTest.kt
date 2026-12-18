@@ -69,8 +69,12 @@ class GenieRandomEventTest {
 
             player.withProtectedAccess { opHeld1(0) }
             assertEquals(-1, player.vars["varp.if2"])
+            assertEquals(1, player.vars["varbit.busy"])
             player.activeCoroutine?.resumeWith(ResumePauseButtonInput(LAMP_SKILLS, 0))
+            assertTrue(player.ui.containsModal("interface.messagebox"))
+            assertEquals(1, player.vars["varbit.busy"])
             player.ifClose()
+            assertEquals(0, player.vars["varbit.busy"])
             player.withProtectedAccess { opHeld1(0) }
             player.activeCoroutine?.resumeWith(ResumePauseButtonInput(LAMP_SKILLS, 0))
 

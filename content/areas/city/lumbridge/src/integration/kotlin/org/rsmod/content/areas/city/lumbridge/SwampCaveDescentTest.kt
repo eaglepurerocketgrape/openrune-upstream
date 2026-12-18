@@ -1,0 +1,132 @@
+package org.rsmod.content.areas.city.lumbridge
+
+import dev.openrune.ServerCacheManager
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
+import dev.openrune.types.util.UncheckedType
+import net.rsprot.protocol.game.outgoing.varp.VarpSmall
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.rsmod.api.player.cinematic.MinimapState
+import org.rsmod.api.player.vars.boolVarBit
+import org.rsmod.api.player.vars.intVarBit
+import org.rsmod.api.testing.GameTestState
+import org.rsmod.api.testing.scope.GameTestScope
+import org.rsmod.game.entity.Player
+import org.rsmod.game.inv.InvObj
+import org.rsmod.map.CoordGrid
+
+private val Player.darkness by intVarBit("varbit.darkness_level")
+private val Player.minimapState by intVarBit("varbit.minimap_state")
+private val Player.enteredCaves by boolVarBit("varbit.entered_goblin_caves")
+private var Player.eternalLight by boolVarBit("varbit.my2arm_fire_lumb")
+
+@OptIn(UncheckedType::class)
+class SwampCaveDescentTest {
+    @Test
+    fun GameTestState.`north and east land at their own tiles and candles stack`() =
+        runGameTest(LumbridgeSwampLocs::class) {
+            val hole = placeMapLoc(HOLE, ENTRANCE)
+            val rope = placeMapLoc(ROPE, "loc.swamp_cave_climbing_rope")
+            player.fillInv()
+            player.inv[0] = item("obj.tinderbox")
+            player.inv[1] = item("obj.lit_candle")
+            player.placeAt(CoordGrid(3169, 3173))
+            advance()
+            player.opLoc1(hole)
+            advanceUntil({ player.coords == CoordGrid(3167, 9573) }, timeoutTicks = 8)
+            assertCaveView(2, "interface.darkness_medium")
+            assertTrue(player.enteredCaves)
+            assertEquals(2, caveVarpWrites())
+            assertEquals(1, player.inv.count("obj.lit_candle"))
+
+            player.placeAt(CoordGrid(3168, 9572))
+            player.opLoc1(rope)
+            advanceUntil({ player.coords == CoordGrid(3168, 3172) }, timeoutTicks = 8)
+            assertCaveView(0, null)
+            assertTrue(player.enteredCaves)
+
+            player.inv[2] = item("obj.lit_candle")
+            player.placeAt(CoordGrid(3170, 3172))
+            player.opLoc1(hole)
+            advanceUntil({ player.coords == CoordGrid(3170, 9572) }, timeoutTicks = 8)
+            assertCaveView(1, "interface.darkness_light")
+            assertEquals(1, caveVarpWrites())
+            assertEquals(2, player.inv.count("obj.lit_candle"))
+        }
+
+    @Test
+    fun GameTestState.`dark warning can be cancelled before entering in full darkness`() =
+        runGameTest(LumbridgeSwampLocs::class) {
+            val hole = placeMapLoc(HOLE, ENTRANCE)
+            val west = CoordGrid(3168, 3172)
+            player.placeAt(west)
+            player.inv[0] = item("obj.bullseye_lantern_unlit")
+            player.opLoc1(hole)
+            advanceUntil({ player.ui.containsModal(WARNING) }, timeoutTicks = 8)
+            player.ifButton(ServerCacheManager.fromComponent("component.cws_warning_13:warn2"))
+            advanceUntil({ !player.ui.containsModal(WARNING) }, timeoutTicks = 8)
+            assertEquals(west, player.coords)
+            assertFalse(player.enteredCaves)
+            assertCaveView(0, null)
+
+            player.opLoc1(hole)
+            advanceUntil({ player.ui.containsModal(WARNING) }, timeoutTicks = 8)
+            player.ifButton(ServerCacheManager.fromComponent("component.cws_warning_13:warn1"))
+            advanceUntil({ player.coords == CoordGrid(3168, 9572) }, timeoutTicks = 8)
+            assertTrue(player.enteredCaves)
+            assertCaveView(3, "interface.darkness_dark")
+        }
+
+    @Test
+    fun GameTestState.`worn and carried light reach full brightness without an overlay`() =
+        runGameTest(LumbridgeSwampLocs::class) {
+            val hole = placeMapLoc(HOLE, ENTRANCE)
+            player.placeAt(CoordGrid(3169, 3171))
+            player.worn[SHIELD_SLOT] = item("obj.wint_torch_offhand")
+            player.inv[0] = item("obj.tinderbox")
+            player.inv[1] = item("obj.lit_candle")
+            player.inv[2] = item("obj.lit_candle")
+            player.opLoc1(hole)
+            advanceUntil({ player.coords == CoordGrid(3169, 9571) }, timeoutTicks = 8)
+            assertCaveView(0, null)
+            assertTrue(player.enteredCaves)
+        }
+
+    @Test
+    fun GameTestState.`a lit eternal fire removes darkness without an item`() =
+        runGameTest(LumbridgeSwampLocs::class) {
+            val hole = placeMapLoc(HOLE, ENTRANCE)
+            player.placeAt(CoordGrid(3168, 3172))
+            player.eternalLight = true
+            player.inv[0] = item("obj.tinderbox")
+            player.opLoc1(hole)
+            advanceUntil({ player.coords == CoordGrid(3168, 9572) }, timeoutTicks = 8)
+            assertCaveView(0, null)
+            assertTrue(player.enteredCaves)
+        }
+
+    private fun GameTestScope.assertCaveView(darkness: Int, overlay: String?) {
+        assertEquals(darkness, player.darkness)
+        val minimap = if (darkness == 3) MinimapState.MinimapHidden else MinimapState.Normal
+        assertEquals(minimap.varValue, player.minimapState)
+        assertEquals(overlay == "interface.darkness_light", player.ui.containsOverlay("interface.darkness_light"))
+        assertEquals(overlay == "interface.darkness_medium", player.ui.containsOverlay("interface.darkness_medium"))
+        assertEquals(overlay == "interface.darkness_dark", player.ui.containsOverlay("interface.darkness_dark"))
+    }
+
+    private fun GameTestScope.caveVarpWrites(): Int =
+        client.countOf<VarpSmall> { it.id == "varp.goblin_caves".asRSCM(RSCMType.VARP) }
+
+    private fun item(type: String): InvObj = InvObj(type.asRSCM(RSCMType.OBJ), 1)
+
+    private companion object {
+        const val ENTRANCE = "loc.goblin_cave_entrance"
+        const val WARNING = "interface.cws_warning_13"
+        const val SHIELD_SLOT = 5
+        val HOLE = CoordGrid(3169, 3172)
+        val ROPE = CoordGrid(3169, 9572)
+    }
+}

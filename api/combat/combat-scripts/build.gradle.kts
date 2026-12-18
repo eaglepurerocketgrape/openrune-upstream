@@ -1,10 +1,14 @@
 plugins {
     id("base-conventions")
     id("game-cache-test-conventions")
+    id("integration-test-suite")
 }
 
 kotlin {
     explicitApi()
+    target.compilations.named("integration") {
+        associateWith(target.compilations.getByName("main"))
+    }
 }
 
 dependencies {
@@ -46,4 +50,6 @@ dependencies {
     testImplementation(projects.engine.annotations)
     testImplementation(projects.engine.coroutine)
     testImplementation(projects.engine.routefinder)
+    integrationImplementation(projects.api.deathPlugin)
+    integrationImplementation(projects.api.hitPlugin)
 }

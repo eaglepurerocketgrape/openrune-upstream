@@ -6,7 +6,6 @@ import org.rsmod.api.combat.WildernessPjTimer
 import org.rsmod.api.combat.commons.magic.MagicSpell
 import org.rsmod.api.combat.commons.styles.AttackStyle
 import org.rsmod.api.combat.manager.MagicRuneManager
-import org.rsmod.api.combat.player.aggressiveNpc
 import org.rsmod.api.combat.player.armedSpecialAtMeleeDistance
 import org.rsmod.api.combat.player.attackRange
 import org.rsmod.api.combat.player.pkPredator1
@@ -16,6 +15,7 @@ import org.rsmod.api.combat.weapon.styles.AttackStyles
 import org.rsmod.api.combat.weapon.types.AttackTypes
 import org.rsmod.api.death.PvPAttackValidateHook
 import org.rsmod.api.death.PvPAttackValidateResult
+import org.rsmod.api.player.activeNpcOpponent
 import org.rsmod.api.player.events.PlayerHitpointsChangedEvent
 import org.rsmod.api.player.isInPvpCombat
 import org.rsmod.api.player.protect.ProtectedAccess
@@ -27,6 +27,7 @@ import org.rsmod.api.script.onEvent
 import org.rsmod.api.specials.SpecialAttackRegistry
 import org.rsmod.api.spells.MagicSpellRegistry
 import org.rsmod.api.spells.autocast.AutocastWeapons
+import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.Player
 import org.rsmod.game.type.getOrNull
 import org.rsmod.plugin.scripts.PluginScript
@@ -44,6 +45,7 @@ constructor(
     private val specials: SpecialAttackRegistry,
     private val attackValidateHooks: Set<PvPAttackValidateHook>,
     private val pjTimer: WildernessPjTimer,
+    private val npcs: NpcList,
 ) : PluginScript() {
     override fun ScriptContext.startup() {
         onEvent<PlayerHitpointsChangedEvent> { pjTimer.onHitpointsChanged(this) }
@@ -162,17 +164,12 @@ constructor(
         // TODO(combat): Updated multiway logic.
         val singleCombat = !mapMultiway()
         if (singleCombat) {
-            if (isInCombat()) {
-                if (pkPredator1 != null && pkPredator1 != target.uid) {
-                    spam("I'm already under attack.")
-                    return false
-                }
-
-                val aggressiveNpc = aggressiveNpc
-                if (aggressiveNpc != null && findUid(aggressiveNpc) != null) {
-                    spam("I'm already under attack.")
-                    return false
-                }
+            if (
+                isInCombat() && pkPredator1 != null && pkPredator1 != target.uid ||
+                player.activeNpcOpponent(npcs) != null
+            ) {
+                spam("I'm already under attack.")
+                return false
             }
 
             if (target.isInPvpCombat()) {

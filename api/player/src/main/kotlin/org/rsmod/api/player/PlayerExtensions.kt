@@ -13,7 +13,10 @@ import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.player.vars.intVarp
 import org.rsmod.api.player.vars.prayerDrainCounter
 import org.rsmod.api.player.vars.usingQuickPrayers
+import org.rsmod.game.entity.Npc
+import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.npc.NpcUid
 import org.rsmod.game.inv.Inventory
 
 public fun Player.forceDisconnect() {
@@ -149,6 +152,17 @@ public fun Player.isInPvpCombat(): Boolean {
 
 public fun Player.isInPvnCombat(): Boolean {
     return vars["varp.lastcombat"] + constants.combat_activecombat_delay >= currentMapClock
+}
+
+public fun Player.activeNpcOpponent(npcs: NpcList): Npc? {
+    if (!isInPvnCombat()) {
+        return null
+    }
+    val uid = vars["varp.aggressive_npc"]
+    if (uid == 0) {
+        return null
+    }
+    return NpcUid(uid).resolve(npcs)?.takeIf { it.hitpoints > 0 }
 }
 
 /**

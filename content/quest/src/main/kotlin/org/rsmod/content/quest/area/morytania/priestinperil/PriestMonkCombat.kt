@@ -13,12 +13,13 @@ import org.rsmod.api.npc.isValidTarget
 import org.rsmod.api.npc.mapMultiway
 import org.rsmod.api.npc.vars.intVarn
 import org.rsmod.api.npc.vars.typePlayerUidVarn
-import org.rsmod.api.player.isInPvnCombat
+import org.rsmod.api.player.activeNpcOpponent
 import org.rsmod.api.player.isValidTarget
 import org.rsmod.api.player.stat.statDrain
 import org.rsmod.api.player.vars.intVarp
 import org.rsmod.api.player.vars.typeNpcUidVarp
 import org.rsmod.game.entity.Npc
+import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.Player
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
@@ -26,7 +27,8 @@ import org.rsmod.plugin.scripts.ScriptContext
 /** The temple monks use physical punches as well as spells, at their native four-tick rate. */
 class PriestMonkCombat
 @Inject
-constructor(private val deps: BossDeps, private val areas: AreaChecker) : PluginScript() {
+constructor(private val deps: BossDeps, private val areas: AreaChecker, private val npcs: NpcList) :
+    PluginScript() {
     override fun ScriptContext.startup() {
         registerDebuff(WEAKEN, "stat.strength", "spotanim.weaken_impact")
         registerDebuff(CONFUSE, "stat.attack", "spotanim.confuse_impact")
@@ -36,7 +38,7 @@ constructor(private val deps: BossDeps, private val areas: AreaChecker) : Plugin
     }
 
     private fun StandardNpcAccess.engage(target: Player) {
-        if (!canEngage(npc, target, areas)) {
+        if (!canEngage(npc, target, areas, npcs)) {
             resetMode()
             return
         }
@@ -57,7 +59,7 @@ constructor(private val deps: BossDeps, private val areas: AreaChecker) : Plugin
     }
 
     private val engageable = Condition.Custom { npc, target ->
-        target != null && canEngage(npc, target, areas)
+        target != null && canEngage(npc, target, areas, npcs)
     }
 
     internal val ordinary = monkSpec(false)
@@ -153,10 +155,10 @@ constructor(private val deps: BossDeps, private val areas: AreaChecker) : Plugin
 
     companion object {
         /** Single-way combat: a monk may not join in on a player another npc is fighting. */
-        fun canEngage(npc: Npc, target: Player, areas: AreaChecker): Boolean {
-            if (npc.mapMultiway(areas) || !target.isInPvnCombat()) return true
-            val engaged = target.aggressiveNpc ?: return true
-            return engaged == npc.uid
+        fun canEngage(npc: Npc, target: Player, areas: AreaChecker, npcs: NpcList): Boolean {
+            if (npc.mapMultiway(areas)) return true
+            val engaged = target.activeNpcOpponent(npcs) ?: return true
+            return engaged == npc
         }
 
         private var Npc.lastAttack: Int by intVarn("varn.lastattack")

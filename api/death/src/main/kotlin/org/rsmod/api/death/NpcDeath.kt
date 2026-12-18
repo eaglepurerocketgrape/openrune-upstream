@@ -12,14 +12,13 @@ import org.rsmod.api.npc.access.StandardNpcAccess
 import org.rsmod.api.npc.vars.typePlayerUidVarn
 import org.rsmod.api.player.output.ClientScripts
 import org.rsmod.api.player.output.soundSynth
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.player.vars.intVarp
-import org.rsmod.api.player.vars.typeNpcUidVarp
 import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
-import org.rsmod.game.entity.npc.NpcUid
 import org.rsmod.map.CoordGrid
 
 @Singleton
@@ -130,7 +129,6 @@ constructor(
 }
 
 private var Player.lastCombat: Int by intVarp("varp.lastcombat")
-private var Player.aggressiveNpc: NpcUid? by typeNpcUidVarp("varp.aggressive_npc")
 private var Npc.aggressivePlayer by typePlayerUidVarn("varn.aggressive_player")
 
 /**
@@ -162,23 +160,12 @@ private suspend fun StandardNpcAccess.death(
     walk(coords)
     noneMode()
     hideAllOps()
+    npc.clearCombatLocks(players)
     arriveDelay()
 
-    val aggressivePlayer = npc.aggressivePlayer
+    val aggressivePlayer = npc.aggressivePlayer?.resolve(players)
     if (aggressivePlayer != null) {
-        val player = aggressivePlayer.resolve(players)
-
-        val deathSound = paramOrNull(params.death_sound)
-        if (deathSound != null && player != null) {
-            player.soundSynth(deathSound)
-        }
-
-        // TODO(combat): Should we assert that npc.uid will always match player.aggressiveNpc at
-        // this point?
-
-        if (player != null && player.aggressiveNpc == npc.uid) {
-            player.lastCombat = 0
-        }
+        paramOrNull(params.death_sound)?.let(aggressivePlayer::soundSynth)
     }
 
     val deathAnim = param(params.death_anim)
@@ -194,4 +181,19 @@ private suspend fun StandardNpcAccess.death(
     }
 
     npcRepo.del(npc, Int.MAX_VALUE)
+}
+
+private fun Npc.clearCombatLocks(players: PlayerList) {
+    val uid = uid.packed
+    if (uid == 0) {
+        return
+    }
+    val opponent = checkNotNull(ServerCacheManager.getVarp("varp.aggressive_npc".asRSCM(RSCMType.VARP)))
+    // The NPC can switch targets while its previous victim is still locked.
+    for (player in players) {
+        if (player.vars[opponent] == uid) {
+            VarPlayerIntMapSetter.set(player, opponent, 0)
+            player.lastCombat = 0
+        }
+    }
 }

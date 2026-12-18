@@ -126,13 +126,15 @@ constructor(
                 npcRepo.del(npc, Int.MAX_VALUE)
             }
             regionRepo.unprotect(region)
-            if (player.loggingOut) {
-                follower.resumeOnLogin(player, spear = false)
-            } else {
+            if (!player.loggingOut) {
                 player.mudfootReturnTile = 0
                 restoreScene()
                 telejump(STORE_RETURN)
-                follower.start(player, spear = false)
+            }
+            when {
+                follower.hasOtherFollower(player) -> player.mudfootVis = MudfootVis.GOBLIN_HOUSE
+                player.loggingOut -> follower.resumeOnLogin(player, spear = false)
+                else -> follower.start(player, spear = false)
             }
         }
         if (finished) {

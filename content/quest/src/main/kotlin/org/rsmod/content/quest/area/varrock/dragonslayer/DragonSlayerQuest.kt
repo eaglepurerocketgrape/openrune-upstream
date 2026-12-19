@@ -1,8 +1,6 @@
 package org.rsmod.content.quest.area.varrock.dragonslayer
 
 import dev.openrune.ServerCacheManager
-import dev.openrune.rscm.RSCM.asRSCM
-import dev.openrune.rscm.RSCMType
 import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.statBase
@@ -34,7 +32,7 @@ class DragonSlayerQuest :
         ItemRewardDisplay(ELVARGS_HEAD, zoom = 400),
         questVarbit = "varbit.dragon_slayer_progress",
     ) {
-    private val beerGlass = checkNotNull(ServerCacheManager.getItem("obj.beer_glass".asRSCM(RSCMType.OBJ)))
+    private val beerGlass = checkNotNull(ServerCacheManager.getItem("obj.beer_glass"))
 
     override fun ScriptContext.init() {
         check(quest.maxSteps == STAGE_COMPLETE) {
@@ -659,12 +657,12 @@ class DragonSlayerQuest :
 
     suspend fun Dialogue.oracleRiddle() {
         chatPlayer(quiz, "I seek a piece of the map to the island of Crandor.")
+        player.secretTold = 1
         chatNpc(
             neutral,
             "The map's behind a door below, but entering is rather tough. This is what you need " +
                 "to know: You must use the following stuff.",
         )
-        player.secretTold = 1
         chatNpc(
             neutral,
             "First, a drink used by a mage. Next, some worm string, changed to sheet. Then, a " +
@@ -693,7 +691,8 @@ class DragonSlayerQuest :
      * opens the door straight away.
      */
     fun ProtectedAccess.putInMagicDoor(obj: String, slot: Int): Boolean {
-        if (!isCollectingMap(player) || isComplete(player)) {
+        if (!isCollectingMap(player) || isComplete(player) || player.secretTold != 1) {
+            // UNVERIFIED: Refusal text before the Oracle riddle (guess).
             mes("Nothing interesting happens.")
             return false
         }

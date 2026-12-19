@@ -2,7 +2,6 @@ package org.rsmod.api.death
 
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM
-import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -71,7 +70,7 @@ constructor(
             if (!explicitlyNoRemains) {
                 val droppedRemains =
                     remainsParam
-                        ?: ServerCacheManager.getItem("obj.bones".asRSCM())
+                        ?: ServerCacheManager.getItem("obj.bones")
                         ?: error("No bones")
                 val ctx = NpcDeathDropContext(
                     hero = hero,

@@ -36,14 +36,18 @@ class GuildDoors @Inject constructor(private val locRepo: LocRepository) {
         openLoc: String,
         sound: String = DOOR_SOUND,
         partner: String? = null,
+        admit: (() -> Boolean)? = null,
     ) {
         val dest = destination(access, door)
         val start = if (dest == door.coords) beyond(door) else door.coords
         if (access.coords != start) {
             access.walk(start)
             access.delay(APPROACH_TICKS)
-            if (access.coords != start) return
+        } else if (admit != null) {
+            // Resume before movement so another click cannot cancel the step after admission.
+            access.delay()
         }
+        if (access.coords != start || admit?.invoke() == false) return
         val openCoords = DoorTranslations.translateOpen(door.coords, door.shape, door.angle)
         locRepo.del(door, OPEN_CYCLES)
         locRepo.add(openCoords, openLoc, OPEN_CYCLES, openAngle(door, partner), door.shape)

@@ -7,7 +7,7 @@ import dev.or2.central.account.Rights
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.rsmod.api.area.checker.AreaChecker
-import org.rsmod.api.area.checker.isInWildernessBasic
+import org.rsmod.api.area.checker.wildernessLevel
 import org.rsmod.api.mechanics.burn.Burn
 import org.rsmod.api.mechanics.toxins.Toxin.cureAllToxins
 import org.rsmod.api.player.death.DEATH_CAUSE_ATTR
@@ -117,7 +117,7 @@ constructor(
     }
 
     private fun buildContext(player: Player, deathCoords: CoordGrid, killer: Player?): PlayerDeathContext {
-        val wildernessLevel = deathCoords.wildernessLevel()
+        val wildernessLevel = deathCoords.wildernessLevel(areaChecker)
         val recentPvp = wasRecentlyHitByPlayer(player)
 
         return PlayerDeathContext(
@@ -157,18 +157,5 @@ constructor(
     private fun wasRecentlyHitByPlayer(player: Player): Boolean {
         val lastHitTick = player.attr[LAST_PVP_HIT_TICK_ATTR] ?: return false
         return (mapClock - lastHitTick) <= RECENT_PVP_HIT_TICKS
-    }
-
-    private companion object {
-        private fun CoordGrid.wildernessLevel(): Int {
-            if (!isInWildernessBasic()) return -1
-            val y = z
-            return when {
-                level == 0 && x in 2944..3392 && y in 3520..4351 -> ((y - 3520) shr 3) + 1
-                level == 0 && x in 3008..3071 && y in 10112..10175 -> ((y - 9920) shr 3) - 1
-                level == 0 && x in 2944..3455 && y in 9920..10879 -> ((y - 9920) shr 3) + 1
-                else -> 1
-            }
-        }
     }
 }

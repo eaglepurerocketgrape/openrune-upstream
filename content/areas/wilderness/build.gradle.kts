@@ -16,6 +16,7 @@ dependencies {
     testImplementation(projects.api.deathPlugin)
     testImplementation(projects.api.instances)
     testImplementation(projects.api.market)
+    testImplementation(projects.api.mechanics.burn)
     testImplementation(projects.api.registry)
     testImplementation(projects.api.repo)
     testImplementation(projects.api.serverConfig)

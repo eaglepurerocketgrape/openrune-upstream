@@ -316,13 +316,20 @@ constructor(
         regionRepo.unprotect(scene.region)
 
         quest.setQuestStage(this, fight.deadStage)
-        for (vis in fight.exitVis) {
-            player.mudfootVis = vis
+        val hasOtherFollower = follower.hasOtherFollower(player)
+        if (hasOtherFollower) {
+            player.mudfootVis = MudfootFollower.waitingSpot(fight.deadStage)
+        } else {
+            for (vis in fight.exitVis) {
+                player.mudfootVis = vis
+            }
         }
         player.mudfootReturnTile = 0
         telejump(returnTile)
         faceSquare(deathTile)
-        follower.start(player, spear = true)
+        if (!hasOtherFollower) {
+            follower.start(player, spear = true)
+        }
         dropLoot(player, fight, deathTile)
 
         delay(2)

@@ -1,0 +1,13 @@
+[[npc]]
+isServerOnly = true
+id = "npc.tree_spirit"
+inherit = "npc.tree_spirit"
+[npc.params]
+"param.attack_anim" = "seq.ghost_update_normal_attack"
+"param.defend_anim" = "seq.ghost_update_normal_defend"
+"param.death_anim" = "seq.ghost_update_normal_death"
+"param.npc_attack_type" = "category.attacktype_crush"
+"param.attackrate" = 4
+"param.dropped_remains" = -1
+"param.elemental_weakness_type" = 3
+"param.elemental_weakness_percent" = 35

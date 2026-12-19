@@ -5,6 +5,7 @@ import org.rsmod.api.death.NpcAttackValidateHook
 import org.rsmod.api.death.NpcDeathKillHook
 import org.rsmod.api.npc.hit.NpcHitpointsFloorHook
 import org.rsmod.api.player.hook.FurnaceSmeltHook
+import org.rsmod.api.player.hook.HeldEquipValidateHook
 import org.rsmod.api.player.hook.SpadeDigHook
 import org.rsmod.content.bosses.moons.neypotzli.NeypotzliHook
 import org.rsmod.content.generic.locs.bookcases.BookcaseSearchHook
@@ -18,6 +19,7 @@ import org.rsmod.content.quest.area.falador.knightssword.KnightsSwordQuest
 import org.rsmod.content.quest.area.lumbridge.RuneMysteriesQuest
 import org.rsmod.content.quest.area.lumbridge.idesofmilk.IdesOfMilkQuest
 import org.rsmod.content.quest.area.lumbridge.lostcity.LostCityQuest
+import org.rsmod.content.quest.area.lumbridge.lostcity.LostCityWearHook
 import org.rsmod.content.quest.area.lumbridge.xmarksthespot.XMarksTheSpotQuest
 import org.rsmod.content.quest.area.portsarim.piratestreasure.PiratesTreasureDig
 import org.rsmod.content.quest.area.portsarim.piratestreasure.PiratesTreasureGardenerAttackHook
@@ -63,6 +65,7 @@ public class QuestModule : PluginModule() {
         addSetBinding<SpadeDigHook>(XMarksTheSpotQuest::class.java)
         addSetBinding<SpadeDigHook>(PiratesTreasureDig::class.java)
         addSetBinding<FurnaceSmeltHook>(PrinceAliRescueQuest::class.java)
+        addSetBinding<HeldEquipValidateHook>(LostCityWearHook::class.java)
         addSetBinding<NpcDeathKillHook>(WitchsPotionRatTail::class.java)
         addSetBinding<NpcAttackValidateHook>(CountDraynorAttackHook::class.java)
         addSetBinding<NpcAttackValidateHook>(DelrithAttackHook::class.java)

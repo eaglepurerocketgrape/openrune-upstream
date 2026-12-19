@@ -6,15 +6,13 @@ import org.rsmod.api.script.onOpNpc1
 import org.rsmod.content.quest.area.lumbridge.lostcity.LostCityQuest
 import org.rsmod.content.quest.area.lumbridge.lostcity.LostCityQuest.Companion.CRAFTING_REQ
 import org.rsmod.content.quest.area.lumbridge.lostcity.LostCityQuest.Companion.RECOMMENDED_COMBAT
+import org.rsmod.content.quest.area.lumbridge.lostcity.LostCityQuest.Companion.STAGE_COMPLETE
 import org.rsmod.content.quest.area.lumbridge.lostcity.LostCityQuest.Companion.STAGE_STARTED
 import org.rsmod.content.quest.area.lumbridge.lostcity.LostCityQuest.Companion.WOODCUTTING_REQ
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-/**
- * The four adventurers camped on the north-west edge of Lumbridge Swamp. The Warrior starts the
- * quest by letting far too much slip; the other three just want the player gone.
- */
+// TODO(content): Correct mesanims. The dialogue is from the wiki transcript.
 class Adventurers @Inject constructor(private val lostCity: LostCityQuest) : PluginScript() {
 
     private val quest
@@ -27,26 +25,24 @@ class Adventurers @Inject constructor(private val lostCity: LostCityQuest) : Plu
         onOpNpc1(MONK) { startDialogue(it.npc) { monk() } }
     }
 
-    /* Warrior */
-
     private suspend fun Dialogue.warrior() {
-        when {
-            quest.isQuestCompleted(player) -> warriorAfterQuest()
-            lostCity.stage(player) == STAGE_STARTED -> {
+        when (lostCity.stage(player)) {
+            0 -> warriorBeforeQuest()
+            STAGE_COMPLETE -> warriorAfterQuest()
+            STAGE_STARTED -> {
                 chatPlayer(quiz, "So let me get this straight: I need to search the trees around here for a leprechaun; and then when I find him, he will tell me where this 'Zanaris' is?")
                 chatNpc(worried, "What? How did you know that? Uh... I mean, no, no you're very wrong. Very wrong, and not right at all, and I definitely didn't tell you about that at all.")
             }
-            quest.isQuestInProgress(player) -> {
+            else -> {
                 chatPlayer(quiz, "Have you found anything yet?")
                 chatNpc(shifty, "We're still searching for Zanaris...GAH! I mean we're not doing anything here at all.")
                 chatPlayer(neutral, "I haven't found it yet either.")
             }
-            else -> warriorBeforeQuest()
         }
     }
 
     private suspend fun Dialogue.warriorBeforeQuest() {
-        chatNpc(happy, "Hello there traveller.")
+        chatNpc(neutral, "Hello there traveller.")
         when (
             choice2(
                 "What are you camped out here for?", 1,
@@ -60,41 +56,43 @@ class Adventurers @Inject constructor(private val lostCity: LostCityQuest) : Plu
 
     private suspend fun Dialogue.campedHere() {
         chatPlayer(quiz, "What are you camped here for?")
-        chatNpc(shifty, "We're looking for Zanaris...GAH! I mean we're not here for any particular reason at all.")
+        chatNpc(neutral, "We're looking for Zanaris...GAH! I mean we're not here for any particular reason at all.")
         zanarisQuestions()
     }
 
     private suspend fun Dialogue.zanarisQuestions() {
-        when (
-            choice3(
-                "Who's Zanaris?", 1,
-                "What's Zanaris?", 2,
-                "What makes you think it's out here?", 3,
-            )
-        ) {
-            1 -> whosZanaris()
-            2 -> whatsZanaris()
-            3 -> whatMakesYouThink()
-        }
-    }
-
-    private suspend fun Dialogue.whosZanaris() {
-        chatPlayer(quiz, "Who's Zanaris?")
-        chatNpc(laugh, "Ahahahaha! Zanaris isn't a person! It's a magical hidden city filled with treasures and rich.. uh, nothing. It's nothing.")
-        when (
-            choice2(
-                "If it's hidden how are you planning to find it?", 1,
-                "There's no such thing.", 2,
-            )
-        ) {
-            1 -> howToFindIt()
-            2 -> noSuchThing()
+        while (true) {
+            val question =
+                choice3(
+                    "Who's Zanaris?", 1,
+                    "What's Zanaris?", 2,
+                    "What makes you think it's out here?", 3,
+                )
+            val dismiss =
+                when (question) {
+                    1 -> {
+                        chatPlayer(quiz, "Who's Zanaris?")
+                        chatNpc(neutral, "Ahahahaha! Zanaris isn't a person! It's a magical hidden city filled with treasures and rich.. uh, nothing. It's nothing.")
+                        "There's no such thing."
+                    }
+                    2 -> return whatsZanaris()
+                    else -> {
+                        chatPlayer(quiz, "What makes you think it's out here?")
+                        chatNpc(neutral, "Don't you know of the legends that tell of the magical city, hidden in the swam... Uh, no, you're right, we're wasting our time here.")
+                        "There's no such thing!"
+                    }
+                }
+            if (choice2("If it's hidden how are you planning to find it?", true, dismiss, false)) {
+                return howToFindIt()
+            }
+            chatPlayer(neutral, "There's no such thing!")
+            chatNpc(shifty, "When we've found Zanaris you'll... GAH! I mean, we're not here for any particular reason at all.")
         }
     }
 
     private suspend fun Dialogue.howToFindIt() {
         chatPlayer(quiz, "If it's hidden how are you planning to find it?")
-        chatNpc(shifty, "Well, we don't want to tell anyone else about that, because we don't want anyone else sharing in all that glory and treasure.")
+        chatNpc(neutral, "Well, we don't want to tell anyone else about that, because we don't want anyone else sharing in all that glory and treasure.")
         when (
             choice2(
                 "Please tell me.", 1,
@@ -103,7 +101,7 @@ class Adventurers @Inject constructor(private val lostCity: LostCityQuest) : Plu
         ) {
             1 -> pleaseTellMe()
             2 -> {
-                chatPlayer(neutral, "Well, it looks to me like YOU don't know EITHER seeing as you're all just sat around here.")
+                chatPlayer(confused, "Well, it looks to me like YOU don't know EITHER seeing as you're all just sat around here.")
                 chatNpc(angry, "Of course we know! We just haven't found which tree the stupid leprechaun's hiding in yet!")
                 offerQuest()
             }
@@ -121,44 +119,28 @@ class Adventurers @Inject constructor(private val lostCity: LostCityQuest) : Plu
         ) {
             1 -> {
                 chatPlayer(quiz, "Leprechaun?")
-                chatNpc(worried, "GAH! I didn't mean to tell you that! Look, just forget I said anything okay?")
+                chatNpc(angry, "GAH! I didn't mean to tell you that! Look, just forget I said anything okay?")
                 chatPlayer(quiz, "So a leprechaun knows where Zanaris is eh?")
-                chatNpc(worried, "Ye.. uh, no. No, not at all. And even if he did - which he doesn't - he DEFINITELY ISN'T hiding in some tree around here. Nope, definitely not. Honestly.")
+                if (quest.isQuestNotStarted(player)) quest.advanceQuestStage(access)
+                chatNpc(confused, "Ye.. uh, no. No, not at all. And even if he did - which he doesn't - he DEFINITELY ISN'T hiding in some tree around here. Nope, definitely not. Honestly.")
                 chatPlayer(happy, "Thanks for the help!")
-                chatNpc(worried, "Help? What help? I didn't help! Please don't say I did, I'll get in trouble!")
-                quest.advanceQuestStage(access)
+                chatNpc(confused, "Help? What help? I didn't help! Please don't say I did, I'll get in trouble!")
             }
             2 -> chatPlayer(neutral, "Right... Well good luck with it.")
         }
     }
 
-    /** The pre-quest warning about levels the player is still short of. */
     private suspend fun Dialogue.levelWarning() {
         val lowSkills =
             access.statBase("stat.crafting") < CRAFTING_REQ ||
                 access.statBase("stat.woodcutting") < WOODCUTTING_REQ
-        val lowCombat = player.combatLevel < RECOMMENDED_COMBAT
-        val text =
-            when {
-                lowSkills && lowCombat ->
-                    "Before starting this quest, be aware that one or more of your skill levels " +
-                        "are lower than what is required to fully complete it. Your combat level " +
-                        "is also lower than the recommended level of $RECOMMENDED_COMBAT."
-                lowSkills ->
-                    "Before starting this quest, be aware that one or more of your skill levels " +
-                        "are lower than what is required to fully complete it."
-                lowCombat ->
-                    "Before starting this quest, be aware that your combat level is lower than " +
-                        "the recommended level of $RECOMMENDED_COMBAT."
-                else -> return
-            }
-        mesbox(text)
-    }
-
-    private suspend fun Dialogue.noSuchThing() {
-        chatPlayer(neutral, "There's no such thing!")
-        chatNpc(shifty, "When we've found Zanaris you'll... GAH! I mean, we're not here for any particular reason at all.")
-        zanarisQuestions()
+        if (lowSkills && player.combatLevel < RECOMMENDED_COMBAT) {
+            mesbox(
+                "Before starting this quest, be aware that one or more of your skill levels " +
+                    "are lower than what is required to fully complete it. Your combat level " +
+                    "is also lower than the recommended level of $RECOMMENDED_COMBAT."
+            )
+        }
     }
 
     private suspend fun Dialogue.whatsZanaris() {
@@ -172,20 +154,6 @@ class Adventurers @Inject constructor(private val lostCity: LostCityQuest) : Plu
         ) {
             1 -> pleaseTellMe()
             2 -> chatPlayer(neutral, "Oh well. Never mind.")
-        }
-    }
-
-    private suspend fun Dialogue.whatMakesYouThink() {
-        chatPlayer(quiz, "What makes you think it's out here?")
-        chatNpc(shifty, "Don't you know of the legends that tell of the magical city, hidden in the swam... Uh, no, you're right, we're wasting our time here.")
-        when (
-            choice2(
-                "If it's hidden how are you planning to find it?", 1,
-                "There's no such thing!", 2,
-            )
-        ) {
-            1 -> howToFindIt()
-            2 -> noSuchThing()
         }
     }
 
@@ -219,16 +187,10 @@ class Adventurers @Inject constructor(private val lostCity: LostCityQuest) : Plu
 
     private suspend fun Dialogue.warriorAfterQuest() {
         chatPlayer(happy, "Hey, thanks for all the information. It REALLY helped me out in finding the lost city of Zanaris and all.")
-        chatNpc(worried, "Oh please don't say that anymore! If the rest of my party knew I'd helped you they'd probably throw me out and make me walk home by myself!")
-        if (lostCity.thankedWarrior.get(player)) {
-            chatNpc(quiz, "So anyway, what have you found out? Where is the fabled Zanaris? Is it all the legends say it is?")
-        } else {
-            lostCity.thankedWarrior.set(player, true)
-        }
-        chatPlayer(shifty, "You know.... I think I'll keep that to myself.")
+        chatNpc(sad, "Oh please don't say that anymore! If the rest of my party knew I'd helped you they'd probably throw me out and make me walk home by myself!")
+        chatNpc(quiz, "So anyway, what have you found out? Where is the fabled Zanaris? Is it all the legends say it is?")
+        chatPlayer(happy, "You know.... I think I'll keep that to myself.")
     }
-
-    /* Archer */
 
     private suspend fun Dialogue.archer() {
         when (lostCity.stage(player)) {
@@ -253,8 +215,6 @@ class Adventurers @Inject constructor(private val lostCity: LostCityQuest) : Plu
         }
     }
 
-    /* Wizard */
-
     private suspend fun Dialogue.wizard() {
         when (lostCity.stage(player)) {
             0 -> {
@@ -268,14 +228,11 @@ class Adventurers @Inject constructor(private val lostCity: LostCityQuest) : Plu
                 chatPlayer(bored, "...right.")
             }
             else -> {
-                chatNpc(laugh, "Hahaha you're such an amateur!")
-                chatNpc(laugh, "Go away and play with some cabbage amateur!")
+                chatNpc(laugh, "Hahaha you're such an amateur! Go away and play with some cabbage amateur!")
                 chatPlayer(bored, "...right.")
             }
         }
     }
-
-    /* Monk */
 
     private suspend fun Dialogue.monk() {
         when (lostCity.stage(player)) {

@@ -16,6 +16,7 @@ import org.rsmod.api.player.stat.skillCycles
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.script.onPlayerQueueWithArgs
+import org.rsmod.content.quest.area.lumbridge.lostcity.LostCityQuest
 import org.rsmod.content.skills.SkillMultiConfig
 import org.rsmod.content.skills.SkillMultiEntry
 import org.rsmod.content.skills.crafting.util.CraftingConfig
@@ -273,7 +274,10 @@ suspend fun ProtectedAccess.craftOnce(product: CraftingProduct): Boolean {
 
     product.extraXp.forEach { advanceCraftingXp(it.stat, it.xp) }
     val resultDialogue = product.resultDialogue
-    if (resultDialogue != null) {
+    if (product.output == LostCityQuest.DRAMEN_STAFF) {
+        product.successMessage?.let { mes(it) }
+        LostCityQuest.staffCarved(this)
+    } else if (resultDialogue != null) {
         objbox(product.output, resultDialogue)
     } else {
         product.successMessage?.let { mes(it, ChatType.Spam) }

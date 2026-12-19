@@ -1,106 +1,92 @@
 package org.rsmod.content.quest.area.lumbridge.lostcity
 
 import jakarta.inject.Inject
+import jakarta.inject.Singleton
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.protect.forcedWalk
+import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.script.onOpLoc1
+import org.rsmod.content.generic.locs.doors.DoorTranslations
 import org.rsmod.game.loc.BoundLocInfo
-import org.rsmod.game.loc.LocAngle
-import org.rsmod.game.loc.LocShape
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-/**
- * The shed in the middle of Lumbridge Swamp. Its door is the portal to Zanaris: anyone opening
- * it while wielding a Dramen or Lunar staff is carried off by fairy magic to the ring at the
- * Zanaris entrance, and that ring brings them back into the shed. Without a staff it is just a
- * shed door.
- */
+@Singleton
 class ZanarisShed @Inject constructor(
     private val lostCity: LostCityQuest,
     private val locRepo: LocRepository,
 ) : PluginScript() {
-
     override fun ScriptContext.startup() {
-        onOpLoc1(SHED_DOOR) { openDoor(it.loc) }
-        onOpLoc1(ENTRY_RING) { leaveZanaris() }
+        onOpLoc1("loc.fairy_mushroom_ring") { leaveZanaris() }
     }
 
-    private suspend fun ProtectedAccess.openDoor(door: BoundLocInfo) {
+    suspend fun openShedDoor(access: ProtectedAccess, door: BoundLocInfo): Unit = with(access) {
         arriveDelay()
-        faceLoc(door)
-        if (lostCity.wieldsDramenStaff(player)) {
-            enterZanaris()
-            return
+        val east = door.coords
+        val west = DoorTranslations.translateOpen(east, door.shape, door.angle)
+        val fromWest = coords.x < east.x
+        val approach = if (fromWest) west else east
+        if (coords != approach) {
+            playerWalkWithMinDelay(approach)
+            if (coords != approach) return@with
         }
-        soundSynth(DOOR_OPEN_SOUND)
-        val opened = openedCoords(door)
+        if (fromWest && lostCity.wieldsDramenStaff(player)) {
+            enterZanaris(east)
+            return@with
+        }
         locRepo.del(door, DOOR_TICKS)
-        locRepo.add(opened, SHED_DOOR_OPEN, DOOR_TICKS, door.turnAngle(1), door.shape)
+        locRepo.add(west, "loc.zanarisdoor_open", DOOR_TICKS, door.turnAngle(1), door.shape)
+        soundSynth("synth.door_open")
+        playerWalkWithMinDelay(if (fromWest) east else west)
     }
 
-    /** The same swing the generic single-door script gives a straight wall door. */
-    private fun openedCoords(door: BoundLocInfo): CoordGrid =
-        when {
-            door.shape == LocShape.WallStraight && door.angle == LocAngle.West -> door.coords.translateX(-1)
-            door.shape == LocShape.WallStraight && door.angle == LocAngle.North -> door.coords.translateZ(1)
-            door.shape == LocShape.WallStraight && door.angle == LocAngle.East -> door.coords.translateX(1)
-            door.shape == LocShape.WallStraight && door.angle == LocAngle.South -> door.coords.translateZ(-1)
-            else -> door.coords
-        }
-
-    /** The door swings open and the fairy magic in the staff whisks the player away. */
-    private suspend fun ProtectedAccess.enterZanaris() {
-        soundSynth(DOOR_OPEN_SOUND)
+    private suspend fun ProtectedAccess.enterZanaris(threshold: CoordGrid) {
+        val origin = coords
+        faceSquare(threshold)
+        mes("The world starts to shimmer...")
         delay(1)
+        if (coords != origin || !canTravel()) return
+        forcedWalk(threshold, crossTiles = 1)
+        if (coords != threshold || !canTravel()) return
         fairyVanish()
-        telejump(ZANARIS_ARRIVAL)
-        anim(APPEAR_ANIM)
-        if (lostCity.quest.isQuestInProgress(player)) {
-            lostCity.complete(this)
+        if (coords != threshold || !canTravel() || !lostCity.wieldsDramenStaff(player)) return
+        telejump(ZANARIS)
+        if (coords != ZANARIS) return
+        anim("seq.human_fairy_appear")
+        if (lostCity.stage(player) != LostCityQuest.STAGE_STAFF_CRAFTED) return
+
+        // Keep protected access through the arrival so logout cannot save an uncredited crossing.
+        delay(2)
+        if (coords == ZANARIS && lostCity.stage(player) == LostCityQuest.STAGE_STAFF_CRAFTED) {
+            lostCity.quest.completeQuest(this)
         }
     }
 
-    /** The ring at the Zanaris entrance is the way back out to the swamp. */
     private suspend fun ProtectedAccess.leaveZanaris() {
-        if (!lostCity.wieldsDramenStaff(player)) {
-            mes("The fairy rings only work for those who wield fairy magic.")
-            return
-        }
+        arriveDelay()
+        val origin = coords
         fairyVanish()
-        telejump(SHED_INSIDE)
-        anim(APPEAR_ANIM)
+        if (coords != origin || !canTravel()) return
+        telejump(SWAMP)
+        if (coords == SWAMP) anim("seq.human_fairy_appear")
     }
 
-    /** The same send-off the fairy rings give: the vanish pose, a ring of flowers and the chime. */
     private suspend fun ProtectedAccess.fairyVanish() {
-        anim(VANISH_ANIM)
-        spotanim(FLOWER_RING)
-        soundSynth(TELEPORT_SOUND)
-        delay(VANISH_TICKS)
+        anim("seq.human_fairy_vanish", delay = 30)
+        spotanim("spotanim.fairy_flower_ring")
+        soundSynth("synth.ft_fairy_teleport")
+        delay(3)
     }
+
+    private fun ProtectedAccess.canTravel(): Boolean =
+        player.hitpoints > 0 && !player.pendingShutdown && !player.pendingLogout &&
+            !player.clientDisconnected.get()
 
     private companion object {
-        const val SHED_DOOR = "loc.zanarisdoor"
-        const val SHED_DOOR_OPEN = "loc.zanarisdoor_open"
-        const val ENTRY_RING = "loc.fairy_mushroom_ring"
-
-        const val DOOR_OPEN_SOUND = "synth.door_open"
-
-        /** How long the opened door stays open before swinging shut on its own. */
-        const val DOOR_TICKS = 500
-
-        /** The fairy ring just inside Zanaris, where the shed portal lets players out. */
-        val ZANARIS_ARRIVAL = CoordGrid(2452, 4473, 0)
-
-        /** Inside the swamp shed, where the entrance ring drops players off. */
-        val SHED_INSIDE = CoordGrid(3203, 3169, 0)
-
-        const val VANISH_ANIM = "seq.human_fairy_vanish"
-        const val APPEAR_ANIM = "seq.human_fairy_appear"
-        const val FLOWER_RING = "spotanim.fairy_flower_ring"
-        const val TELEPORT_SOUND = "synth.fairy_teleport"
-        const val VANISH_TICKS = 2
+        const val DOOR_TICKS = 2
+        val ZANARIS = CoordGrid(2452, 4473, 0)
+        val SWAMP = CoordGrid(3201, 3169, 0)
     }
 }

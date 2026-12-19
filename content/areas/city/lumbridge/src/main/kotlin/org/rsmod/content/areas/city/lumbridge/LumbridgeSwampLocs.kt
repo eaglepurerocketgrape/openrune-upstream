@@ -8,21 +8,18 @@ import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.vars.intVarBit
-import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.script.onIfModalButton
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onPlayerSoftTimer
+import org.rsmod.content.quest.area.lumbridge.lostcity.ZanarisShed
 import org.rsmod.game.entity.Player
-import org.rsmod.game.loc.BoundLocInfo
-import org.rsmod.game.loc.LocAngle
-import org.rsmod.game.loc.LocShape
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 private var Player.darkness by intVarBit("varbit.darkness_level")
 
-class LumbridgeSwampLocs @Inject constructor(private val locRepo: LocRepository) : PluginScript() {
+class LumbridgeSwampLocs @Inject constructor(private val zanarisShed: ZanarisShed) : PluginScript() {
     override fun ScriptContext.startup() {
         onOpLoc1("loc.goblin_cave_entrance") { enterCave() }
         onIfModalButton("component.cws_warning_13:warn1") {
@@ -38,7 +35,7 @@ class LumbridgeSwampLocs @Inject constructor(private val locRepo: LocRepository)
             mes("This trapdoor seems totally locked.", ChatType.Spam)
             soundSynth("synth.locked")
         }
-        onOpLoc1("loc.zanarisdoor") { shedDoor(it.loc) }
+        onOpLoc1("loc.zanarisdoor") { zanarisShed.openShedDoor(this, it.loc) }
     }
 
     private fun ProtectedAccess.hasLight(): Boolean =
@@ -91,35 +88,16 @@ class LumbridgeSwampLocs @Inject constructor(private val locRepo: LocRepository)
         soundSynth("synth.insect_swarm")
     }
 
-    private suspend fun ProtectedAccess.shedDoor(door: BoundLocInfo) {
-        arriveDelay()
-        val inside = player.coords.x >= door.coords.x
-        if (!inside && ZANARIS_STAVES.any { player.worn.count(it) > 0 }) {
-            telejump(ZANARIS)
-            return
-        }
-        locRepo.del(door, DOOR_TICKS)
-        locRepo.add(SHED_DOOR_OPEN, "loc.zanarisdoor_open", DOOR_TICKS, LocAngle.North, LocShape.WallStraight)
-        soundSynth("synth.door_open")
-        val dest = if (inside) door.coords.translateX(-1) else door.coords
-        playerWalkWithMinDelay(dest)
-    }
-
     private companion object {
         const val WARNING = "interface.cws_warning_13"
         const val DARKNESS_OVERLAY = "interface.darkness_dark"
         const val INSECT_TIMER = "timer.swamp_cave_insects"
         const val INSECT_WARNING_TICKS = 16
         const val DARK = 3
-        const val DOOR_TICKS = 2
         const val TINDERBOX = "obj.tinderbox"
 
         val CAVE_LANDING = CoordGrid(3167, 9573, 0)
         val SWAMP_EXIT = CoordGrid(3168, 3172, 0)
-        val SHED_DOOR_OPEN = CoordGrid(3201, 3169, 0)
-        val ZANARIS = CoordGrid(2412, 4434, 0)
-
-        val ZANARIS_STAVES = listOf("obj.dramen_staff", "obj.lunar_moonclan_liminal_staff")
         val LIGHT_SOURCES =
             listOf(
                 "obj.lit_candle",

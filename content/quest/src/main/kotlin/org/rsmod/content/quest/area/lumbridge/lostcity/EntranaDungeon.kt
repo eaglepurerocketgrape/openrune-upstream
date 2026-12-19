@@ -1,113 +1,96 @@
 package org.rsmod.content.quest.area.lumbridge.lostcity
 
-import jakarta.inject.Inject
+import dev.openrune.util.Wearpos
+import org.rsmod.api.config.refs.params
 import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.stat.prayerLvl
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpNpc1
+import org.rsmod.game.inv.InvObj
 import org.rsmod.game.loc.BoundLocInfo
+import org.rsmod.game.type.getInvObj
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
-import org.rsmod.routefinder.collision.CollisionFlagMap
 
-/**
- * The way into and out of the caves beneath Entrana. The cave monk warns anyone about to climb
- * down; the ladder is one way and the evil below drains the player's prayer to nothing. The only
- * exit is the magic door in the south-east, which drops the player deep in the Wilderness.
- */
-class EntranaDungeon @Inject constructor(private val collision: CollisionFlagMap) : PluginScript() {
-
+class EntranaDungeon : PluginScript() {
     override fun ScriptContext.startup() {
-        onOpLoc1(LADDER_TOP) { climbDown(it.loc) }
+        onOpLoc1("loc.entranaladdertop") { climbDown(it.loc) }
         onOpNpc1(CAVE_MONK) { startDialogue(it.npc) { warning() } }
-        onOpLoc1(MAGIC_DOOR) { magicDoor(it.loc) }
     }
 
     private suspend fun ProtectedAccess.climbDown(ladder: BoundLocInfo) {
         arriveDelay()
         faceLoc(ladder)
+        if (refuseWeapons()) return
+
+        val origin = coords
         var proceed = false
-        startDialogue {
-            chatNpcSpecific("Cave monk", CAVE_MONK, worried, WARNING_1)
-            chatNpcSpecific("Cave monk", CAVE_MONK, worried, WARNING_2)
-            chatNpcSpecific("Cave monk", CAVE_MONK, worried, WARNING_3)
-            when (
-                choice2(
-                    "I don't think I'm strong enough to enter then.", 1,
-                    "Well that is a risk I will have to take.", 2,
-                )
-            ) {
-                1 -> chatPlayer(worried, "I don't think I'm strong enough to enter then.")
-                2 -> {
-                    chatPlayer(neutral, "Well that is a risk I will have to take.")
-                    proceed = true
-                }
-            }
-        }
-        if (!proceed) {
+        startDialogue { proceed = warning() }
+        if (!proceed || coords != origin || player.hitpoints == 0 || player.pendingShutdown ||
+            player.pendingLogout || player.clientDisconnected.get() || refuseWeapons()
+        ) {
             return
         }
-        anim(CLIMB_DOWN_SEQ)
-        delay(2)
-        telejump(collision.nearestFree(DUNGEON_ARRIVAL) ?: DUNGEON_ARRIVAL)
-        // The evil below cuts the monks' gods off; the prayer drain is the quest's whole reason
-        // for warning the player first.
-        val prayer = player.prayerLvl
-        if (prayer > 0) {
-            statSub("stat.prayer", constant = prayer, percent = 0)
-        }
+        telejump(DUNGEON_ARRIVAL)
+        if (coords != DUNGEON_ARRIVAL) return
+        mes("You climb down the ladder.")
+        val drain = player.prayerLvl * 95 / 100
+        if (drain > 0) statSub("stat.prayer", constant = drain, percent = 0)
     }
 
-    private suspend fun Dialogue.warning() {
-        chatNpc(worried, WARNING_1)
-        chatNpc(worried, WARNING_2)
-        chatNpc(worried, WARNING_3)
-        when (
-            choice2(
-                "I don't think I'm strong enough to enter then.", 1,
-                "Well that is a risk I will have to take.", 2,
-            )
-        ) {
-            1 -> chatPlayer(worried, "I don't think I'm strong enough to enter then.")
-            2 -> chatPlayer(neutral, "Well that is a risk I will have to take.")
+    private fun ProtectedAccess.refuseWeapons(): Boolean {
+        val armed = inv.any { it != null && it.isWeapon() } ||
+            worn[Wearpos.RightHand.slot]?.isWeapon() == true
+        if (armed) {
+            // UNVERIFIED: the wiki requires an unarmed descent; the ejection route and dialogue are not captured.
+            mes("You can't climb down the ladder while carrying a weapon.")
         }
+        return armed
     }
 
-    private suspend fun ProtectedAccess.magicDoor(door: BoundLocInfo) {
-        arriveDelay()
-        faceLoc(door)
-        soundSynth(DOOR_SOUND)
-        delay(1)
-        telejump(collision.nearestFree(WILDERNESS_EXIT) ?: WILDERNESS_EXIT)
-        mes("You step through the magic door and find yourself deep in the Wilderness.")
+    private fun InvObj.isWeapon(): Boolean {
+        val type = getInvObj(this)
+        return type.wearpos1 == Wearpos.RightHand.slot &&
+            WEAPON_BONUSES.any { (type.paramOrNull(it) ?: 0) != 0 }
+    }
+
+    private suspend fun Dialogue.warning(): Boolean {
+        warn(
+            "Be careful going in there! You are unarmed, and there is much evilness lurking " +
+                "down there! The evilness seems to block off our contact with our gods,",
+        )
+        warn(
+            "so our prayers seem to have less effect down there. Oh, also, you won't be able " +
+                "to come back this way -  This ladder only goes one way!",
+        )
+        warn("The only exit from the caves below is a portal which leads only to the deepest wilderness!")
+        val proceed = choice2(DECLINE, false, ACCEPT, true)
+        chatPlayer(neutral, if (proceed) ACCEPT else DECLINE)
+        return proceed
+    }
+
+    private suspend fun Dialogue.warn(text: String) {
+        if (npc == null) chatNpcSpecific("Cave monk", CAVE_MONK, worried, text)
+        else chatNpc(worried, text)
     }
 
     private companion object {
-        const val LADDER_TOP = "loc.entranaladdertop"
         const val CAVE_MONK = "npc.cave_monk"
-
-        /** Despite the cache name, this is the wilderness door in the Entrana caves. */
-        const val MAGIC_DOOR = "loc.zanarismagicdoor"
-
-        const val CLIMB_DOWN_SEQ = "seq.human_reachforladder"
-        const val DOOR_SOUND = "synth.door_open"
-
-        /** Foot of the one-way ladder, under the surface ladder at 2820,3374. */
+        const val DECLINE = "I don't think I'm strong enough to enter then."
+        const val ACCEPT = "Well that is a risk I will have to take."
         val DUNGEON_ARRIVAL = CoordGrid(2822, 9774, 0)
-
-        /** Level 32 Wilderness, where the magic door leads. */
-        val WILDERNESS_EXIT = CoordGrid(3250, 3772, 0)
-
-        const val WARNING_1 =
-            "Be careful going in there! You are unarmed, and there is much evilness lurking " +
-                "down there! The evilness seems to block off our contact with our gods,"
-        const val WARNING_2 =
-            "so our prayers seem to have less effect down there. Oh, also, you won't be able " +
-                "to come back this way - This ladder only goes one way!"
-        const val WARNING_3 =
-            "The only exit from the caves below is a portal which leads only to the deepest " +
-                "wilderness!"
+        val WEAPON_BONUSES = listOf(
+            params.attack_stab,
+            params.attack_slash,
+            params.attack_crush,
+            params.attack_magic,
+            params.attack_ranged,
+            params.melee_strength,
+            params.ranged_strength,
+            params.magic_damage,
+        )
     }
 }

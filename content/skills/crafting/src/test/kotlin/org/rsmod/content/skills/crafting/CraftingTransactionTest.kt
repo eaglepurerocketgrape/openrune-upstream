@@ -21,6 +21,10 @@ import org.rsmod.api.inv.storage.PlayerItemStorage
 import org.rsmod.api.invtx.InvTransactionsScript
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessContextFactory
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
+import org.rsmod.content.quest.area.lumbridge.lostcity.LostCityQuest.Companion.PROGRESS
+import org.rsmod.content.quest.area.lumbridge.lostcity.LostCityQuest.Companion.STAGE_BRANCH_CUT
+import org.rsmod.content.quest.area.lumbridge.lostcity.LostCityQuest.Companion.STAGE_STAFF_CRAFTED
 import org.rsmod.content.skills.Material
 import org.rsmod.coroutine.GameCoroutine
 import org.rsmod.events.EventBus
@@ -40,8 +44,10 @@ class CraftingTransactionTest {
     fun `valid knife craft replaces its input exactly once even in a full inventory`() {
         val f = Fixture()
         f.fill(except = listOf(KNIFE, BRANCH))
+        VarPlayerIntMapSetter.set(f.player, PROGRESS, STAGE_BRANCH_CUT)
         val before = f.snapshot()
         assertTrue(f.craft(product()))
+        assertEquals(STAGE_STAFF_CRAFTED, f.player.vars[PROGRESS])
         assertEquals(before.minus(BRANCH).plus(STAFF), f.snapshot())
         assertEquals(0, f.count(BRANCH))
         assertEquals(1, f.count(STAFF))
@@ -55,7 +61,9 @@ class CraftingTransactionTest {
         val f = Fixture()
         f.give(KNIFE)
         f.give(BRANCH, 3)
+        VarPlayerIntMapSetter.set(f.player, PROGRESS, STAGE_BRANCH_CUT)
         repeat(3) { assertTrue(f.craft(product())) }
+        assertEquals(STAGE_STAFF_CRAFTED, f.player.vars[PROGRESS])
         assertEquals(0, f.count(BRANCH))
         assertEquals(3, f.count(STAFF))
         assertEquals(3 * CRAFT_XP, f.xp(CRAFTING))
@@ -71,10 +79,12 @@ class CraftingTransactionTest {
         val f = Fixture()
         f.give(KNIFE)
         f.give(BRANCH, 2)
+        VarPlayerIntMapSetter.set(f.player, PROGRESS, STAGE_BRANCH_CUT)
         assertTrue(f.can(product()))
         f.remove(KNIFE)
         val before = f.snapshot()
         assertFalse(f.craft(product()))
+        assertEquals(STAGE_BRANCH_CUT, f.player.vars[PROGRESS])
         assertEquals(before, f.snapshot())
         assertEquals(0, f.xp(CRAFTING))
         assertEquals(0, f.xp(FLETCHING))

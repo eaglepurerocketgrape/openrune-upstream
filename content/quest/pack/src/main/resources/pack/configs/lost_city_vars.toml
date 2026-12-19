@@ -1,0 +1,6 @@
+[[varbit]]
+isServerOnly = true
+id = "varbit.lost_city_progress"
+varp = "varp.zanaris"
+startBit = 0
+endBit = 2

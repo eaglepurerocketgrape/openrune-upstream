@@ -5,7 +5,6 @@ import dtx.rs.npcs
 import org.rsmod.api.droptable.DropRollItem
 import org.rsmod.api.droptable.RegisterDropTable
 import org.rsmod.api.droptable.ringNothing
-import org.rsmod.api.droptable.rsPlayerGuaranteedTable
 import org.rsmod.api.droptable.rsPlayerTertiaryTable
 import org.rsmod.api.droptable.rsPlayerWeightedTable
 import org.rsmod.content.drops.isOnQuest
@@ -21,9 +20,6 @@ import org.rsmod.game.entity.Player
 public val zombieEntranaDungeonDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
     tableIdentifier = "Zombie (Entrana Dungeon) Drops",
     npcs = npcs("npc.zombie_entranan", "npc.zombie_entranan2", "npc.zombie_entranan3", "npc.zombie_entranan4", "npc.zombie_entranan5"),
-    guaranteed = rsPlayerGuaranteedTable {
-        "obj.bones" count 1
-    },
     mainTable = rsPlayerWeightedTable(total = 128) {
         name("Zombie (Entrana Dungeon) Drops")
         50 weight "obj.bronze_axe" count 1

@@ -31,46 +31,42 @@ constructor(private val clockTower: ClockTowerQuest, private val objRepo: ObjRep
         }
     }
 
+    // TODO(content): Correct mesanims. The dialogue is from the wiki transcript.
     private suspend fun Dialogue.beforeQuest() {
-        chatPlayer(neutral, "Hello there, monk.")
+        chatPlayer(neutral, "Hello monk.")
+        chatNpc(quiz, "Hello adventurer. My name is Brother Kojo. Do you happen to know the time?")
+        chatPlayer(sad, "No, sorry, I don't.")
         chatNpc(
             neutral,
-            "Greetings, adventurer. I am Brother Kojo. You wouldn't happen to know what time it " +
-                "is, would you?",
-        )
-        chatPlayer(neutral, "No, sorry. I haven't a clue.")
-        chatNpc(
-            worried,
-            "Precisely! The clock tower has broken down, so nobody in town can tell the time. I " +
-                "must get it fixed before the townsfolk lose their patience!",
+            "Exactly! This clock tower has recently broken down, and without it nobody can tell " +
+                "the correct time. I must fix it before the town people become too angry!",
         )
         chatNpc(
             quiz,
-            "I don't suppose you could help me with the repairs? I would pay you for your " +
-                "trouble.",
+            "I don't suppose you could assist me in the repairs? I'll pay you for your help.",
         )
         if (!startQuestPrompt(clockTower.quest)) {
-            chatPlayer(neutral, "Not right now, old monk.")
-            chatNpc(neutral, "Very well. Come back and tell me if you change your mind.")
+            chatPlayer(neutral, "Not now old monk.")
+            chatNpc(neutral, "OK then. Come back and let me know if you change your mind.")
             return
         }
+        chatPlayer(happy, "OK old monk, what can I do?")
+        chatNpc(
+            happy,
+            "Oh, thank you kindly! In the cellar below, you'll find four cogs. They're too heavy " +
+                "for me, but you should be able to carry them one at a time.",
+        )
+        chatNpc(
+            confused,
+            "I know one goes on each floor... but I can't exactly remember which goes where " +
+                "specifically. Oh well, I'm sure you can figure it out fairly easily.",
+        )
+        chatPlayer(neutral, "Well, I'll do my best.")
         clockTower.clearProgress(player)
         clockTower.quest.setQuestStage(access, STAGE_STARTED)
-        chatPlayer(neutral, "All right, old monk. What needs doing?")
         chatNpc(
             happy,
-            "Bless you, kind soul! Down in the cellar you will find four cogs. They are far too " +
-                "heavy for me, but you should manage to carry them one at a time.",
-        )
-        chatNpc(
-            neutral,
-            "One belongs on each floor of the tower, but I can't quite remember which goes " +
-                "where. I'm sure you'll work it out easily enough.",
-        )
-        chatPlayer(neutral, "I'll do my best.")
-        chatNpc(
-            happy,
-            "Thank you again! And do be careful, the cellar is full of strange beasts!",
+            "Thank you again! And remember to be careful, the cellar is full of strange beasts!",
         )
     }
 
@@ -80,48 +76,48 @@ constructor(private val clockTower: ClockTowerQuest, private val objRepo: ObjRep
                 chatPlayer(neutral, "Hello again.")
                 chatNpc(
                     quiz,
-                    "Oh, hello. Are you having trouble? The cogs are in the four rooms beneath " +
-                        "us. You need to put one cog on a pole on each of the tower's levels.",
+                    "Oh hello, are you having trouble? The cogs are in four rooms below us. " +
+                        "Place one cog on a pole on each of the four tower levels.",
                 )
-                chatPlayer(neutral, "Right, I'll get on with it.")
+                chatPlayer(neutral, "Right, gotcha. I'll do that then.")
             }
             1 -> {
-                chatPlayer(happy, "I've fitted a cog!")
-                chatNpc(happy, "Excellent! Come and see me once you've done the other three.")
+                chatPlayer(happy, "I've placed a cog!")
+                chatNpc(happy, "That's great. Come see me when you've done the other three.")
             }
             2 -> {
-                chatPlayer(happy, "That's two done!")
-                chatNpc(happy, "Two to go, then.")
+                chatPlayer(happy, "Two down!")
+                chatNpc(happy, "Two to go.")
             }
-            3 -> chatNpc(happy, "Just one left.")
+            3 -> chatNpc(happy, "One left.")
             else -> reward()
         }
     }
 
     private suspend fun Dialogue.reward() {
-        chatPlayer(happy, "I've put all of the cogs back!")
+        chatPlayer(happy, "I have replaced all the cogs!")
         chatNpc(
             happy,
-            "Really..? Wait, listen! Marvellous, simply marvellous! You've done it! You really " +
-                "are clever!",
+            "Really..? Wait, listen! Well done, well done! Yes yes yes, you've done it! You ARE clever!",
         )
         chatNpc(
             happy,
-            "Now everyone in town will know the right time again! Thank you so much for all of " +
-                "your help, and here is the reward I promised you!",
+            "The townsfolk will all be able to know the correct time now! Thank you so much " +
+                "for all of your help! And as promised, here is your reward!",
         )
         if (!clockTower.isActive(player) || !clockTower.allPlaced(player)) {
             return
         }
-        access.invAddOrDrop(objRepo, COINS, REWARD_COINS)
-        clockTower.quest.completeQuest(access)
+        clockTower.quest.completeQuest(access) {
+            invAddOrDrop(objRepo, COINS, REWARD_COINS)
+        }
     }
 
     private suspend fun Dialogue.afterQuest() {
-        chatPlayer(neutral, "Hello again, Brother Kojo.")
+        chatPlayer(neutral, "Hello again Brother Kojo.")
         chatNpc(
             happy,
-            "Ah, hello there, traveller. You did a grand job on the clock; it's as good as new.",
+            "Oh hello there traveller. You've done a grand job with the clock. It's just like new.",
         )
     }
 }

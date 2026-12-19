@@ -103,9 +103,9 @@ class ClockTowerInteractionTest {
         assertTrue(f.said("strange beasts"))
 
         f.talk()
-        assertTrue(f.said("on a pole on each of the tower's levels"))
+        assertTrue(f.said("on a pole on each of the four tower levels"))
 
-        val replies = listOf("Come and see me once you've done the other three.", "Two to go", "Just one left")
+        val replies = listOf("Come see me when you've done the other three.", "Two to go.", "One left.")
         val order = listOf(Cog.RED, Cog.BLUE, Cog.WHITE, Cog.BLACK)
         for ((index, cog) in order.withIndex()) {
             if (cog == Cog.BLACK) f.give("obj.bucket_water")
@@ -115,10 +115,13 @@ class ClockTowerInteractionTest {
             assertEquals(0, f.count(cog.obj))
             assertTrue(f.clockTower.isPlaced(f.player, cog))
             assertTrue(f.said("The cog fits perfectly."))
+            val expectedStage = STAGE_STARTED + index + 1
+            assertEquals(expectedStage, f.stage())
+            assertEquals(expectedStage, f.player.vars["varp.cogquest"])
             if (index < replies.size) {
                 f.talk()
                 assertTrue(f.said(replies[index]), "after the ${cog.label} cog")
-                assertEquals(STAGE_STARTED, f.stage())
+                assertEquals(expectedStage, f.stage())
             }
         }
         assertTrue(f.journal().contains("I should tell"))
@@ -128,12 +131,14 @@ class ClockTowerInteractionTest {
         assertEquals(STAGE_COMPLETE, f.player.vars["varp.cogquest"])
         assertEquals(500, f.count(COINS))
         assertEquals(1, f.player.vars["varp.qp"])
+        assertEquals(1_000, f.player.statMap.getXP("stat.firemaking"))
         assertTrue(f.player.ui.containsModal("interface.questscroll"))
 
         f.talk()
-        assertTrue(f.said("as good as new"))
+        assertTrue(f.said("It's just like new."))
         assertEquals(500, f.count(COINS), "the reward is paid once")
         assertEquals(1, f.player.vars["varp.qp"])
+        assertEquals(1_000, f.player.statMap.getXP("stat.firemaking"))
     }
 
     @Test
@@ -206,12 +211,11 @@ class ClockTowerInteractionTest {
     }
 
     @Test
-    fun `a cog that is already gone is not paid for with the water`() {
+    fun `another player taking the black cog during cooling does not cost water`() {
         val f = Fixture(STAGE_STARTED)
         f.give("obj.bucket_water")
-        val gone = f.objRepo.add(Cog.BLACK.obj, f.player.coords, Int.MAX_VALUE)
-        f.objRepo.del(gone)
-        f.takeObj(gone)
+        val cog = f.objRepo.add(Cog.BLACK.obj, f.player.coords, Int.MAX_VALUE)
+        f.takeObj(cog) { assertTrue(f.objRepo.del(cog)) }
         assertEquals(0, f.count(Cog.BLACK.obj))
         assertEquals(1, f.count("obj.bucket_water"))
         assertEquals(0, f.count("obj.bucket_empty"))
@@ -263,7 +267,7 @@ class ClockTowerInteractionTest {
         f.talk()
         assertEquals(STAGE_STARTED, f.stage())
         assertEquals(0, f.count(COINS))
-        assertTrue(f.said("Just one left"))
+        assertTrue(f.said("One left."))
     }
 
     @Test
@@ -537,8 +541,8 @@ class ClockTowerInteractionTest {
             return obj
         }
 
-        fun takeObj(obj: Obj) {
-            dispatch { assertTrue(events.publish(this, ObjEvents.Op3(obj))) }
+        fun takeObj(obj: Obj, onMessage: (() -> Unit)? = null) {
+            dispatch(onMessage) { assertTrue(events.publish(this, ObjEvents.Op3(obj))) }
         }
 
         fun onFloor(obj: Obj): Boolean = objRegistry.findAll(obj.coords).any { it === obj }
@@ -598,7 +602,10 @@ class ClockTowerInteractionTest {
             return BoundLocInfo(info, type)
         }
 
-        private fun dispatch(block: suspend ProtectedAccess.() -> Unit) {
+        private fun dispatch(
+            onMessage: (() -> Unit)? = null,
+            block: suspend ProtectedAccess.() -> Unit,
+        ) {
             player.clearPendingAction(events)
             result = null
             player.activeCoroutine = coroutine
@@ -619,18 +626,19 @@ class ClockTowerInteractionTest {
                     picks.clear()
                     return
                 }
-                step()
+                step(onMessage)
                 result?.getOrThrow()
             }
             fail<Unit>("Interaction did not finish: ${output()}")
         }
 
-        private fun step() {
+        private fun step(onMessage: (() -> Unit)?) {
             if (coroutine.isAwaiting(ResumePauseButtonInput::class)) {
                 val parent =
                     listOf("chat_left", "chat_right", "messagebox", "chatmenu", "objectbox")
                         .firstOrNull { player.ui.containsModal("interface.$it") }
                         ?: error("Unknown dialogue: ${output()}")
+                if (parent == "messagebox") onMessage?.invoke()
                 val input =
                     when (parent) {
                         "chatmenu" ->
@@ -700,7 +708,7 @@ class ClockTowerInteractionTest {
         @JvmStatic
         @BeforeAll
         fun cache() {
-            val cache = ServerCacheManager.init(240)
+            val cache = ServerCacheManager.init(242)
             for (square in listOf(MapSquareKey(40, 50), MapSquareKey(40, 150))) {
                 val group = (square.x shl 8) or square.z
                 val tiles = MapTileDecoder.decode(InlineByteBuf(checkNotNull(cache.data(MAPS, group, 0))))

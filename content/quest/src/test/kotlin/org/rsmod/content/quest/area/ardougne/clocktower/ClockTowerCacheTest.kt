@@ -40,7 +40,7 @@ class ClockTowerCacheTest {
     fun `the quest row matches the stages and points`() {
         val row = QuestRow.getRow("dbrow.quest_clocktower".asRSCM())
         assertEquals(STAGE_COMPLETE, row.endstate)
-        assertEquals(1, row.questpoints)
+        assertEquals(1, row.questpointsOverride)
         assertTrue(row.requirementQuests.isEmpty())
     }
 
@@ -170,7 +170,7 @@ class ClockTowerCacheTest {
         @JvmStatic
         @BeforeAll
         fun load() {
-            cache = ServerCacheManager.init(240)
+            cache = ServerCacheManager.init(242)
             for (square in SQUARES) {
                 val group = (square.x shl 8) or square.z
                 val tiles = MapTileDecoder.decode(InlineByteBuf(checkNotNull(cache.data(MAPS, group, 0))))

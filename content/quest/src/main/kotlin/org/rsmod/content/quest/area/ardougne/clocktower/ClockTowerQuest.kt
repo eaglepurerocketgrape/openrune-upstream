@@ -12,8 +12,11 @@ class ClockTowerQuest :
     QuestScript(
         "quest_clocktower",
         "varp.cogquest",
-        rewards { extra("500 Coins") },
-        ItemRewardDisplay(Cog.WHITE.obj, zoom = 200),
+        rewards {
+            xp("stat.firemaking", 1_000.0)
+            extra("500 Coins")
+        },
+        ItemRewardDisplay(Cog.BLACK.obj, zoom = 400, x = 78, y = 125),
         questVarbit = "varbit.clocktower_progress",
     ) {
 
@@ -24,6 +27,7 @@ class ClockTowerQuest :
         }
     }
 
+    // UNVERIFIED: start hint and journal wording (wiki description).
     override fun subTitle(): String =
         "talking to <col=800000>Brother Kojo</col> at the <col=800000>Clock Tower</col> south " +
             "of <col=800000>East Ardougne</col>."
@@ -60,7 +64,7 @@ class ClockTowerQuest :
 
     fun stage(player: Player): Int = quest.getQuestStage(player)
 
-    fun isActive(player: Player): Boolean = stage(player) == STAGE_STARTED
+    fun isActive(player: Player): Boolean = quest.isQuestInProgress(player)
 
     fun isComplete(player: Player): Boolean = quest.isQuestCompleted(player)
 

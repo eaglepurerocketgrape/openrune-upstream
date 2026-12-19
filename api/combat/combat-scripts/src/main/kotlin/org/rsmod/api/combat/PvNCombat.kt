@@ -6,6 +6,7 @@ import jakarta.inject.Inject
 import org.rsmod.api.combat.commons.CombatAttack
 import org.rsmod.api.combat.manager.PlayerAttackManager
 import org.rsmod.api.combat.manager.RangedAmmoManager
+import org.rsmod.api.combat.player.SpecialAttackResult
 import org.rsmod.api.combat.player.activateMagicSpecial
 import org.rsmod.api.combat.player.activateMeleeSpecial
 import org.rsmod.api.combat.player.activateRangedSpecial
@@ -77,8 +78,8 @@ constructor(
         // helper function that does so) to re-engage in combat after performing the special attack.
         if (specialAttackType == SpecialAttackType.Weapon) {
             specialAttackType = SpecialAttackType.None
-            val activatedSpec = activateMeleeSpecial(npc, attack, specialsReg, specialEnergy)
-            if (activatedSpec) {
+            val result = activateMeleeSpecial(npc, attack, specialsReg, specialEnergy)
+            if (result != SpecialAttackResult.Unavailable) {
                 return
             }
         }
@@ -127,8 +128,8 @@ constructor(
         // helper function that does so) to re-engage in combat after performing the special attack.
         if (specialAttackType == SpecialAttackType.Weapon) {
             specialAttackType = SpecialAttackType.None
-            val activatedSpec = activateRangedSpecial(npc, attack, specialsReg, specialEnergy)
-            if (activatedSpec) {
+            val result = activateRangedSpecial(npc, attack, specialsReg, specialEnergy)
+            if (result != SpecialAttackResult.Unavailable) {
                 return
             }
         }
@@ -277,8 +278,8 @@ constructor(
         // helper function that does so) to re-engage in combat after performing the special attack.
         if (specialAttackType == SpecialAttackType.Weapon) {
             specialAttackType = SpecialAttackType.None
-            val activatedSpec = activateMagicSpecial(npc, attack, specialsReg, specialEnergy)
-            if (activatedSpec) {
+            val result = activateMagicSpecial(npc, attack, specialsReg, specialEnergy)
+            if (result != SpecialAttackResult.Unavailable) {
                 return
             }
         }

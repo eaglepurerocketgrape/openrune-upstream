@@ -6,6 +6,7 @@ import jakarta.inject.Inject
 import org.rsmod.api.combat.commons.CombatAttack
 import org.rsmod.api.combat.manager.PlayerAttackManager
 import org.rsmod.api.combat.manager.RangedAmmoManager
+import org.rsmod.api.combat.player.SpecialAttackResult
 import org.rsmod.api.combat.player.activateMagicSpecial
 import org.rsmod.api.combat.player.activateMeleeSpecial
 import org.rsmod.api.combat.player.activateRangedSpecial
@@ -74,6 +75,17 @@ constructor(
         }
     }
 
+    private fun ProtectedAccess.finishWeaponSpecial(
+        target: Player,
+        result: SpecialAttackResult,
+    ): Boolean {
+        if (result == SpecialAttackResult.Executed) {
+            applySpecialAttackHooks(target)
+            applyPkVars(target)
+        }
+        return result != SpecialAttackResult.Unavailable
+    }
+
     private suspend fun ProtectedAccess.attackMelee(target: Player, attack: CombatAttack.Melee) {
         if (!canAttack(target)) {
             return
@@ -97,10 +109,8 @@ constructor(
         // attack.
         if (specialAttackType == SpecialAttackType.Weapon) {
             specialAttackType = SpecialAttackType.None
-            val activatedSpec = activateMeleeSpecial(target, attack, specialsReg, specialEnergy)
-            if (activatedSpec) {
-                applySpecialAttackHooks(target)
-                applyPkVars(target)
+            val result = activateMeleeSpecial(target, attack, specialsReg, specialEnergy)
+            if (finishWeaponSpecial(target, result)) {
                 return
             }
         }
@@ -155,10 +165,8 @@ constructor(
         // attack.
         if (specialAttackType == SpecialAttackType.Weapon) {
             specialAttackType = SpecialAttackType.None
-            val activatedSpec = activateRangedSpecial(target, attack, specialsReg, specialEnergy)
-            if (activatedSpec) {
-                applySpecialAttackHooks(target)
-                applyPkVars(target)
+            val result = activateRangedSpecial(target, attack, specialsReg, specialEnergy)
+            if (finishWeaponSpecial(target, result)) {
                 return
             }
         }
@@ -326,10 +334,8 @@ constructor(
         // attack.
         if (specialAttackType == SpecialAttackType.Weapon) {
             specialAttackType = SpecialAttackType.None
-            val activatedSpec = activateMagicSpecial(target, attack, specialsReg, specialEnergy)
-            if (activatedSpec) {
-                applySpecialAttackHooks(target)
-                applyPkVars(target)
+            val result = activateMagicSpecial(target, attack, specialsReg, specialEnergy)
+            if (finishWeaponSpecial(target, result)) {
                 return
             }
         }

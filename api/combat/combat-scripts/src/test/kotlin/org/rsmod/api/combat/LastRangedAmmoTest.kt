@@ -3,9 +3,11 @@ package org.rsmod.api.combat
 import dev.openrune.ServerCacheManager
 import dev.openrune.types.InventoryServerType
 import dev.openrune.types.aconverted.SpotanimType
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
+import io.mockk.verify
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.coroutines.Continuation
@@ -20,13 +22,18 @@ import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.rsmod.annotations.InternalApi
 import org.rsmod.api.combat.commons.CombatAttack
 import org.rsmod.api.combat.formulas.AccuracyFormulae
 import org.rsmod.api.combat.formulas.MaxHitFormulae
 import org.rsmod.api.combat.manager.PlayerAttackManager
 import org.rsmod.api.combat.manager.RangedAmmoManager
+import org.rsmod.api.combat.player.pkPredator1
+import org.rsmod.api.combat.player.specialAttackType
 import org.rsmod.api.config.refs.params
+import org.rsmod.api.death.PvPSkullHook
+import org.rsmod.api.death.PvPSpecialAttackHook
 import org.rsmod.api.npc.hit.modifier.NpcHitModifier
 import org.rsmod.api.player.bonus.WornBonuses
 import org.rsmod.api.player.events.PlayerAttackEvents
@@ -36,6 +43,10 @@ import org.rsmod.api.player.protect.ProtectedAccessContextFactory
 import org.rsmod.api.player.quiver
 import org.rsmod.api.player.righthand
 import org.rsmod.api.random.GameRandom
+import org.rsmod.api.specials.SpecialAttack
+import org.rsmod.api.specials.SpecialAttackRegistry
+import org.rsmod.api.specials.SpecialAttackType
+import org.rsmod.api.specials.energy.SpecialAttackEnergy
 import org.rsmod.api.weapons.WeaponRegistry
 import org.rsmod.coroutine.GameCoroutine
 import org.rsmod.events.EventBus
@@ -169,6 +180,44 @@ class LastRangedAmmoTest {
             assertTrue(hit.isSecondaryObj(ammo))
         }
         assertEquals(1, result.resources.single().count)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `only an executed ranged special enters PvP combat`(executed: Boolean) {
+        val coroutine = GameCoroutine("ranged-special")
+        val player = player(1).apply { activeCoroutine = coroutine }
+        val target = player(2)
+        val previousPredator = target.pkPredator1
+        val access = ProtectedAccess(player, coroutine, ProtectedAccessContextFactory.empty())
+        access.specialAttackType = SpecialAttackType.Weapon
+
+        val weapon = InvObj("obj.darkbow")
+        val attack = CombatAttack.Ranged(weapon, null, null)
+        val special = mockk<SpecialAttack.Ranged> {
+            every { energyInHundreds } returns 550
+            coEvery { attack(access, target as PathingEntity, attack) } returns executed
+        }
+        val specials = mockk<SpecialAttackRegistry> { every { get(weapon) } returns special }
+        val energy = SpecialAttackEnergy(EventBus(), mockk())
+        energy.addSpecialEnergy(player, 1000)
+
+        val skullHook = mockk<PvPSkullHook>(relaxed = true)
+        val specialHook = mockk<PvPSpecialAttackHook>(relaxed = true)
+        val pjTimer = mockk<WildernessPjTimer>(relaxed = true)
+        val combat = PvPCombat(
+            mockk(relaxed = true), specials, energy, mockk(), mockk(relaxed = true), mockk(),
+            mockk(), mockk(), setOf(skullHook), setOf(specialHook), pjTimer,
+        )
+        val action: suspend () -> Unit = { combat.attack(access, target, attack) }
+        action.startCoroutine(Continuation(EmptyCoroutineContext) { it.getOrThrow() })
+
+        val count = if (executed) 1 else 0
+        verify(exactly = count) { skullHook.onPlayerAttack(player, target) }
+        verify(exactly = count) { specialHook.onPlayerSpecialAttack(player, target) }
+        verify(exactly = count) { pjTimer.recordAttack(player, target) }
+        assertEquals(if (executed) player.uid else previousPredator, target.pkPredator1)
+        assertEquals(!executed, energy.hasSpecialEnergy(player, 1000))
     }
 
     private fun player(slot: Int) = Player().apply {

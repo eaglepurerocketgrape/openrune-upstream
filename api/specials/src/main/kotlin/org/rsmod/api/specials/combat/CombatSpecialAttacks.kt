@@ -13,8 +13,9 @@ public interface CombatSpecialAttack<T : CombatAttack> {
      *
      * #### Important Notes:
      * - This function is invoked **before** any special attack energy is deducted.
-     * - Return `true` to allow the engine to deduct energy afterward.
-     * - If `false` is returned, no energy will be deducted.
+     * - Return `true` if the attack executed, allowing the engine to deduct energy afterward.
+     * - Return `false` if the attack was rejected. The engine will not deduct energy or treat
+     *   the attempt as a committed attack.
      * - If the weapon has a specialized requirement (e.g., Soulreaper Axe), the engine will **not**
      *   perform automatic energy checks or deductions. It is the responsibility of this function to
      *   validate such conditions.
@@ -34,8 +35,9 @@ public interface CombatSpecialAttack<T : CombatAttack> {
      *
      * #### Important Notes:
      * - This function is invoked **before** any special attack energy is deducted.
-     * - Return `true` to allow the engine to deduct energy afterward.
-     * - If `false` is returned, no energy will be deducted.
+     * - Return `true` if the attack executed, allowing the engine to deduct energy afterward.
+     * - Return `false` if the attack was rejected. The engine will not deduct energy or treat
+     *   the attempt as a committed attack.
      * - If the weapon has a specialized requirement (e.g., Soulreaper Axe), the engine will **not**
      *   perform automatic energy checks or deductions. It is the responsibility of this function to
      *   validate such conditions.

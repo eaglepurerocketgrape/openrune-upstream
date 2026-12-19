@@ -140,24 +140,27 @@ internal fun ProtectedAccess.resolveAutocastSpell(
     return spell
 }
 
+internal enum class SpecialAttackResult {
+    Unavailable,
+    Rejected,
+    Executed,
+}
+
 internal suspend fun ProtectedAccess.activateMeleeSpecial(
     target: PathingEntity,
     attack: CombatAttack.Melee,
     specials: SpecialAttackRegistry,
     energy: SpecialAttackEnergy,
-): Boolean {
-    val weapon = attack.weapon ?: return false
-    val special = specials[weapon] ?: return false
-    if (special !is SpecialAttack.Melee) {
-        return false
-    }
+): SpecialAttackResult {
+    val weapon = attack.weapon ?: return SpecialAttackResult.Unavailable
+    val special = specials[weapon] as? SpecialAttack.Melee ?: return SpecialAttackResult.Unavailable
 
     val specializedEnergy = energy.isSpecializedRequirement(special.energyInHundreds)
     if (!specializedEnergy) {
         val hasRequiredEnergy = energy.hasSpecialEnergy(player, special.energyInHundreds)
         if (!hasRequiredEnergy) {
             mes("You don't have enough power left.")
-            return false
+            return SpecialAttackResult.Unavailable
         }
     }
 
@@ -165,11 +168,11 @@ internal suspend fun ProtectedAccess.activateMeleeSpecial(
     // applied. That is, even if the special fails (e.g., due to an unmet condition), the
     // interaction will either be canceled entirely or proceed with the delay.
 
-    val reduceEnergy = special.attack(this, target, attack)
-    if (reduceEnergy) {
-        energy.takeSpecialEnergy(player, special.energyInHundreds)
+    if (!special.attack(this, target, attack)) {
+        return SpecialAttackResult.Rejected
     }
-    return true
+    energy.takeSpecialEnergy(player, special.energyInHundreds)
+    return SpecialAttackResult.Executed
 }
 
 internal suspend fun ProtectedAccess.activateRangedSpecial(
@@ -177,18 +180,16 @@ internal suspend fun ProtectedAccess.activateRangedSpecial(
     attack: CombatAttack.Ranged,
     specials: SpecialAttackRegistry,
     energy: SpecialAttackEnergy,
-): Boolean {
-    val special = specials[attack.weapon] ?: return false
-    if (special !is SpecialAttack.Ranged) {
-        return false
-    }
+): SpecialAttackResult {
+    val special =
+        specials[attack.weapon] as? SpecialAttack.Ranged ?: return SpecialAttackResult.Unavailable
 
     val specializedEnergyReq = energy.isSpecializedRequirement(special.energyInHundreds)
     if (!specializedEnergyReq) {
         val hasRequiredEnergy = energy.hasSpecialEnergy(player, special.energyInHundreds)
         if (!hasRequiredEnergy) {
             mes("You don't have enough power left.")
-            return false
+            return SpecialAttackResult.Unavailable
         }
     }
 
@@ -196,11 +197,11 @@ internal suspend fun ProtectedAccess.activateRangedSpecial(
     // applied. That is, even if the special fails (e.g., due to an unmet condition), the
     // interaction will either be canceled entirely or proceed with the delay.
 
-    val reduceEnergy = special.attack(this, target, attack)
-    if (reduceEnergy) {
-        energy.takeSpecialEnergy(player, special.energyInHundreds)
+    if (!special.attack(this, target, attack)) {
+        return SpecialAttackResult.Rejected
     }
-    return true
+    energy.takeSpecialEnergy(player, special.energyInHundreds)
+    return SpecialAttackResult.Executed
 }
 
 internal suspend fun ProtectedAccess.activateMagicSpecial(
@@ -208,18 +209,16 @@ internal suspend fun ProtectedAccess.activateMagicSpecial(
     attack: CombatAttack.Staff,
     specials: SpecialAttackRegistry,
     energy: SpecialAttackEnergy,
-): Boolean {
-    val special = specials[attack.weapon] ?: return false
-    if (special !is SpecialAttack.Magic) {
-        return false
-    }
+): SpecialAttackResult {
+    val special =
+        specials[attack.weapon] as? SpecialAttack.Magic ?: return SpecialAttackResult.Unavailable
 
     val specializedEnergyReq = energy.isSpecializedRequirement(special.energyInHundreds)
     if (!specializedEnergyReq) {
         val hasRequiredEnergy = energy.hasSpecialEnergy(player, special.energyInHundreds)
         if (!hasRequiredEnergy) {
             mes("You don't have enough power left.")
-            return false
+            return SpecialAttackResult.Unavailable
         }
     }
 
@@ -227,11 +226,11 @@ internal suspend fun ProtectedAccess.activateMagicSpecial(
     // applied. That is, even if the special fails (e.g., due to an unmet condition), the
     // interaction will either be canceled entirely or proceed with the delay.
 
-    val reduceEnergy = special.attack(this, target, attack)
-    if (reduceEnergy) {
-        energy.takeSpecialEnergy(player, special.energyInHundreds)
+    if (!special.attack(this, target, attack)) {
+        return SpecialAttackResult.Rejected
     }
-    return true
+    energy.takeSpecialEnergy(player, special.energyInHundreds)
+    return SpecialAttackResult.Executed
 }
 
 internal suspend fun ProtectedAccess.activateShieldSpecial(

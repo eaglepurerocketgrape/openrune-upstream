@@ -6,7 +6,6 @@ dependencies {
     implementation(projects.api.areaChecker)
     implementation(projects.api.attr)
     implementation(projects.api.instances)
-    implementation(projects.api.pluginCommons)
     implementation(projects.api.registry)
     implementation(projects.engine.utilsBits)
 }

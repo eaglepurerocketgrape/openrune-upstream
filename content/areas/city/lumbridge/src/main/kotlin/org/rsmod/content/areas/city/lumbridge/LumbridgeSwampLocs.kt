@@ -87,7 +87,8 @@ class LumbridgeSwampLocs @Inject constructor(
         }
     }
 
-    private fun ProtectedAccess.descend() {
+    private suspend fun ProtectedAccess.descend() {
+        delay()
         val landing = checkNotNull(MapTransports.pick(descents, player.coords)).destination
         telejump(landing)
         if (player.coords != landing) return

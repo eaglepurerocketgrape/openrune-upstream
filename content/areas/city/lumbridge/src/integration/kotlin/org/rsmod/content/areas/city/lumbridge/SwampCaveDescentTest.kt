@@ -33,10 +33,16 @@ class SwampCaveDescentTest {
             player.fillInv()
             player.inv[0] = item("obj.tinderbox")
             player.inv[1] = item("obj.lit_candle")
-            player.placeAt(CoordGrid(3169, 3173))
+            val north = CoordGrid(3169, 3173)
+            player.placeAt(north)
             advance()
             player.opLoc1(hole)
-            advanceUntil({ player.coords == CoordGrid(3167, 9573) }, timeoutTicks = 8)
+            advance()
+            assertEquals(north, player.coords)
+            assertFalse(player.enteredCaves)
+            assertCaveView(0, null)
+            advance()
+            assertEquals(CoordGrid(3167, 9573), player.coords)
             assertCaveView(2, "interface.darkness_medium")
             assertTrue(player.enteredCaves)
             assertEquals(2, caveVarpWrites())
@@ -75,7 +81,13 @@ class SwampCaveDescentTest {
             player.opLoc1(hole)
             advanceUntil({ player.ui.containsModal(WARNING) }, timeoutTicks = 8)
             player.ifButton(ServerCacheManager.fromComponent("component.cws_warning_13:warn1"))
-            advanceUntil({ player.coords == CoordGrid(3168, 9572) }, timeoutTicks = 8)
+            advance()
+            assertFalse(player.ui.containsModal(WARNING))
+            assertEquals(west, player.coords)
+            assertFalse(player.enteredCaves)
+            assertCaveView(0, null)
+            advance()
+            assertEquals(CoordGrid(3168, 9572), player.coords)
             assertTrue(player.enteredCaves)
             assertCaveView(3, "interface.darkness_dark")
         }
@@ -92,6 +104,25 @@ class SwampCaveDescentTest {
             player.opLoc1(hole)
             advanceUntil({ player.coords == CoordGrid(3169, 9571) }, timeoutTicks = 8)
             assertCaveView(0, null)
+            assertTrue(player.enteredCaves)
+        }
+
+    @Test
+    fun GameTestState.`the approach finishes before the direct descent`() =
+        runGameTest(LumbridgeSwampLocs::class) {
+            val hole = placeMapLoc(HOLE, ENTRANCE)
+            val north = CoordGrid(3169, 3173)
+            player.placeAt(north.translateZ(1))
+            player.inv[0] = item("obj.tinderbox")
+            player.opLoc1(hole)
+
+            advanceUntil({ player.coords == north }, timeoutTicks = 8)
+            assertFalse(player.enteredCaves)
+            advance(2)
+            assertEquals(north, player.coords)
+            assertFalse(player.enteredCaves)
+            advance()
+            assertEquals(CoordGrid(3167, 9573), player.coords)
             assertTrue(player.enteredCaves)
         }
 

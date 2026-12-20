@@ -25,10 +25,18 @@ public data class InstancePlayerLeaveEvent(
     public val key: String,
     public val instanceId: InstanceId,
     public val ownerId: Long,
+    public val reason: InstanceLeaveReason,
     override val id: Long = instanceEventId(key),
 ) : KeyedEvent, PlayerEvent {
     public val isOwner: Boolean
         get() = player.uuid == ownerId
+}
+
+public enum class InstanceLeaveReason {
+    Exit,
+    Logout,
+    Death,
+    Removed,
 }
 
 public data class InstancePlayerJoinUnboundEvent(
@@ -43,6 +51,7 @@ public data class InstancePlayerLeaveUnboundEvent(
     public val key: String,
     public val instanceId: InstanceId,
     public val ownerId: Long,
+    public val reason: InstanceLeaveReason,
 ) : UnboundEvent, PlayerEvent
 
 public data class InstanceStartedEvent(

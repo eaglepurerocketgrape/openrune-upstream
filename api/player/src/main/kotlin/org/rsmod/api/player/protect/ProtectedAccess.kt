@@ -1995,11 +1995,17 @@ public class ProtectedAccess(
     }
 
     public fun logOut() {
-        if (canLogout()) {
-            assertLogoutState()
-            player.manualLogout = true
-        }
+        if (!canLogout()) return
+        val request = LogoutRequest(player)
+        context.eventBus.publish(request)
+        if (request.handled) return
+        assertLogoutState()
+        player.manualLogout = true
     }
+
+    /** A manual request; disconnects and idle logouts do not publish this event. */
+    public class LogoutRequest(public val player: Player, public var handled: Boolean = false) :
+        UnboundEvent
 
     public fun preventLogout(message: String, cycles: Int) {
         player.preventLogoutMessage = message

@@ -85,7 +85,7 @@ constructor(
         }
     }
 
-    override fun cleanup(player: Player) {
+    override fun cleanup(player: Player, safe: Boolean) {
         player.attr.remove(STATE)
     }
 

@@ -319,7 +319,7 @@ constructor(
         anim("seq.npc_mad_angel_attack_death")
         delay(deathAnim)
 
-        npcDeath.spawnDrops(this)
+        npcDeath.spawnDrops(npc)
         for (player in deps.playerList) {
             if (player.madAngelAggressiveNpc?.packed == npc.uid.packed) {
                 player.madAngelAggressiveNpc = null

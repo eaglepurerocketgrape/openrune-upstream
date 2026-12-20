@@ -95,6 +95,7 @@ constructor(
             return
         }
         manualLogout = false
+        if (pendingLogout || loggingOut) return
 
         if (isLogoutBlocked()) {
             idleLogout = false

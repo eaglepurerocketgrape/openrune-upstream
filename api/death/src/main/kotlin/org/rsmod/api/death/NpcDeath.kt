@@ -120,12 +120,9 @@ constructor(
         return lootTrackerEventId
     }
 
-    // Note: We may be able to have `Npc` as the arg instead of `StandardNpcAccess`, however we
-    // will need to wait and see how [spawnDeathDrops] ends up once it handles everything it needs
-    // to.
-    public fun spawnDrops(access: StandardNpcAccess, dropCoords: CoordGrid = access.coords) {
-        access.npc.spawnDeathDrops(dropCoords)
-    }
+    /** Runs the usual death loot and kill hooks and returns their context, if there is a hero. */
+    public fun spawnDrops(npc: Npc, dropCoords: CoordGrid = npc.coords): NpcDeathKillContext? =
+        npc.spawnDeathDrops(dropCoords)
 }
 
 private var Player.lastCombat: Int by intVarp("varp.lastcombat")

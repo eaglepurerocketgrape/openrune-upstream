@@ -1,12 +1,15 @@
 plugins {
     id("base-conventions")
     id("game-cache-test-conventions")
+    id("integration-test-suite")
 }
 
 dependencies {
+    implementation(projects.api.attr)
     implementation(projects.api.bosses)
     implementation(projects.api.combat.combatCommons)
     implementation(projects.api.config)
+    implementation(projects.api.generated)
     implementation(projects.api.death)
     implementation(projects.api.instances)
     implementation(projects.api.invtx)
@@ -14,7 +17,18 @@ dependencies {
     implementation(projects.api.player)
     implementation(projects.api.playerOutput)
     implementation(projects.api.repo)
-    implementation(projects.api.pluginCommons)
+    implementation(projects.content.interfaces.collectionLog)
+    integrationImplementation(projects.api.death)
+    integrationImplementation(projects.api.deathPlugin)
+    integrationImplementation(projects.api.instances)
+    integrationImplementation(projects.api.music)
+    integrationImplementation(projects.api.repo)
+    integrationImplementation(projects.engine.game)
+    integrationImplementation(projects.engine.map)
+    integrationImplementation(projects.engine.plugin)
+    integrationImplementation(libs.mockk)
+    testImplementation(projects.api.invStorage)
+    testImplementation(projects.api.registry)
     testImplementation(projects.engine.map)
     testImplementation(libs.fastutil)
 }

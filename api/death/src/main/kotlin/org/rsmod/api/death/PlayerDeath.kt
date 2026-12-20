@@ -52,6 +52,7 @@ constructor(
     }
 
     private suspend fun ProtectedAccess.deathSequence() {
+        val safe = safeDeathHooks.any { it.isSafeDeath(player) }
         val hooked = respawnPoint.hooked(player)
         val respawn = hooked ?: PlayerRespawnPoint.DEFAULT
         val randomRespawn =
@@ -65,15 +66,19 @@ constructor(
         combatClearQueue()
         clearQueue("queue.death")
 
-        val deathCoords = player.coords
-        handleDeathDrops(player, deathCoords)
+        if (safe) {
+            player.attr.remove(DEATH_DROPS_BYPASS_ADMIN_ATTR)
+            clearDeathAttribution(player)
+        } else {
+            handleDeathDrops(player, player.coords)
+        }
 
         mes("Oh dear, you are dead!")
         midiSong("midi.silence")
         midiJingle("jingle.death")
         telejump(randomRespawn ?: respawn, TeleportType.Exempt)
         resetAnim()
-        resetPlayerState()
+        resetPlayerState(safe)
         restoreToplevelTabs(
             "component.toplevel_osrs_stretch:pvp_icons",
             "component.toplevel_osrs_stretch:side1",
@@ -106,18 +111,16 @@ constructor(
         }
 
         val context = buildContext(player, deathCoords, killer)
-        if (safeDeathHooks.any { it.isSafeDeath(context) }) {
-            player.attr.remove(DEATH_KILLER_ATTR)
-            player.attr.remove(DEATH_CAUSE_ATTR)
-            return
-        }
         val handling = handlingResolver.resolve(context)
 
         val emptied = storageHooks.flatMap { it.empty(player, context.isPvpDeath) }
         val result = drops.withLost(drops.selectDrops(player, context, handling), emptied)
         drops.applyDrops(player, result, handling, deathCoords)
         drops.spawnRemains(deathCoords, handling)
+        clearDeathAttribution(player)
+    }
 
+    private fun clearDeathAttribution(player: Player) {
         player.attr.remove(DEATH_KILLER_ATTR)
         player.attr.remove(DEATH_CAUSE_ATTR)
     }
@@ -141,7 +144,7 @@ constructor(
         )
     }
 
-    private fun ProtectedAccess.resetPlayerState() {
+    private fun ProtectedAccess.resetPlayerState(safe: Boolean) {
         player.disablePrayers()
         player.cureAllToxins()
         burn.clear(player)
@@ -151,7 +154,7 @@ constructor(
         player.skullIcon = null
 
         for (hook in cleanupHooks) {
-            hook.cleanup(player)
+            hook.cleanup(player, safe)
         }
 
         rebuildAppearance()

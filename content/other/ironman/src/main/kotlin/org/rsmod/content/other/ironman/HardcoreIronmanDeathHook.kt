@@ -11,10 +11,10 @@ import org.rsmod.api.player.output.mes
 import org.rsmod.game.entity.Player
 
 public class HardcoreIronmanDeathHook @Inject constructor() : PlayerDeathCleanupHook {
-    override fun cleanup(player: Player) {
-        val safe = player.hasSafeDeathMark()
+    override fun cleanup(player: Player, safe: Boolean) {
+        val markedSafe = player.hasSafeDeathMark()
         player.clearSafeDeathMark()
-        if (!player.isHardcoreIronman || safe) {
+        if (!player.isHardcoreIronman || safe || markedSafe) {
             return
         }
         player.setGamemode(PlayerGamemode.IRONMAN)

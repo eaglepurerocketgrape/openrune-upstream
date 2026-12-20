@@ -56,6 +56,7 @@ constructor(
     private data class FailedSwitch(val player: Player, val message: String)
 
     private var Player.newAccount: Boolean by boolVarBit("varbit.new_player_account")
+    private val Player.inInstance: Boolean by boolVarBit("varbit.player_in_instance")
 
     public sealed class Result {
         public data object Started : Result()
@@ -93,9 +94,10 @@ constructor(
         if (player.characterId <= 0 || !inFlight.add(player.characterId)) {
             return Result.AlreadySwitching
         }
-        if (!canSwitchNow(player)) {
+        val blockedMessage = switchBlockedMessage(player)
+        if (blockedMessage != null) {
             inFlight.remove(player.characterId)
-            return Result.Busy(player.logoutBlockedMessage())
+            return Result.Busy(blockedMessage)
         }
         accountManager.save(player) { response ->
             onCurrentModeSaved(player, target, firstVisitSpawn, response)
@@ -103,13 +105,14 @@ constructor(
         return Result.Started
     }
 
-    /** Shared with the logout path so the two cannot drift; a switch discards the same state. */
-    private fun canSwitchNow(player: Player): Boolean {
-        if (player.loggingOut || player.pendingLogout || player.forceDisconnect) {
-            return false
+    private fun switchBlockedMessage(player: Player): String? =
+        when {
+            // Unlike logout, a switch does not run instance teardown before replacing the save.
+            player.inInstance -> "Leave the instance before switching world type."
+            player.loggingOut || player.pendingLogout || player.forceDisconnect ||
+                player.isLogoutBlocked() -> player.logoutBlockedMessage()
+            else -> null
         }
-        return !player.isLogoutBlocked()
-    }
 
     /** Saver thread. */
     private fun onCurrentModeSaved(
@@ -156,9 +159,10 @@ constructor(
         val target = response.worldType
         // The save and load take cycles, so the guard is re-checked against the player as they are
         // now rather than as they were when they asked.
-        if (!canSwitchNow(player)) {
+        val blockedMessage = switchBlockedMessage(player)
+        if (blockedMessage != null) {
             inFlight.remove(player.characterId)
-            player.mes(player.logoutBlockedMessage())
+            player.mes(blockedMessage)
             return
         }
         try {

@@ -297,8 +297,8 @@ object InstanceSettingsTable {
 
         row("dbrow.instance_fight_caves") {
             column(KEY, "fight_caves")
-            columnCoord(EXIT_COORD, CoordGrid(2438, 5168, 0))
-            columnCoord(ENTER_COORD, CoordGrid(2413, 5117, 0))
+            columnCoord(EXIT_COORD, CoordGrid(2438, 5171, 0))
+            columnCoord(ENTER_COORD, CoordGrid(2411, 5114, 0))
             column(FEE, 0)
             column(MAX_PLAYERS, 1)
             column(TIME_LIMIT_MINUTES, 0)

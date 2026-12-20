@@ -27,7 +27,7 @@ public fun Player.clearInteractionRoute() {
 }
 
 public fun Player.queueDeath() {
-    strongQueue("queue.death", 1)
+    strongQueue("queue.death", 1, currentMapClock)
 }
 
 public fun Player.combatClearQueue() {

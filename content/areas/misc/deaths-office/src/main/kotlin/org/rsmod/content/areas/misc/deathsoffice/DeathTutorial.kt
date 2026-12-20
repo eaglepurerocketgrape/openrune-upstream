@@ -28,7 +28,7 @@ private var Player.heardKeptOnDeath by boolVarBit("varbit.death_tutorial_heard_k
  */
 class DeathTutorialArrival @Inject constructor(private val offices: DeathsOffices) :
     PlayerDeathCleanupHook {
-    override fun cleanup(player: Player) {
+    override fun cleanup(player: Player, safe: Boolean) {
         if (!player.inDeathTutorial || player.metDeath) {
             return
         }

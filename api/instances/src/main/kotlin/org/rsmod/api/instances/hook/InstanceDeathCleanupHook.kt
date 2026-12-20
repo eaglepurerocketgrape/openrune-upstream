@@ -9,7 +9,7 @@ import org.rsmod.game.entity.Player
 internal class InstanceDeathCleanupHook
 @Inject
 constructor(private val manager: InstanceManager, private val worldClock: MapClock) : PlayerDeathCleanupHook {
-    override fun cleanup(player: Player) {
+    override fun cleanup(player: Player, safe: Boolean) {
         manager.handleDeath(player, worldClock.cycle)
     }
 }

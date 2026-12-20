@@ -275,7 +275,7 @@ constructor(
         sessionOf(npc)?.let { animateAllEyes(it, EYE_DEATH_SEQ) }
         delay(DEATH_DROP_DELAY)
 
-        npcDeath.spawnDrops(this, coords.translate(DEATH_DROP_OFFSET_X, DEATH_DROP_OFFSET_Z))
+        npcDeath.spawnDrops(npc, coords.translate(DEATH_DROP_OFFSET_X, DEATH_DROP_OFFSET_Z))
         npc.vars["varn.awakened_state"] = 0
         npc.vars["varn.skip_killcount"] = 0
         delay(DEATH_RESET_DELAY)

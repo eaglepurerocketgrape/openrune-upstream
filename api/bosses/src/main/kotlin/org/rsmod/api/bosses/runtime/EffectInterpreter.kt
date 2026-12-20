@@ -453,6 +453,7 @@ class EffectInterpreter internal constructor(
         when (rounding) {
             ImpactRounding.Down -> anim.serverCycles
             ImpactRounding.Up -> ceilingImpactTicks(anim.endTime)
+            ImpactRounding.FlightEnd -> flightEndImpactTicks(anim.endTime)
         }
 
     private fun projAnimType(proj: Effect.Projectile): ProjAnimType {
@@ -526,7 +527,7 @@ class EffectInterpreter internal constructor(
         val projAnim =
             shapeFlight(buildProjAnim(proj, type, spotanimId, player, destCoord), type, proj.config)
         deps.worldRepo.projAnim(projAnim)
-        val ticks = impactTicks(projAnim, proj.impactRounding)
+        val worldDelay = impactTicks(projAnim, proj.impactRounding)
 
         proj.impact?.let { impactSpot ->
             val spot = SpotanimType(impactSpot.asRSCM(RSCMType.SPOTANIM))
@@ -542,13 +543,14 @@ class EffectInterpreter internal constructor(
         }
 
         proj.onImpact?.let { onImpact ->
-            deps.worldQueues.add(ticks) {
+            deps.worldQueues.add(worldDelay) {
                 child(bindings = bindings.copy(impactTile = destCoord)).run(access, onImpact)
             }
         }
 
         val hit = proj.hit ?: return
         if (player == null) return
+        val queueDelay = projectileHitQueueDelay(worldDelay, proj.impactRounding)
         val damage = rollDamage(hit, player)
         if (damage > 0 && !hit.spotanimUnlessPraying) {
             val delay = hit.spotanimDelay ?: projAnim.clientCycles
@@ -556,10 +558,10 @@ class EffectInterpreter internal constructor(
         }
         if (proj.resolveOnImpact) {
             val conditionalPenetration = hit.penetrationWhen != null
-            player.queueCombatRetaliate(npc, ticks)
+            player.queueCombatRetaliate(npc, queueDelay)
             player.queueImpactHit(
                 npc,
-                ticks,
+                queueDelay,
                 hit.type.toEngine(),
                 damage,
                 impactModifier(access, hit, damage),
@@ -570,13 +572,15 @@ class EffectInterpreter internal constructor(
         }
         val hitType = hit.type.toEngine()
         if (hit.reactOnLanding) {
-            val landed = player.finishNpcHitOnLanding(npc, ticks, hitType, damage, hit.penetration)
-            scheduleLanding(access, hit, player, damage, landed, ticks, projAnim.clientCycles)
+            val landed = player.finishNpcHitOnLanding(npc, queueDelay, hitType, damage, hit.penetration)
+            scheduleLanding(access, hit, player, damage, landed, worldDelay, projAnim.clientCycles)
             return
         }
-        val landed =
-            player.finishNpcHit(npc, ticks, hitType, damage, deps.playerHitModifier, hit.penetration).damage
-        scheduleLanding(access, hit, player, damage, landed, ticks, projAnim.clientCycles)
+        val defendDelay = if (proj.impactRounding == ImpactRounding.FlightEnd) projAnim.clientCycles else 0
+        val landed = player.finishNpcHit(
+            npc, queueDelay, hitType, damage, deps.playerHitModifier, hit.penetration, defendDelay,
+        ).damage
+        scheduleLanding(access, hit, player, damage, landed, worldDelay, projAnim.clientCycles)
     }
 
     private fun Player.finishNpcHitOnLanding(

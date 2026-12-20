@@ -5,7 +5,7 @@ import org.rsmod.api.death.PlayerDeathCleanupHook
 import org.rsmod.game.entity.Player
 
 public class WildernessDeathCleanupHook @Inject constructor() : PlayerDeathCleanupHook {
-    override fun cleanup(player: Player) {
+    override fun cleanup(player: Player, safe: Boolean) {
         if (player.isSkulled()) {
             player.clearSkull(force = true)
         }

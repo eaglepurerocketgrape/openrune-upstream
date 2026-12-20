@@ -6,7 +6,7 @@ import org.rsmod.plugin.module.PluginModule
 
 class FightCaveModule : PluginModule() {
     override fun bind() {
-        addSetBinding<PlayerRespawnHook>(FightCaveRespawnHook::class.java)
-        addSetBinding<PlayerSafeDeathHook>(FightCaveSafeDeathHook::class.java)
+        addSetBinding<PlayerRespawnHook>(FightCaveDeathHooks::class.java)
+        addSetBinding<PlayerSafeDeathHook>(FightCaveDeathHooks::class.java)
     }
 }

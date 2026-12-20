@@ -1,12 +1,12 @@
 package org.rsmod.content.bosses.fightcaves
 
-internal enum class FightCaveMonster(val npc: String, val ranged: Boolean) {
-    TzKih("npc.tzhaar_fightcave_swarm_1a", ranged = false),
-    TzKek("npc.tzhaar_fightcave_swarm_2a", ranged = false),
-    TokXil("npc.tzhaar_fightcave_swarm_3a", ranged = true),
-    YtMejKot("npc.tzhaar_fightcave_swarm_4a", ranged = false),
-    KetZek("npc.tzhaar_fightcave_swarm_5a", ranged = true),
-    TzTokJad("npc.tzhaar_fightcave_swarm_boss", ranged = true),
+internal enum class FightCaveMonster(val npc: String, val ranged: Boolean, val alternate: String = npc) {
+    TzKih("npc.tzhaar_fightcave_swarm_1a", false, "npc.tzhaar_fightcave_swarm_1b"),
+    TzKek("npc.tzhaar_fightcave_swarm_2a", false, "npc.tzhaar_fightcave_swarm_2b"),
+    TokXil("npc.tzhaar_fightcave_swarm_3a", true, "npc.tzhaar_fightcave_swarm_3b"),
+    YtMejKot("npc.tzhaar_fightcave_swarm_4a", false, "npc.tzhaar_fightcave_swarm_4b"),
+    KetZek("npc.tzhaar_fightcave_swarm_5a", true, "npc.tzhaar_fightcave_swarm_5b"),
+    TzTokJad("npc.tzhaar_fightcave_swarm_boss", true),
 }
 
 internal object FightCaveWaves {

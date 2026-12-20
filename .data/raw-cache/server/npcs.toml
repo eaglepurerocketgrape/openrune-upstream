@@ -9308,6 +9308,10 @@ inherit = "npc.kingscorpion"
 id = "npc.tzhaar_fightcave_swarm_1a"
 inherit = "npc.tzhaar_fightcave_swarm_1a"
 [npc.params]
+"param.defend_anim"="seq.firebat_defend"
+"param.defend_sound"=296
+"param.death_anim"="seq.firebat_death"
+"param.death_sound"=295
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 
@@ -9315,6 +9319,10 @@ inherit = "npc.tzhaar_fightcave_swarm_1a"
 id = "npc.tzhaar_fightcave_swarm_1b"
 inherit = "npc.tzhaar_fightcave_swarm_1b"
 [npc.params]
+"param.defend_anim"="seq.firebat_defend"
+"param.defend_sound"=296
+"param.death_anim"="seq.firebat_death"
+"param.death_sound"=295
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 
@@ -9322,6 +9330,10 @@ inherit = "npc.tzhaar_fightcave_swarm_1b"
 id = "npc.tzhaar_fightcave_swarm_2a"
 inherit = "npc.tzhaar_fightcave_swarm_2a"
 [npc.params]
+"param.defend_anim"="seq.lavabeast_defend"
+"param.defend_sound"=597
+"param.death_anim"="seq.lavabeast_death"
+"param.death_sound"=596
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 
@@ -9329,6 +9341,10 @@ inherit = "npc.tzhaar_fightcave_swarm_2a"
 id = "npc.tzhaar_fightcave_swarm_2b"
 inherit = "npc.tzhaar_fightcave_swarm_2b"
 [npc.params]
+"param.defend_anim"="seq.lavabeast_defend"
+"param.defend_sound"=597
+"param.death_anim"="seq.lavabeast_death"
+"param.death_sound"=596
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 
@@ -9336,6 +9352,10 @@ inherit = "npc.tzhaar_fightcave_swarm_2b"
 id = "npc.tzhaar_fightcave_swarm_2spawn"
 inherit = "npc.tzhaar_fightcave_swarm_2spawn"
 [npc.params]
+"param.defend_anim"="seq.lavabeast_defend"
+"param.defend_sound"=597
+"param.death_anim"="seq.lavabeast_death"
+"param.death_sound"=596
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 
@@ -9343,6 +9363,10 @@ inherit = "npc.tzhaar_fightcave_swarm_2spawn"
 id = "npc.tzhaar_fightcave_swarm_3a"
 inherit = "npc.tzhaar_fightcave_swarm_3a"
 [npc.params]
+"param.defend_anim"="seq.magmaquris_defend"
+"param.defend_sound"=600
+"param.death_anim"="seq.magmaquris_death"
+"param.death_sound"=599
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 
@@ -9350,6 +9374,10 @@ inherit = "npc.tzhaar_fightcave_swarm_3a"
 id = "npc.tzhaar_fightcave_swarm_3b"
 inherit = "npc.tzhaar_fightcave_swarm_3b"
 [npc.params]
+"param.defend_anim"="seq.magmaquris_defend"
+"param.defend_sound"=600
+"param.death_anim"="seq.magmaquris_death"
+"param.death_sound"=599
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 
@@ -9357,6 +9385,10 @@ inherit = "npc.tzhaar_fightcave_swarm_3b"
 id = "npc.tzhaar_fightcave_swarm_4a"
 inherit = "npc.tzhaar_fightcave_swarm_4a"
 [npc.params]
+"param.defend_anim"="seq.lizard_cleric_defend"
+"param.defend_sound"=610
+"param.death_anim"="seq.lizard_cleric_death"
+"param.death_sound"=609
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 
@@ -9364,6 +9396,10 @@ inherit = "npc.tzhaar_fightcave_swarm_4a"
 id = "npc.tzhaar_fightcave_swarm_4b"
 inherit = "npc.tzhaar_fightcave_swarm_4b"
 [npc.params]
+"param.defend_anim"="seq.lizard_cleric_defend"
+"param.defend_sound"=610
+"param.death_anim"="seq.lizard_cleric_death"
+"param.death_sound"=609
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 
@@ -9371,6 +9407,10 @@ inherit = "npc.tzhaar_fightcave_swarm_4b"
 id = "npc.tzhaar_fightcave_swarm_5a"
 inherit = "npc.tzhaar_fightcave_swarm_5a"
 [npc.params]
+"param.defend_anim"="seq.igniferum_defend"
+"param.defend_sound"=600
+"param.death_anim"="seq.igniferum_death"
+"param.death_sound"=599
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 
@@ -9378,6 +9418,10 @@ inherit = "npc.tzhaar_fightcave_swarm_5a"
 id = "npc.tzhaar_fightcave_swarm_5b"
 inherit = "npc.tzhaar_fightcave_swarm_5b"
 [npc.params]
+"param.defend_anim"="seq.igniferum_defend"
+"param.defend_sound"=600
+"param.death_anim"="seq.igniferum_death"
+"param.death_sound"=599
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 
@@ -9385,6 +9429,12 @@ inherit = "npc.tzhaar_fightcave_swarm_5b"
 id = "npc.tzhaar_fightcave_swarm_boss"
 inherit = "npc.tzhaar_fightcave_swarm_boss"
 [npc.params]
+"param.defend_anim"="seq.lordmagmus_defend"
+"param.defend_sound"=410
+"param.death_anim"="seq.lordmagmus_death"
+"param.death_sound"=409
+"param.killcount_varp"="varp.total_jad_kills"
+"param.dropped_remains"=-1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 
@@ -9392,6 +9442,10 @@ inherit = "npc.tzhaar_fightcave_swarm_boss"
 id = "npc.tzhaar_fightcave_swarm_boss_cleric"
 inherit = "npc.tzhaar_fightcave_swarm_boss_cleric"
 [npc.params]
+"param.defend_anim"="seq.lizard_cleric_defend"
+"param.defend_sound"=610
+"param.death_anim"="seq.lizard_cleric_death"
+"param.death_sound"=609
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=40
 

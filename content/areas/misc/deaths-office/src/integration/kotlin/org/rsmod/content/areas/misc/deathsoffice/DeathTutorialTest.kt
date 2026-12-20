@@ -14,6 +14,7 @@ import org.rsmod.api.death.PlayerDeathPreDropHook
 import org.rsmod.api.death.PlayerDeathStorageHook
 import org.rsmod.api.death.PlayerGraveHook
 import org.rsmod.api.death.PlayerRespawnHook
+import org.rsmod.api.death.PlayerSafeDeathHook
 import org.rsmod.api.death.plugin.PlayerDeathScript
 import org.rsmod.api.death.plugin.StandardPvmDeathHook
 import org.rsmod.api.music.MusicRepository
@@ -107,6 +108,7 @@ class DeathTutorialTest {
             Multibinder.newSetBinder(binder(), PlayerDeathPreDropHook::class.java)
             Multibinder.newSetBinder(binder(), PlayerDeathOverrideHook::class.java)
             Multibinder.newSetBinder(binder(), PlayerRespawnHook::class.java)
+            Multibinder.newSetBinder(binder(), PlayerSafeDeathHook::class.java)
             Multibinder.newSetBinder(binder(), PlayerDeathStorageHook::class.java)
             bind(MusicRepository::class.java).`in`(Scopes.SINGLETON)
         }

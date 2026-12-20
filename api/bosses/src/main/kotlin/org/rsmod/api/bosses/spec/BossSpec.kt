@@ -94,16 +94,14 @@ data class ProjectileConfig(
     }
 }
 
-/**
- * Which tick a projectile's hit, [Effect.Projectile.impact] and [Effect.Projectile.onImpact]
- * resolve on when its flight ends part-way through a tick. They only differ when the flight isn't
- * a whole number of ticks (30 cycles): a 54-cycle flight resolves on tick 2 with [Down] and tick 3
- * with [Up] (never sooner than tick 2).
- */
+/** The server hit and [Effect.Projectile.onImpact] delay relative to the client flight time. */
 enum class ImpactRounding {
     /** The tick the projectile finishes in, as `ProjAnim.serverCycles` has always done. */
     Down,
 
     /** The first whole tick after it finishes. */
     Up,
+
+    /** The flight's last client tick, without the extra server tick used by [Down] and [Up]. */
+    FlightEnd,
 }

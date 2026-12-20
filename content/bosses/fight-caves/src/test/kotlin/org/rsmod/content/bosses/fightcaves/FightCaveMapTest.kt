@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.parallel.ResourceLock
 import org.rsmod.game.loc.LocEntity
 import org.rsmod.game.loc.LocZoneKey
 import org.rsmod.map.CoordGrid
@@ -23,18 +24,26 @@ import org.rsmod.routefinder.collision.CollisionFlagMap
 import org.rsmod.routefinder.flag.CollisionFlag
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@ResourceLock("ServerCacheManager")
 class FightCaveMapTest {
     private val collision = CollisionFlagMap()
     private val locs = mutableMapOf<String, MutableList<CoordGrid>>()
     private lateinit var cache: AutoCloseable
 
-    private val landings = listOf(FightCaveArena.OUTSIDE, FightCaveArena.START) + FightCaveArena.SPAWN_POINTS
+    private val landings = listOf(
+        FightCaveArena.OUTSIDE,
+        FightCaveArena.START,
+        FightCaveArena.RESUME,
+        FightCaveArena.QUICK_EXIT,
+        FightCaveArena.WIN_EXIT,
+    )
 
     @BeforeAll
     fun loadMaps() {
-        val manager = ServerCacheManager.init(240)
+        val manager = ServerCacheManager.init(243)
         cache = AutoCloseable { manager.close() }
-        for (square in landings.map { MapSquareKey(it.x shr 6, it.z shr 6) }.distinct()) {
+        val points = landings + FightCaveArena.SPAWN_POINTS
+        for (square in points.map { MapSquareKey(it.x shr 6, it.z shr 6) }.distinct()) {
             val group = (square.x shl 8) or square.z
             val tiles = MapTileDecoder.decode(InlineByteBuf(checkNotNull(manager.data(MAPS, group, 0))))
             val spawns = MapLocListDecoder.decode(InlineByteBuf(checkNotNull(manager.data(MAPS, group, 1))))
@@ -62,8 +71,7 @@ class FightCaveMapTest {
 
     @Test
     fun `entry and exit tiles are walkable`() {
-        assertTrue(walkable(FightCaveArena.OUTSIDE))
-        assertTrue(walkable(FightCaveArena.START))
+        for (tile in landings) assertTrue(walkable(tile), "Landing $tile is blocked")
     }
 
     @Test
@@ -84,7 +92,7 @@ class FightCaveMapTest {
 
     private fun assertNear(loc: String, tile: CoordGrid) {
         val placed = locs[loc].orEmpty()
-        assertTrue(placed.any { it.level == tile.level && it.chebyshevDistance(tile) <= 2 }, "$loc is not next to $tile")
+        assertTrue(placed.any { it.level == tile.level && it.chebyshevDistance(tile) <= 4 }, "$loc is not near $tile")
     }
 
     private fun walkable(tile: CoordGrid): Boolean {

@@ -7,6 +7,7 @@ import jakarta.inject.Singleton
 import java.util.concurrent.atomic.AtomicLong
 import org.rsmod.api.instances.events.InstanceEndedEvent
 import org.rsmod.api.instances.events.InstanceKillTimeEvent
+import org.rsmod.api.instances.events.InstanceLeaveReason
 import org.rsmod.api.instances.events.InstancePlayerJoinEvent
 import org.rsmod.api.instances.events.InstancePlayerJoinUnboundEvent
 import org.rsmod.api.instances.events.InstancePlayerLeaveEvent
@@ -391,16 +392,15 @@ constructor(
     }
 
     public fun leave(player: Player, session: InstanceSession, currentTick: Int): CoordGrid {
-        removeOccupant(player, session, currentTick)
+        removeOccupant(player, session, currentTick, InstanceLeaveReason.Exit)
         return session.placement.exitCoord
     }
 
     public fun handleLogout(player: Player, currentTick: Int) {
         val session = sessionForPlayer(player)
         if (session != null) {
-            val exit = session.placement.exitCoord
-            removeOccupant(player, session, currentTick)
-            player.attr[InstanceAttributes.LOGIN_EXIT_COORD] = exit.packed
+            player.attr[InstanceAttributes.LOGIN_EXIT_COORD] = session.placement.exitCoord.packed
+            removeOccupant(player, session, currentTick, InstanceLeaveReason.Logout)
             return
         }
         cancelPendingEntry(player, currentTick)
@@ -408,7 +408,7 @@ constructor(
 
     public fun handleDeath(player: Player, currentTick: Int) {
         val session = sessionForPlayer(player) ?: return
-        removeOccupant(player, session, currentTick)
+        removeOccupant(player, session, currentTick, InstanceLeaveReason.Death)
     }
 
     public fun handleBossKill(npc: Npc, currentTick: Int) {
@@ -679,11 +679,17 @@ constructor(
         }
     }
 
-    private fun removeOccupant(player: Player, session: InstanceSession, currentTick: Int) {
+    private fun removeOccupant(
+        player: Player,
+        session: InstanceSession,
+        currentTick: Int,
+        reason: InstanceLeaveReason = InstanceLeaveReason.Removed,
+    ) {
         val playerId = player.playerId()
+        if (playerId !in session.occupants) return
         session.removeOccupant(playerId, currentTick)
         clearOccupant(player)
-        publishPlayerLeave(player, session)
+        publishPlayerLeave(player, session, reason)
         if (
             session.spec.destroyWhenEmpty &&
                 !session.isServerOwned &&
@@ -743,13 +749,14 @@ constructor(
         )
     }
 
-    private fun publishPlayerLeave(player: Player, session: InstanceSession) {
+    private fun publishPlayerLeave(player: Player, session: InstanceSession, reason: InstanceLeaveReason) {
         publish(
             InstancePlayerLeaveEvent(
                 player = player,
                 key = session.key,
                 instanceId = session.id,
                 ownerId = session.owner,
+                reason = reason,
             )
         )
         eventBus.publish(
@@ -758,6 +765,7 @@ constructor(
                 key = session.key,
                 instanceId = session.id,
                 ownerId = session.owner,
+                reason = reason,
             )
         )
     }

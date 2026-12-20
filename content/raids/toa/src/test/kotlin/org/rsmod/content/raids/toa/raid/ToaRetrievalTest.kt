@@ -167,6 +167,23 @@ class ToaRetrievalTest {
     }
 
     @Test
+    fun `safe death preserves unclaimed items and their fee until an unsafe death`() {
+        val f = Fixture()
+        f.lockedChestWithShark()
+        val hook = ToaRetrievalDeathHook()
+
+        hook.cleanup(f.player, safe = true)
+
+        assertEquals(1, f.chest.count(SHARK))
+        assertEquals(1, f.player.retrievalLocked)
+
+        hook.cleanup(f.player, safe = false)
+
+        assertTrue(f.chest.isEmpty())
+        assertEquals(0, f.player.retrievalLocked)
+    }
+
+    @Test
     fun `discarding an empty chest changes nothing`() {
         val f = Fixture()
         f.player.retrievalLocked = 1

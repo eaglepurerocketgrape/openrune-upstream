@@ -63,10 +63,11 @@ public fun Player.finishNpcHit(
     damage: Int,
     modifier: PlayerHitModifier,
     penetration: Int = 0,
+    defendClientDelay: Int = 0,
 ): Hit {
     queueCombatRetaliate(source)
     val hit = queueHit(source, delay, type, damage, modifier, penetration = penetration)
-    combatPlayDefendAnim()
+    combatPlayDefendAnim(defendClientDelay)
     return hit
 }
 

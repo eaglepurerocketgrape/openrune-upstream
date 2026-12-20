@@ -18,6 +18,19 @@ public class ObjRegistry @Inject constructor(private val updates: ZoneUpdateMap)
             zone.entries.any { it.type == type && it.ownerId == ownerId }
         }
 
+    public fun countOwned(type: Int, ownerId: Long, limit: Int): Int {
+        require(limit > 0)
+        var count = 0
+        for (zone in objs.entries.values) {
+            for (obj in zone.entries) {
+                if (obj.type != type || obj.ownerId != ownerId) continue
+                count += minOf(obj.count, limit - count)
+                if (count == limit) return count
+            }
+        }
+        return count
+    }
+
     public fun add(obj: Obj): ObjRegistryResult.Add {
         val type = getObj(obj)
 

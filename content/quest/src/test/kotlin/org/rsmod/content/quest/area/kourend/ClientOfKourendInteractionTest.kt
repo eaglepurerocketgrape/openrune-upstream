@@ -23,11 +23,12 @@ import org.rsmod.api.player.interact.NpcInteractions
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessContextFactory
 import org.rsmod.api.player.protect.clearPendingAction
+import org.rsmod.api.player.ui.ifClose
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.registry.obj.ObjRegistry
 import org.rsmod.api.registry.zone.ZoneUpdateMap
 import org.rsmod.api.repo.obj.ObjRepository
-import org.rsmod.content.quest.area.lumbridge.XMarksTheSpot
+import org.rsmod.content.quest.area.lumbridge.xmarksthespot.XMarksTheSpotQuest
 import org.rsmod.content.quest.manager.QuestRequirementMode
 import org.rsmod.content.quest.manager.QuestRequirementPolicy
 import org.rsmod.content.quest.manager.QuestRequirements
@@ -54,7 +55,7 @@ class ClientOfKourendInteractionTest {
         try {
             QuestRequirements.install(QuestRequirementPolicy(QuestRequirementMode.RespectProgress))
             val f = Fixture()
-            val xMarks = XMarksTheSpot(f.objRepo)
+            val xMarks = XMarksTheSpotQuest(f.objRepo)
             assertNull(f.script.veosTopic(f.player))
             VarPlayerIntMapSetter.set(f.player, "varbit.cluequest", xMarks.quest.maxSteps)
             assertEquals("Have you got any quests for me?", f.script.veosTopic(f.player))
@@ -70,6 +71,22 @@ class ClientOfKourendInteractionTest {
         assertEquals(1, f.stage())
         assertEquals(1, f.count(Scroll))
         assertEquals("Let's talk about your client...", f.script.veosTopic(f.player))
+    }
+
+    @Test fun `starting with a full backpack requires freeing a slot and accepting again`() {
+        val f = Fixture()
+        f.fillInventory()
+        f.talkToVeos()
+        f.finish(listOf(1))
+        assertEquals(0, f.stage())
+        assertEquals(0, f.count(Scroll))
+        assertEquals(0, f.countOnFloor(Scroll))
+
+        f.player.inv[0] = null
+        f.talkToVeos()
+        f.finish(listOf(1))
+        assertEquals(1, f.stage())
+        assertEquals(1, f.count(Scroll))
     }
 
     @Test fun `declining leaves the quest unstarted`() {
@@ -92,6 +109,24 @@ class ClientOfKourendInteractionTest {
         assertEquals(4, f.count("obj.feather"))
         f.useOn(Quill, Scroll)
         assertEquals(1, f.count(Quill))
+    }
+
+    @Test fun `a full backpack can swap a single feather but cannot split a stack for a quill`() {
+        val f = Fixture(1)
+        f.fillInventory()
+        f.player.inv[0] = InvObj(Scroll, 1)
+        f.player.inv[1] = InvObj("obj.feather", 2)
+        f.useOn("obj.feather", Scroll)
+        assertEquals(2, f.count("obj.feather"))
+        assertEquals(0, f.count(Quill))
+        assertEquals(0, f.countOnFloor(Quill))
+
+        f.player.inv[1] = InvObj("obj.feather", 1)
+        f.useOn("obj.feather", Scroll)
+        assertEquals(0, f.count("obj.feather"))
+        assertEquals(1, f.count(Quill))
+        assertEquals(1, f.count(Scroll))
+        assertTrue(f.player.inv.isFull())
     }
 
     @Test fun `coloured feathers also make a quill`() {
@@ -139,16 +174,21 @@ class ClientOfKourendInteractionTest {
         assertEquals(1, f.count(Quill))
     }
 
-    @Test fun `the journal strikes off each shopkeeper as they are interviewed`() {
+    @Test fun `the journal strikes off each city as its shopkeeper is interviewed`() {
         val f = Fixture(1)
         f.player.inv[0] = InvObj(Scroll, 1)
         f.player.inv[1] = InvObj(Quill, 1)
         f.interview(KourendStore.Piscarilius)
         f.finish(listOf(2))
         val journal = f.script.questLog(f.access())
-        assertTrue(journal.contains("<str>Leenz in Port Piscarilius</str>"), journal)
-        assertTrue(journal.contains("<blue><red>Regath</red> in <red>Arceuus</red></blue>"), journal)
-        assertTrue(journal.contains("<str>I attuned a feather"), journal)
+        val lines = journal.replace(Regex("</?(?:black|blue|red)>"), "").lines()
+        assertTrue("<str>Port Piscarilius</str>" in lines, journal)
+        for (city in listOf("Arceuus", "Lovakengj", "Shayzien", "Hosidius")) {
+            assertTrue(city in lines, journal)
+        }
+        assertFalse(journal.contains("Leenz"), journal)
+        assertFalse(journal.contains("Regath"), journal)
+        assertFalse(journal.contains("attune", ignoreCase = true), journal)
         assertFalse(journal.contains("mysterious orb"), journal)
     }
 
@@ -168,20 +208,32 @@ class ClientOfKourendInteractionTest {
         f.fillInventory()
         f.talkToVeos()
         f.finish(listOf(2))
+        assertEquals(1, f.stage())
         assertEquals(0, f.count(Scroll))
+        assertEquals(0, f.countOnFloor(Scroll))
+
+        f.player.inv[0] = null
+        f.talkToVeos()
+        f.finish(listOf(2))
+        assertEquals(1, f.count(Scroll))
     }
 
-    @Test fun `returning the information swaps the scroll and quill for the orb`() {
+    @Test fun `returning the information swaps the scroll and quill for the orb in a full backpack`() {
         val f = Fixture(2)
+        f.fillInventory()
         f.player.inv[0] = InvObj(Scroll, 1)
         f.player.inv[1] = InvObj(Quill, 1)
         f.bank[0] = InvObj(Scroll, 1)
+        val gravestone = Inventory("inv.gravestone", 40)
+        f.player.invMap["inv.gravestone"] = gravestone
+        gravestone[0] = InvObj(Quill, 1)
         f.talkToVeos()
         f.finish()
         assertEquals(4, f.stage())
         assertEquals(0, f.count(Scroll))
         assertEquals(0, f.count(Quill))
         assertEquals(0, f.bank.count(Scroll))
+        assertEquals(0, gravestone.count(Quill))
         assertEquals(1, f.count(Orb))
     }
 
@@ -200,18 +252,26 @@ class ClientOfKourendInteractionTest {
         assertEquals(4, f.stage())
     }
 
-    @Test fun `the orb only shatters beside the Dark Altar`() {
+    @Test fun `the orb shatters after two ticks beside the Dark Altar even with a full backpack`() {
         val f = Fixture(4)
+        f.fillInventory()
         f.player.inv[0] = InvObj(Orb, 1)
         f.player.coords = CoordGrid(1640, 3800, 0)
         f.held(Orb)
         assertEquals(4, f.stage())
         assertEquals(1, f.count(Orb))
+
         f.player.coords = CoordGrid(1712, 3880, 0)
-        f.held(Orb)
+        f.startHeld(Orb)
+        f.tick()
+        assertEquals(4, f.stage())
+        assertEquals(1, f.count(Orb))
+        f.tick()
         assertEquals(5, f.stage())
+        f.finish()
         assertEquals(0, f.count(Orb))
         assertEquals(1, f.count("obj.broken_glass"))
+        assertTrue(f.player.inv.isFull())
     }
 
     @Test fun `the orb does nothing before Veos asks for it`() {
@@ -236,6 +296,29 @@ class ClientOfKourendInteractionTest {
         f.assertReward()
     }
 
+    @Test fun `completion waits for room for the entire reward bundle and awards one point`() {
+        val f = Fixture(5)
+        f.fillInventory()
+        f.player.inv[0] = null
+        f.talkToVeos()
+        f.finish()
+        assertEquals(6, f.stage())
+        assertEquals(0, f.player.vars["varp.qp"])
+        assertEquals(0, f.count(Lamp))
+        assertEquals(0, f.count(Memoirs))
+        assertEquals(0, f.countOnFloor(Lamp))
+        assertEquals(0, f.countOnFloor(Memoirs))
+
+        f.player.inv[1] = null
+        f.player.inv[2] = null
+        f.talkToVeos()
+        f.finish()
+        f.assertReward()
+        f.talkToVeos()
+        f.finish()
+        f.assertReward()
+    }
+
     @Test fun `an interrupted reveal can be replayed`() {
         val f = Fixture(6)
         f.talkToVeos()
@@ -243,19 +326,58 @@ class ClientOfKourendInteractionTest {
         f.assertReward()
     }
 
-    @Test fun `the antique lamp grants 500 experience in the chosen skill`() {
+    @Test fun `each antique lamp grants 500 experience and only two lamps can be used`() {
         val f = Fixture(7)
         f.player.inv[0] = InvObj(Lamp, 1)
+        f.player.inv[1] = InvObj(Lamp, 1)
         f.held(Lamp, lampChoice = 1)
-        assertEquals(0, f.count(Lamp))
+        assertEquals(8, f.stage())
+        assertEquals(1, f.count(Lamp))
         assertEquals(500, f.player.statMap.getXP("stat.strength"))
-        assertEquals(1, f.player.vars["varbit.veos_housereward"])
+        assertTrue(f.output().contains("500 Strength experience!"))
+
+        f.held(Lamp, lampChoice = 1)
+        assertEquals(9, f.stage())
+        assertEquals(0, f.count(Lamp))
+        assertEquals(1000, f.player.statMap.getXP("stat.strength"))
+
+        f.player.inv[0] = InvObj(Lamp, 1)
+        f.held(Lamp, lampChoice = 1)
+        assertEquals(9, f.stage())
+        assertEquals(1, f.count(Lamp))
+        assertEquals(1000, f.player.statMap.getXP("stat.strength"))
+    }
+
+    @Test fun `cancelling the lamp selection preserves the lamp and the quest stage`() {
+        val f = Fixture(7)
+        f.player.inv[0] = InvObj(Lamp, 1)
+        f.startHeld(Lamp)
+        assertTrue(f.player.ui.containsModal("interface.xpreward"))
+        f.player.ifClose(f.events)
+        assertEquals(7, f.stage())
+        assertEquals(1, f.count(Lamp))
+        assertEquals(0, f.player.statMap.getXP("stat.attack"))
+    }
+
+    @Test fun `a lamp selection cannot consume a lamp moved from its original slot`() {
+        val f = Fixture(7)
+        f.player.inv[0] = InvObj(Lamp, 1)
+        f.startHeld(Lamp, lampChoice = 1)
+        assertTrue(f.player.ui.containsModal("interface.xpreward"))
+        f.player.inv[1] = f.player.inv[0]
+        f.player.inv[0] = InvObj("obj.bronze_dagger", 1)
+        f.finish()
+        assertEquals(7, f.stage())
+        assertEquals(1, f.count(Lamp))
+        assertEquals(1, f.count("obj.bronze_dagger"))
+        assertEquals(0, f.player.statMap.getXP("stat.strength"))
     }
 
     @Test fun `lost rewards are reclaimed without returning used lamps`() {
         val f = Fixture(7)
         f.player.inv[0] = InvObj(Lamp, 1)
         f.held(Lamp)
+        assertEquals(8, f.stage())
         f.talkToVeos()
         f.finish()
         assertEquals(1, f.count(Lamp))
@@ -266,9 +388,46 @@ class ClientOfKourendInteractionTest {
         assertEquals(1, f.count(Memoirs))
     }
 
-    @Test fun `the memoirs are not replaced while the Book of the Dead is owned`() {
+    @Test fun `reclaim needs backpack space but does not replace a banked lamp`() {
+        val f = Fixture(8)
+        f.bank[0] = InvObj(Lamp, 1)
+        f.fillInventory()
+        f.talkToVeos()
+        f.finish()
+        assertEquals(0, f.count(Memoirs))
+        assertEquals(0, f.countOnFloor(Memoirs))
+
+        f.player.inv[0] = null
+        f.talkToVeos()
+        f.finish()
+        assertEquals(8, f.stage())
+        assertEquals(1, f.count(Memoirs))
+        assertEquals(0, f.count(Lamp))
+        assertEquals(1, f.bank.count(Lamp))
+    }
+
+    @Test fun `reclaim replaces only the missing lamp when another remains on the ground`() {
         val f = Fixture(7)
-        VarPlayerIntMapSetter.set(f.player, "varbit.veos_housereward", 2)
+        f.player.observerUUID = 792L
+        val other = Player().apply { observerUUID = 793L }
+        f.objRepo.add(Lamp, f.player.coords, duration = 20, receiver = f.player)
+        f.objRepo.add(Lamp, f.player.coords, duration = 20, receiver = other)
+
+        f.talkToVeos()
+        f.finish()
+        assertEquals(1, f.count(Lamp))
+        assertEquals(1, f.count(Memoirs))
+        assertEquals(2, f.countOnFloor(Lamp))
+
+        f.talkToVeos()
+        f.finish()
+        assertEquals(1, f.count(Lamp))
+        assertEquals(1, f.count(Memoirs))
+        assertEquals(7, f.stage())
+    }
+
+    @Test fun `the memoirs are not replaced while the Book of the Dead is owned`() {
+        val f = Fixture(9)
         f.bank[0] = InvObj("obj.book_of_the_dead", 1)
         f.talkToVeos()
         f.finish()
@@ -290,11 +449,7 @@ class ClientOfKourendInteractionTest {
                     getNpcInteractions = { NpcInteractions(events) },
                 )
 
-        val bank =
-            Inventory(
-                checkNotNull(ServerCacheManager.getInventory("inv.bank".asRSCM())),
-                arrayOfNulls(800),
-            )
+        val bank = Inventory("inv.bank", 800)
 
         @OptIn(InternalApi::class)
         val player =
@@ -306,16 +461,8 @@ class ClientOfKourendInteractionTest {
                 coords = CoordGrid(1824, 3690, 0)
                 currentMapClock = 100
                 processedMapClock = 100
-                inv =
-                    Inventory(
-                        checkNotNull(ServerCacheManager.getInventory("inv.inv".asRSCM())),
-                        arrayOfNulls(28),
-                    )
-                worn =
-                    Inventory(
-                        checkNotNull(ServerCacheManager.getInventory("inv.worn".asRSCM())),
-                        arrayOfNulls(14),
-                    )
+                inv = Inventory("inv.inv", 28)
+                worn = Inventory("inv.worn", 14)
                 invMap["inv.bank"] = bank
             }
 
@@ -332,12 +479,15 @@ class ClientOfKourendInteractionTest {
 
         fun count(obj: String) = player.inv.count(obj)
 
+        fun countOnFloor(obj: String): Int =
+            objRepo.findAll(player.coords).filter { it.type == obj.asRSCM() }.sumOf { it.count }
+
         fun storeTopic(store: KourendStore) = script.storeTopic(player, store)
 
         fun access() = ProtectedAccess(player, coroutine, context)
 
         fun fillInventory() {
-            for (slot in 0 until 28) player.inv[slot] = InvObj("obj.bronze_dagger", 1)
+            for (slot in player.inv.indices) player.inv[slot] = InvObj("obj.bronze_dagger", 1)
         }
 
         fun talkToVeos() = start {
@@ -353,8 +503,8 @@ class ClientOfKourendInteractionTest {
         fun useOn(first: String, second: String) {
             val firstSlot = slotOf(first)
             val secondSlot = slotOf(second)
-            val firstType = checkNotNull(ServerCacheManager.getItem(first.asRSCM()))
-            val secondType = checkNotNull(ServerCacheManager.getItem(second.asRSCM()))
+            val firstType = checkNotNull(ServerCacheManager.getItem(first))
+            val secondType = checkNotNull(ServerCacheManager.getItem(second))
             start {
                 val event = HeldUEvents.Type(firstType, firstSlot, secondType, secondSlot)
                 assertTrue(events.publish(this, event))
@@ -363,19 +513,24 @@ class ClientOfKourendInteractionTest {
         }
 
         fun held(obj: String, lampChoice: Int = 0) {
-            this.lampChoice = lampChoice
-            val slot = slotOf(obj)
-            if (player.inv[slot] == null) player.inv[slot] = InvObj(obj, 1)
-            val type = checkNotNull(ServerCacheManager.getItem(obj.asRSCM()))
-            start {
-                val event = HeldObjEvents.Op1(slot, checkNotNull(inv[slot]), type, inv)
-                assertTrue(events.publish(this, event))
-            }
+            startHeld(obj, lampChoice)
             finish()
         }
 
-        private fun slotOf(obj: String): Int =
-            (0 until 28).firstOrNull { player.inv[it]?.id == obj.asRSCM() } ?: 0
+        fun startHeld(obj: String, lampChoice: Int = 0) {
+            this.lampChoice = lampChoice
+            val slot = slotOf(obj)
+            val type = checkNotNull(ServerCacheManager.getItem(obj))
+            start {
+                val event = HeldObjEvents.Op1(slot, inv.getValue(slot), type, inv)
+                assertTrue(events.publish(this, event))
+            }
+        }
+
+        private fun slotOf(obj: String): Int {
+            val id = obj.asRSCM()
+            return player.inv.indices.first { player.inv[it]?.id == id }
+        }
 
         private fun start(block: suspend ProtectedAccess.() -> Unit) {
             while (player.isDelayed) {
@@ -431,11 +586,16 @@ class ClientOfKourendInteractionTest {
                         }
                     }
                 coroutine.resumeWith(input)
+                result?.getOrThrow()
             } else {
-                player.currentMapClock++
-                player.processedMapClock = player.currentMapClock
-                coroutine.advance()
+                tick()
             }
+        }
+
+        fun tick() {
+            player.currentMapClock++
+            player.processedMapClock = player.currentMapClock
+            coroutine.advance()
             result?.getOrThrow()
         }
 
@@ -480,7 +640,7 @@ class ClientOfKourendInteractionTest {
         @JvmStatic
         @BeforeAll
         fun cache() {
-            ServerCacheManager.init(240).close()
+            ServerCacheManager.init(243).close()
             for ((owner, name) in
                 listOf(
                     "org.rsmod.api.invtx.InvTransactionsScriptKt" to "cachedInventoryTransactions",

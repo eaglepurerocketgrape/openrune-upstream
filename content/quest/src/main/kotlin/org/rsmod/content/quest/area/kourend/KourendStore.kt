@@ -5,9 +5,9 @@ enum class KourendStore(
     val city: String,
     internal val talkedVarbit: String,
 ) {
-    Piscarilius("Leenz", "Port Piscarilius", "varbit.veos_piscarilius"),
     Arceuus("Regath", "Arceuus", "varbit.veos_arceuus"),
-    Lovakengj("Munty", "Lovakengj", "varbit.veos_lovakengj"),
-    Shayzien("Jennifer", "Shayzien", "varbit.veos_shayzien"),
     Hosidius("Horace", "Hosidius", "varbit.veos_hosidius"),
+    Lovakengj("Munty", "Lovakengj", "varbit.veos_lovakengj"),
+    Piscarilius("Leenz", "Port Piscarilius", "varbit.veos_piscarilius"),
+    Shayzien("Jennifer", "Shayzien", "varbit.veos_shayzien"),
 }

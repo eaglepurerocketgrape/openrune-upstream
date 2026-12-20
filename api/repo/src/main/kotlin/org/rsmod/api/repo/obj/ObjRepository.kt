@@ -124,6 +124,11 @@ constructor(private val mapClock: MapClock, private val registry: ObjRegistry) {
         return registry.containsOwned(type.asRSCM(RSCMType.OBJ), ownerId)
     }
 
+    public fun countOwned(type: String, player: Player, limit: Int): Int {
+        val ownerId = player.observerUUID ?: return 0
+        return registry.countOwned(type.asRSCM(RSCMType.OBJ), ownerId, limit)
+    }
+
     private fun addDurations(objs: Iterable<Obj>, duration: Int, reveal: Int) {
         for (obj in objs) {
             addDuration(obj, duration, reveal)

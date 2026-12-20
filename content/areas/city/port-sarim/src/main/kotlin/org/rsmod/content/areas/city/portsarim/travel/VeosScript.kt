@@ -1,7 +1,6 @@
 package org.rsmod.content.areas.city.portsarim.travel
 
-import dev.openrune.rscm.RSCM.asRSCM
-import dev.openrune.rscm.RSCMType
+import dev.openrune.ServerCacheManager
 import jakarta.inject.Inject
 import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.protect.ProtectedAccess
@@ -13,7 +12,9 @@ import org.rsmod.api.script.onOpNpc3
 import org.rsmod.api.script.onOpNpc4
 import org.rsmod.api.script.onOpNpcU
 import org.rsmod.api.script.onPlayerLogin
+import org.rsmod.content.quest.area.kourend.ClientOfKourend
 import org.rsmod.content.quest.area.lumbridge.xmarksthespot.npcs.Veos
+import org.rsmod.content.quest.manager.menu
 import org.rsmod.game.entity.Player
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
@@ -28,7 +29,9 @@ private enum class VeosPort(val displayName: String, val arrival: CoordGrid) {
     LandsEnd("Land's End", CoordGrid(1504, 3399, 0)),
 }
 
-class VeosScript @Inject constructor(private val veos: Veos) : PluginScript() {
+class VeosScript
+@Inject
+constructor(private val veos: Veos, private val clientOfKourend: ClientOfKourend) : PluginScript() {
     override fun ScriptContext.startup() {
         onPlayerLogin {
             if (player.veosPiscVis == 0) player.veosPiscVis = VEOS_PISC_TRAVEL
@@ -45,14 +48,10 @@ class VeosScript @Inject constructor(private val veos: Veos) : PluginScript() {
             startDialogue(it.npc) { veosAtPiscarilius() }
         }
         onOpNpc3(VEOS_PISCARILIUS) { sail(VeosPort.PortSarim) }
-        onOpNpcU(VEOS_PISCARILIUS) {
-            if (it.objType.id != KHAREDSTS_MEMOIRS.asRSCM(RSCMType.OBJ)) {
-                mes("Nothing interesting happens.")
-                return@onOpNpcU
-            }
-            startDialogue(it.npc) { discussMemoirs() }
-        }
         onOpNpc4(VEOS_PISCARILIUS) { sail(VeosPort.LandsEnd) }
+        val piscariliusVeos = checkNotNull(ServerCacheManager.getNpc(VEOS_PISCARILIUS))
+        val memoirs = checkNotNull(ServerCacheManager.getItem(KHAREDSTS_MEMOIRS))
+        onOpNpcU(piscariliusVeos, memoirs) { startDialogue(it.npc) { discussMemoirs() } }
 
         onOpLoc1("loc.sailing_sarim_veos_shipplank_off") { disembark(SARIM_QUAY) }
         onOpLoc1("loc.zeah_travel_kourend_shipplank_off") { disembark(PISCARILIUS_QUAY) }
@@ -93,16 +92,10 @@ class VeosScript @Inject constructor(private val veos: Veos) : PluginScript() {
         chatNpc(quiz, "Hello again, ${player.displayName}! What can I do for you?")
         while (true) {
             val questTopic = clientOfKourend.veosTopic(player)
-            val kourendTopic =
-                if (clientOfKourend.quest.isQuestNotStarted(player)) {
-                    "Could you give me some advice on Kourend?"
-                } else {
-                    "Could you tell me more about Kourend?"
-                }
             val options = buildList {
                 add("Where am I exactly?" to VeosTopic.Where)
                 add("Can you take me somewhere?" to VeosTopic.Travel)
-                add(kourendTopic to VeosTopic.Kourend)
+                add("Could you tell me more about Kourend?" to VeosTopic.Kourend)
                 questTopic?.let { add(it to VeosTopic.Quest) }
                 add("Nothing, thanks." to VeosTopic.Leave)
             }
@@ -126,14 +119,15 @@ class VeosScript @Inject constructor(private val veos: Veos) : PluginScript() {
         chatPlayer(quiz, "What's this old book you gave me?")
         chatNpc(
             neutral,
-            "Ah, that. I picked it up at an auction a while ago. Supposedly it belonged to the " +
-                "daughter of King Kharedst IV, the last king of Great Kourend.",
+            "Ah that. I bought it at an auction a while back. Apparently, it belonged to the " +
+                "daughter of King Kharedst IV, the final king of Great Kourend.",
         )
         chatPlayer(quiz, "Why did you give it to me?")
         chatNpc(
             neutral,
-            "I'd hoped there might be something interesting in it, but most of the pages are " +
-                "missing, so it's no use to me. I thought you might find something to do with it.",
+            "I'd hoped it might have some interesting information in it. Most of the pages are " +
+                "missing though so I have no use for it. I thought you might be able to find " +
+                "something to do with it.",
         )
         chatPlayer(happy, "Fair enough. Thanks!")
     }

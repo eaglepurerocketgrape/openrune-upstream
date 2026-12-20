@@ -1,12 +1,18 @@
 package org.rsmod.content.quest.area.kourend
 
+import dev.openrune.ServerCacheManager
+import dev.openrune.rscm.RSCM.asRSCM
 import jakarta.inject.Inject
+import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.max
+import org.rsmod.api.invtx.add
+import org.rsmod.api.invtx.invTransaction
+import org.rsmod.api.invtx.select
 import org.rsmod.api.player.dialogue.Dialogue
+import org.rsmod.api.player.output.npcAnimSpecific
+import org.rsmod.api.player.output.npcSpotanimSpecific
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
-import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onOpHeldU
@@ -17,6 +23,7 @@ import org.rsmod.content.quest.manager.chooseLampSkill
 import org.rsmod.content.quest.manager.rewards
 import org.rsmod.content.quest.manager.startQuestPrompt
 import org.rsmod.game.entity.Player
+import org.rsmod.game.inv.InvObj
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.ScriptContext
 
@@ -25,15 +32,17 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
         QuestKey,
         "varp.veos_quest",
         rewards {
-            extra("Two 500 XP lamps")
-            extra("Kharedst's memoirs")
+            extra("2 Antique Lamps")
             extra("Kourend Castle Teleport")
+            extra("Kharedst's Memoirs")
         },
-        ItemRewardDisplay(Memoirs, zoom = 400),
-        questVarbit = "varbit.veos_progress",
+        ItemRewardDisplay(Quill, zoom = 400),
+        questVarbit = PROGRESS,
     ) {
 
-    private var Player.lampsRubbed by intVarBit("varbit.veos_housereward")
+    private val quillType = checkNotNull(ServerCacheManager.getItem(Quill))
+    private val glassType = checkNotNull(ServerCacheManager.getItem(BrokenGlass))
+    private val completionItems = listOf(InvObj(Lamp, 1), InvObj(Lamp, 1), InvObj(Memoirs, 1))
 
     override fun ScriptContext.init() {
         check(quest.maxSteps == CompleteStage) {
@@ -42,15 +51,16 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
         }
 
         for (feather in Feathers) {
-            onOpHeldU(feather, Scroll) { attuneQuill(feather) }
+            onOpHeldU(feather, Scroll) { attuneQuill(feather, it.firstSlot, it.secondSlot) }
         }
         onOpHeldU(Quill, Scroll) {
             startDialogue {
+                // UNVERIFIED: duplicate-quill box model and zoom (wiki transcript)
                 objbox(Quill, "You can't create another quill... by using the quill on the scroll.")
             }
         }
-        onOpHeld1(Orb) { activateOrb() }
-        onOpHeld1(Lamp) { rubLamp() }
+        onOpHeld1(Orb) { activateOrb(it.slot) }
+        onOpHeld1(Lamp) { rubLamp(it.slot) }
     }
 
     override fun subTitle(): String =
@@ -58,85 +68,55 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
 
     override fun questLog(player: ProtectedAccess) =
         questJournal(player) {
-            description(
-                "<red>Veos</red> has a client from the mainland who wants to learn more about " +
-                    "<red>Great Kourend</red>. He asked me to gather information on the five " +
-                    "cities of the kingdom for them."
-            )
-            objective(
-                "I should use a <red>feather</red> on the <red>enchanted scroll</red> Veos gave " +
-                    "me to attune an <red>enchanted quill</red>."
-            ) {
-                visibleWhen { stage(access.player) >= StartedStage }
-                custom(
-                        hasQuillMade(access.player),
-                        "I attuned a feather to the enchanted scroll, creating a quill.",
-                    )
-                    .strike()
+            val progress = stage(access.player)
+            if (progress == NotStartedStage) {
+                // UNVERIFIED: opening the unstarted quest's log (wiki description)
+                line("I can start this quest by ${subTitle()}")
+                return@questJournal
             }
-            objective(
-                "With the scroll and quill I should ask the <red>general store owners</red> of " +
-                    "each city about their home:"
-            ) {
-                visibleWhen { stage(access.player) >= StartedStage }
-                stageAtLeast(
-                        InfoGatheredStage,
-                        "I asked the general store owners of each city about their home.",
-                    )
-                    .strike()
-            }
-            for (store in KourendStore.entries) {
-                objective("<red>${store.keeper}</red> in <red>${store.city}</red>") {
-                    visibleWhen { stage(access.player) == StartedStage }
-                    custom(talkedTo(access.player, store), "${store.keeper} in ${store.city}")
-                        .strike()
+            if (progress == StartedStage) {
+                line(
+                    "I have agreed to help Veos and his Mysterious Client gather information on " +
+                        "the five cities of Great Kourend. $JOURNAL_SCROLL"
+                )
+                line("I should speak to the General Store Owners of:")
+                for (store in KourendStore.entries) {
+                    if (talkedTo(access.player, store)) strike(store.city) else line(store.city)
                 }
+                return@questJournal
             }
-            objective(
-                "I heard a voice whisper that I should return to <red>Veos</red> on the docks of " +
-                    "<red>Port Piscarilius</red>."
-            ) {
-                visibleWhen { stage(access.player) >= InfoGatheredStage }
-                stageAtLeast(
-                        ItemsReturnedStage,
-                        "I heard a voice whisper that I should return to Veos.",
-                    )
-                    .strike()
+            strike(JOURNAL_START)
+            if (progress == InfoGatheredStage) {
+                line(
+                    "$JOURNAL_INTERVIEWS I should head back to Veos and let him know that I've " +
+                        "completed my task."
+                )
+                return@questJournal
             }
-            objective(
-                "Veos's client wants me to activate a <red>mysterious orb</red> beside the " +
-                    "<red>Dark Altar</red>, north of <red>Arceuus</red>."
-            ) {
-                visibleWhen { stage(access.player) >= ItemsReturnedStage }
-                stageAtLeast(
-                        OrbActivatedStage,
-                        "I activated the mysterious orb beside the Dark Altar.",
-                    )
-                    .strike()
-            }
-            objective(
-                "The orb shattered and the voice thanked me. I should return to <red>Veos</red> " +
-                    "in <red>Port Piscarilius</red>."
-            ) {
-                visibleWhen { stage(access.player) >= OrbActivatedStage }
+            strike(JOURNAL_INTERVIEWS)
+            when (progress) {
+                ItemsReturnedStage -> line("$JOURNAL_RETURN I should ask him what it is.")
+                OrbStage -> line(JOURNAL_ORB)
+                else -> {
+                    strike(JOURNAL_ORB)
+                    if (progress == OrbActivatedStage) {
+                        line("$JOURNAL_ACTIVATED I should return to Veos and let him know what happened.")
+                    } else {
+                        strike(JOURNAL_ACTIVATED)
+                        line("$JOURNAL_REVEAL I should talk to him to find out what's going on.")
+                    }
+                }
             }
         }
 
+    // UNVERIFIED: the completed journal after using exactly one lamp (stages 7 and 9 agree)
     override fun completedLog(player: ProtectedAccess): String =
         completionJournal(player) {
-            line(
-                "Veos asked me to gather information on the five cities of Great Kourend for a " +
-                    "mysterious client of his from the mainland."
-            )
-            line(
-                "Using an enchanted scroll and quill, I questioned the general store owners of " +
-                    "each city. The client could somehow read everything I wrote."
-            )
-            line(
-                "The client then had me activate an orb beside the Dark Altar. When I returned, " +
-                    "the client took control of Veos and thanked me for my help."
-            )
-            line("I still don't know who the client is.")
+            line(JOURNAL_START)
+            line(JOURNAL_INTERVIEWS)
+            line(JOURNAL_ORB)
+            line(JOURNAL_ACTIVATED)
+            line("$JOURNAL_REVEAL The Mysterious Client thanked me for my help and had Veos reward me.")
         }
 
     private fun stage(player: Player): Int = quest.getQuestStage(player)
@@ -148,12 +128,6 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
     fun talkedTo(player: Player, store: KourendStore): Boolean =
         player.vars[store.talkedVarbit] != 0
 
-    private fun hasQuillMade(player: Player): Boolean =
-        stage(player) > StartedStage ||
-            player.inv.count(Quill) > 0 ||
-            KourendStore.entries.any { talkedTo(player, it) }
-
-    /** The extra Veos topic at Port Piscarilius, or `null` when he has nothing quest-related. */
     fun veosTopic(player: Player): String? =
         when {
             quest.isQuestCompleted(player) -> LostSomething
@@ -167,7 +141,7 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
             NotStartedStage -> offerQuest()
             StartedStage -> clientCheckIn()
             InfoGatheredStage -> {
-                chatPlayer(neutral, TalkAboutClient)
+                chatPlayer(quiz, TalkAboutClient)
                 returnInformation()
             }
             ItemsReturnedStage,
@@ -180,79 +154,72 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
 
     private suspend fun Dialogue.offerQuest() {
         chatPlayer(quiz, AnyQuests)
-        chatNpc(happy, "Funny you should ask, ${player.displayName}. I do...")
+        chatNpc(shifty, "As a matter of fact, ${player.displayName}, I do.")
         chatNpc(
-            neutral,
-            "A client of mine from the mainland would like to learn a little more about " +
-                "Kourend. They've asked me to collect some information on the five cities for them.",
-        )
-        chatNpc(
-            neutral,
-            "I was going to see to it myself, but you're still fairly new around here. It could " +
-                "be a good chance for you to get to know the kingdom a bit better.",
-        )
-        chatNpc(quiz, "What do you think?")
-        if (!startQuestPrompt(quest)) {
-            chatPlayer(neutral, "I've got too much on my plate right now, sorry. Maybe later.")
-            chatNpc(neutral, "Fair enough. Come back if you'd like to help my client out.")
-            return
-        }
-        chatPlayer(happy, "That sounds interesting! What can I do to help?")
-        access.invAddOrDrop(objRepo, Scroll)
-        access.setStage(StartedStage)
-        objbox(Scroll, "Veos hands you an enchanted scroll.")
-        chatNpc(neutral, "Here, take this scroll.")
-        describeTask()
-        chatPlayer(
-            worried,
-            "Hold on a moment! I'm not spying for somebody, am I?",
+            shifty,
+            "I have a client from the mainland who's interested in learning a bit more about " +
+                "Kourend. They've asked me to gather some information on the five cities for them.",
         )
         chatNpc(
             shifty,
-            "Not quite... My client would just rather their 'knowledge gathering' stayed quiet.",
+            "I was just going to do it myself, but as you're quite new around here, this might " +
+                "be a good opportunity for you to get to know the kingdom a bit better.",
         )
-        chatPlayer(
+        chatNpc(shifty, "So what do you say?")
+        if (!startQuestPrompt(quest)) {
+            // UNVERIFIED: decline chathead animations (wiki transcript)
+            chatPlayer(neutral, "I'm busy at the moment, actually. Not now.")
+            chatNpc(neutral, "Very well. Do come back if you wish to help out my client.")
+            return
+        }
+        chatPlayer(quiz, "Sounds interesting! How can I help?")
+        if (access.invAdd(access.inv, Scroll).failure) {
+            // UNVERIFIED: initial handout with no inventory space (quest invariant)
+            mesbox("You need a free inventory space to take the enchanted scroll.")
+            return
+        }
+        access.setStage(StartedStage)
+        objbox(Scroll, 400, "Veos hands you an enchanted scroll.")
+        chatNpc(neutral, "Take this scroll.")
+        describeTask()
+        chatNpc(
             quiz,
-            "I suppose that's fair. Who should I talk to if I want to learn about the cities?",
+            "That scroll is special. When written on with a particular type of quill, my client " +
+                "will see what you're writing without anything being seen on the scroll itself.",
         )
+        chatPlayer(quiz, "Wait, wait! I'm not spying for somebody am I?")
+        chatNpc(
+            shifty,
+            "Not exactly... My client simply wishes to keep their 'knowledge gathering' on the down low.",
+        )
+        chatPlayer(quiz, "That seems fair. Who should I speak to in order to find out more about the cities?")
         chatNpc(
             neutral,
-            "Plenty of folk could tell you what you need, but your best bet is probably the " +
-                "general store owner in each city.",
+            "There's many a man and woman who could give you the information you need, but " +
+                "general store owners in each city will likely be your best bet.",
         )
+        chatNpc(neutral, "They should know enough about their cities, and always seem up for a chat.")
+        chatPlayer(quiz, "Good call. What about this special quill you mentioned?")
         chatNpc(
             neutral,
-            "They tend to know their cities well enough, and they're always happy to have a " +
-                "chat.",
+            "Simply touching a normal feather onto the paper should synchronise their magical " +
+                "ability to work together. You don't need any ink.",
         )
-        chatPlayer(quiz, "Makes sense. And what about this special quill you mentioned?")
-        chatNpc(
-            neutral,
-            "Just touch an ordinary feather to the scroll and the two will attune their magic " +
-                "to each other. There's no need for any ink.",
-        )
-        chatPlayer(
-            neutral,
-            "Got it. I'll come back to you once I have the information your client is after.",
-        )
-        chatNpc(happy, "See you soon.")
+        chatPlayer(quiz, "Right, I'll return to you when I have the information your client needs.")
+        chatNpc(shifty, "See you soon.")
     }
 
     private suspend fun Dialogue.describeTask() {
         chatNpc(
-            neutral,
-            "My client wants to know about the hierarchy and the general social structure of " +
-                "Great Kourend, especially where it differs from the mainland.",
-        )
-        chatNpc(
-            neutral,
-            "That scroll is special. Write on it with the right kind of quill and my client " +
-                "will see every word, without anything showing up on the scroll itself.",
+            shifty,
+            "My client is interested in the hierarchy and general social organisation of Great " +
+                "Kourend. Especially when it comes to how it differs from the mainland.",
         )
     }
 
     private suspend fun Dialogue.clientCheckIn() {
-        chatPlayer(neutral, TalkAboutClient)
+        // UNVERIFIED: reminder and scroll recovery chathead animations (wiki transcript)
+        chatPlayer(quiz, TalkAboutClient)
         val lost =
             choice2(
                 "What am I meant to be doing, again?",
@@ -268,11 +235,16 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
         chatPlayer(confused, "What am I meant to be doing, again?")
         describeTask()
         chatNpc(
-            neutral,
-            "Talk to the general store owner in each city. They should know enough about their " +
-                "own city for you to get what you need, and they always seem happy to chat.",
+            quiz,
+            "That scroll I given to you is special. When written on with a particular type of " +
+                "quill, my client will see what you're writing without anything being seen on the scroll itself.",
         )
-        chatNpc(neutral, "And remember: just use a feather on the scroll to attune it as a quill.")
+        chatNpc(
+            neutral,
+            "Speak to the general store owners of each city. They should have enough knowledge " +
+                "of their own city to pry out of them what you need, and they always seem up for a chat.",
+        )
+        chatNpc(neutral, "Remember: simply use a feather on the scroll to attune it as a quill.")
         chatPlayer(happy, "Thanks, Veos!")
     }
 
@@ -280,83 +252,87 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
         if (player.inv.count(Scroll) > 0) {
             chatNpc(
                 laugh,
-                "You've already got your scroll, ${player.displayName}. I can see it poking out " +
-                    "of your backpack...",
+                "You already have your scroll, ${player.displayName}, I can literally see it " +
+                    "peeking out of your backpack...",
             )
             return
         }
-        if (player.inv.freeSpace() == 0) {
+        if (access.invAdd(access.inv, Scroll).failure) {
             chatNpc(
                 neutral,
-                "I'm happy to give you another scroll, ${player.displayName}, but you don't have " +
-                    "any room in your backpack! Come back once you do.",
+                "I'll be happy to provide you with another scroll, ${player.displayName}, though " +
+                    "I'm afraid you don't seem to have any room in your backpack! Return to me when you have.",
             )
             return
         }
-        access.invAdd(access.inv, Scroll)
-        objbox(Scroll, "Veos hands you back an enchanted scroll.")
+        // UNVERIFIED: scroll replacement box zoom (wiki transcript)
+        objbox(Scroll, 400, "Veos hands you back an enchanted scroll.")
         chatNpc(
             happy,
-            "Don't worry, ${player.displayName}, I have plenty of those. And because of the way " +
-                "they work, none of the information you've gathered has been lost!",
+            "Worry not, ${player.displayName}, I have many of those scrolls. Luckily, due to the " +
+                "way it works, you haven't lost any information on it!",
         )
         chatNpc(
             neutral,
-            "Remember, if you still need a quill, just attune a feather by using it on the " +
-                "scroll.",
+            "Remember, if you still need to create a quill, simply attune a feather by using it on the scroll.",
         )
         chatPlayer(happy, "Thanks, Veos!")
     }
 
     private suspend fun Dialogue.returnInformation() {
-        chatPlayer(neutral, "I've gathered information from every one of the cities.")
+        chatPlayer(neutral, "I have gathered information from all of the cities.")
         chatPlayer(
             worried,
-            "I heard a voice, Veos... inside my head! It whispered in my ear and told me to " +
-                "come back to you!",
+            "I could hear a voice, Veos... in my head! As if it whispered in my ear to return to you!",
         )
-        chatNpc(neutral, "Yes, I heard it as well... they said that your task was finished.")
-        val held = player.inv.count(Scroll) > 0 || player.inv.count(Quill) > 0
-        if (held) {
-            chatNpc(neutral, "I'll take those items off your hands now.")
+        chatNpc(shifty, "Yes, I heard it too... They mentioned that your task was complete.")
+        if (player.inv.count(Scroll) > 0 || player.inv.count(Quill) > 0) {
+            chatNpc(shifty, "Let me take those items off your hands.")
         }
-        access.removeEverywhere(Scroll)
-        access.removeEverywhere(Quill)
+        val scrollHeld = player.inv.count(Scroll) > 0
+        val quillHeld = player.inv.count(Quill) > 0
+        access.revoke(Scroll)
+        access.revoke(Quill)
+        val removed = "Veos removes the items he gave you from your backpack."
+        when {
+            scrollHeld && quillHeld -> doubleobjbox(Scroll, 400, Quill, 400, removed)
+            // UNVERIFIED: removal presentation when only one item is carried (wiki transcript)
+            scrollHeld -> objbox(Scroll, 400, removed)
+            quillHeld -> objbox(Quill, 400, removed)
+        }
+        chatPlayer(
+            angry,
+            "That reminds me, Veos! I didn't sign up to this! I wasn't told that my mind would " +
+                "be entered. And what about the possibility of severely damaging my hand?",
+        )
+        chatNpc(
+            shifty,
+            "If it makes you feel any better, my client sends their apologies. It wasn't " +
+                "intentional. Needless to say, something you said provoked emotion...",
+        )
+        chatNpc(shifty, "Namely...")
+        chatNpc(shifty, "The Dark Altar...")
+        chatPlayer(
+            angry,
+            "If I knew mentioning the Dark Altar would upset them so much, I'd have not written " +
+                "that bit of information down!",
+        )
+        chatNpc(
+            shifty,
+            "Well that's just the thing, ${player.displayName}. My client is pleased you found " +
+                "such information. Tell me... Would you be willing to do one last thing for them?",
+        )
         access.setStage(ItemsReturnedStage)
-        if (held) {
-            doubleobjbox(Scroll, Quill, "Veos removes the items he gave you from your backpack.")
-        }
-        chatPlayer(
-            angry,
-            "Which reminds me, Veos! I didn't agree to this! Nobody told me something would get " +
-                "inside my head. And what about nearly wrecking my hand?",
-        )
-        chatNpc(
-            neutral,
-            "If it helps at all, my client sends their apologies. It wasn't on purpose. Clearly " +
-                "something you wrote stirred up some feelings...",
-        )
-        chatNpc(neutral, "To be specific...")
-        chatNpc(neutral, "The Dark Altar...")
-        chatPlayer(
-            angry,
-            "If I'd known the Dark Altar would upset them that much, I'd never have written it " +
-                "down!",
-        )
-        chatNpc(
-            neutral,
-            "Well, that's just it, ${player.displayName}. My client is pleased you found that " +
-                "out. Tell me... would you be willing to do one last thing for them?",
-        )
-        chatPlayer(sad, "Well, it doesn't seem like I really have a choice!")
-        chatPlayer(quiz, "What do I need to do?")
-        chatNpc(happy, "I'm glad to hear you can help once more.")
-        chatNpc(happy, "My client will be very pleased.")
-        orbInstructions()
+        chatPlayer(quiz, "Well, I don't necessarily believe I have much of a choice!")
+        chatPlayer(quiz, "What should I do now?")
+        chatNpc(shifty, "I'm certainly glad you're able to assist once again.")
+        chatNpc(happy, "My client will be most pleased.")
+        if (giveOrb()) orbInstructions()
     }
 
     private suspend fun Dialogue.orbCheckIn() {
-        chatPlayer(neutral, TalkAboutClient)
+        // UNVERIFIED: reminder and orb recovery chathead animations (wiki transcript)
+        chatPlayer(quiz, TalkAboutClient)
         val topic =
             choice3(
                 "So what exactly is it your client now wants me to do?",
@@ -368,14 +344,15 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
             )
         when (topic) {
             OrbTopic.Task -> {
-                chatPlayer(quiz, "So what exactly does your client want me to do now?")
-                if (player.inv.count(Orb) == 0) {
-                    access.invAddOrDrop(objRepo, Orb)
-                    access.setStage(OrbStage)
-                    objbox(Orb, "Veos hands you an enchanted orb.")
-                    chatNpc(neutral, "Take this orb.")
-                }
-                orbInstructions()
+               chatPlayer(quiz, "So what exactly is it your client now wants me to do?")
+               val hadOrb = player.inv.count(Orb) > 0
+               if (!giveOrb()) return
+               if (!hadOrb) {
+                   // UNVERIFIED: replacement orb box zoom (wiki transcript)
+                   objbox(Orb, 400, "Veos hands you an enchanted orb.")
+                   chatNpc(neutral, "Take this orb.")
+               }
+               orbInstructions()
             }
             OrbTopic.Lost -> {
                 chatPlayer(sad, LostSomething)
@@ -387,120 +364,128 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
 
     private suspend fun Dialogue.orbInstructions() {
         chatNpc(
-            neutral,
-            "My client needs... one more simple task. They promise it will be the last. Take " +
-                "this orb. You must activate it next to the Dark Altar, north of Arceuus.",
+            shifty,
+            "My client requires... another simple task. They assure me that it will be the last. " +
+                "Take this orb. You must activate it beside the Dark Altar, north of Arceuus.",
         )
-        if (stage(player) == ItemsReturnedStage) {
-            access.invAddOrDrop(objRepo, Orb)
-            access.setStage(OrbStage)
+        chatPlayer(quiz, "Can I ask why I would do that?")
+        chatNpc(shifty, "It's best you don't.")
+        chatPlayer(neutral, "Well, can't argue with that! I'll return when I'm done!")
+    }
+
+    private suspend fun Dialogue.giveOrb(): Boolean {
+        if (player.inv.count(Orb) == 0 && access.invAdd(access.inv, Orb).failure) {
+            // UNVERIFIED: initial orb handout with no inventory space (quest invariant)
+            chatNpc(
+                neutral,
+                "I'll be happy to provide you with another orb, ${player.displayName}, though " +
+                    "I'm afraid you don't seem to have any room in your backpack! Return to me when you have room.",
+            )
+            return false
         }
-        chatPlayer(quiz, "Can I ask why I'd be doing that?")
-        chatNpc(shifty, "It's best that you don't.")
-        chatPlayer(neutral, "Well, I can't argue with that! I'll come back when it's done!")
+        if (stage(player) == ItemsReturnedStage) access.setStage(OrbStage)
+        return true
     }
 
     private suspend fun Dialogue.replaceOrb() {
         if (player.inv.count(Orb) > 0) {
             chatNpc(
                 laugh,
-                "You've already got the orb, ${player.displayName}. I can see it poking out of " +
-                    "your backpack...",
+                "You already have the orb, ${player.displayName}, I can literally see it peeking " +
+                    "out of your backpack...",
             )
             return
         }
-        if (player.inv.freeSpace() == 0) {
-            chatNpc(
-                neutral,
-                "I'm happy to give you another orb, ${player.displayName}, but you don't have " +
-                    "any room in your backpack! Come back once you've made some room.",
-            )
-            return
-        }
-        access.invAdd(access.inv, Orb)
-        if (stage(player) == ItemsReturnedStage) {
-            access.setStage(OrbStage)
-        }
-        objbox(Orb, "Veos hands you another mysterious orb.")
+        if (!giveOrb()) return
+        // UNVERIFIED: replacement orb box zoom (wiki transcript)
+        objbox(Orb, 400, "Veos hands you another mysterious orb.")
         chatNpc(
             neutral,
-            "Do be more careful, ${player.displayName}. And remember to come back to me once " +
-                "you've used the orb at the altar.",
+            "Please be more careful, ${player.displayName}. Remember to return to me when you " +
+                "have used the orb in the area.",
         )
         chatPlayer(happy, "Thanks, Veos!")
     }
 
     private suspend fun Dialogue.revealClient() {
-        chatPlayer(
-            angry,
-            "Veos, enough is enough! I've put up with plenty. Exploding orbs and burning " +
-                "quills...",
-        )
-        chatNpc(confused, "${player.displayName}? What are you on about?")
-        chatPlayer(angry, "You know exactly what I'm on about!")
+        chatPlayer(quiz, TalkAboutClient)
+        chatPlayer(angry, "Veos, enough is enough! I've suffered through enough. Exploding orbs and burning quills...")
+        chatNpc(quiz, "${player.displayName}? What are you talking about?")
+        chatPlayer(angry, "You know darn well what I'm talking about!")
         chatNpc(
-            confused,
-            "${player.displayName}, I haven't talked to you since I brought you to Kourend. I " +
-                "have no idea what you're going on ab--",
+            quiz,
+            "${player.displayName}, I haven't spoken with you since bringing you to Kourend, " +
+                "I have no idea what you're on ab--",
         )
         access.setStage(RevealStage)
-        chatNpc(shocked, "ARGH!")
+        val veos = checkNotNull(npc)
+        player.npcAnimSpecific(veos, "seq.urn_search_bit".asRSCM())
+        chatNpc(worried, "ARGH!")
+        player.npcSpotanimSpecific(veos, "spotanim.skeleton_killerwatt_electricshock".asRSCM())
+        player.npcAnimSpecific(veos, "seq.human_killerwatt_electricshock".asRSCM())
         chatPlayer(
             worried,
-            "Veos, this has stopped being funny... Are you alright? I did everything your " +
-                "client asked me to...",
+            "Veos, this isn't funny anymore... Are you alright? I did all that your client asked of me...",
         )
-        client("That you did.")
-        chatPlayer(confused, "Uhm... Veos?")
-        client("You have served me well. For that, you have my gratitude.")
-        chatPlayer(shocked, "Who are you? What have you done to Veos?")
-        client("You need not worry about him. I shall see that no harm comes to him.")
-        client("As for who I am... that does not matter.")
-        chatPlayer(angry, "I deserve to know!")
-        client("Knowledge can be a curse. Sometimes it is better not to know.")
+        client("Indeed you have.")
+        chatPlayer(worried, "Uhm... Veos?")
+        client("You have done well. For that, you have my thanks.")
+        chatPlayer(angry, "Who are you? What have you done with Veos?")
+        client("You need not fear for him. I will ensure no harm<br><col=000080>comes his way.")
+        client("As for who I am... Well, that is of no importance.")
+        chatPlayer(angry, "I have a right to know!")
+        client("Knowledge can be a curse. Sometimes, it is better to<br><col=000080>remain unaware.")
         client(
-            "Now, it is time to return this mind to consciousness... Do not worry, I will see " +
-                "that he rewards you. You have been very useful to me, after all..."
+            "Now, time to release this mind back to consciousness...<br>" +
+                "<col=000080>Don't worry, I'll make sure he rewards you. After all,<br>" +
+                "<col=000080>you've been very useful to me...",
         )
-        repeat(LampCount) { access.invAddOrDrop(objRepo, Lamp) }
-        access.invAddOrDrop(objRepo, Memoirs)
-        access.removeEverywhere(Orb)
-        player.lampsRubbed = 0
-        quest.completeQuest(access)
+        if (!quest.completeQuest(access, additionalRewards = completionItems)) {
+            // UNVERIFIED: full-inventory reward refusal (quest invariant)
+            mesbox("You need three free inventory spaces to receive your rewards.")
+            return
+        }
+        access.revoke(Orb)
     }
 
     private suspend fun Dialogue.client(text: String) {
-        chatNpcSpecific(ClientName, ClientChathead, neutral, "<col=000080>$text</col>")
+        chatNpcSpecific(ClientName, ClientChathead, shifty, "<col=000080>$text</col>")
     }
 
     private suspend fun Dialogue.reclaimRewards() {
+        // UNVERIFIED: reward recovery animations and lamp-only cases (wiki transcript)
         chatPlayer(sad, LostSomething)
-        chatNpc(confused, "But I haven't given you anything lately.")
-        chatPlayer(neutral, "Yes, you did. You gave me a reward for helping your client.")
+        chatNpc(confused, "But I haven't given you anything recently.")
+        chatPlayer(neutral, "Yes you did. You gave me a reward for helping your client.")
         chatNpc(confused, "Client? I don't...")
         mesbox("Veos suddenly jumps.")
         chatNpc(
             neutral,
-            "Ah, it's coming back to me now. Sorry, friend, my memory isn't what it used to be.",
+            "Ah I remember now. Apologies friend, my mind isn't what it once was.",
         )
         val memoirs = !player.owns(Memoirs) && !player.owns(BookOfTheDead)
-        val lamps = (LampCount - player.lampsRubbed - player.ownedCount(Lamp)).coerceAtLeast(0)
+        val unaccounted = (CompleteStage + LampCount - stage(player) - player.ownedCount(Lamp)).coerceAtLeast(0)
+        val onGround = if (unaccounted > 0) objRepo.countOwned(Lamp, player, unaccounted) else 0
+        val lamps = unaccounted - onGround
         if (!memoirs && lamps == 0) {
             chatNpc(
                 neutral,
-                "I do remember rewarding you. I'm afraid I don't have anything else to give you, " +
-                    "though.",
+                "I do remember rewarding you. I'm afraid I don't have anything else for you though.",
             )
             return
         }
-        chatNpc(happy, "I do have a few things for you. Enjoy!")
-        if (memoirs) {
-            access.invAddOrDrop(objRepo, Memoirs)
+        val result = player.invTransaction(access.inv) {
+            val into = select(access.inv)
+            if (memoirs) add(into, Memoirs.asRSCM(), 1)
+            if (lamps > 0) add(into, Lamp.asRSCM(), lamps)
         }
-        repeat(lamps) { access.invAddOrDrop(objRepo, Lamp) }
+        if (result.failure) {
+            chatNpc(neutral, "You don't have enough room in your backpack.")
+            return
+        }
+        chatNpc(happy, "I do have some things for you. Enjoy!")
     }
 
-    /** Talk-to topic for a Kourend general store owner, or `null` when there's nothing to ask. */
     fun storeTopic(player: Player, store: KourendStore): String? {
         if (stage(player) != StartedStage || talkedTo(player, store)) {
             return null
@@ -548,42 +533,43 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
         }
     }
 
-    private suspend fun Dialogue.jotDown(store: KourendStore, suffix: String = "") {
+    private suspend fun Dialogue.jotDown(store: KourendStore): Boolean {
+        if (storeTopic(player, store) == null || !hasWritingKit()) return false
         val last = KourendStore.entries.all { it == store || talkedTo(player, it) }
         VarPlayerIntMapSetter.set(player, store.talkedVarbit, 1)
         if (last) {
             access.setStage(InfoGatheredStage)
-            mesbox(
-                "As you jot down the final information on ${store.city}, you hear a mysterious " +
-                    "whisper in your ear. 'Return to Veos...'"
-            )
+            val message = "As you jot down the final information on ${store.city}, you hear a mysterious whisper in your ear."
+            access.mes("$message<br>'Return to Veos...'")
+            mesbox("$message 'Return to Veos...'")
         } else {
-            doubleobjbox(
-                Scroll,
-                Quill,
-                "You jot down all of the information ${store.keeper} had to say about " +
-                    "${store.city}.$suffix",
-            )
+            val note = when (store) {
+                KourendStore.Hosidius -> "the information Horace had to say about Hosidius."
+                KourendStore.Piscarilius ->
+                    "all of the information Leenz had to say about Port Piscarilius... With slightly less poetry."
+                else -> "all of the information ${store.keeper} had to say about ${store.city}."
+            }
+            doubleobjbox(Scroll, 400, Quill, 400, "You jot down $note")
         }
+        return true
     }
 
+    // TODO(content): Correct mesanims. The dialogue is from the wiki transcript.
     private suspend fun Dialogue.leenzInterview() {
         chatPlayer(quiz, "Can I ask you about Port Piscarilius?")
         chatNpc(
             happy,
-            "If it's Piscarilius knowledge you'd like to find, you'll have to take a peek " +
-                "inside my mind!",
+            "If it's Piscarilius information you seek, it's in my brain that you must peek!",
         )
         if (!hasWritingKit()) {
             chatPlayer(
                 sad,
-                "Sorry, I meant to write all of this down, but I haven't brought the right " +
-                    "equipment! Could you save that rhyme for later?",
+                "I'm sorry, I was hoping to write this all down but I don't have the correct " +
+                    "equipment! Can you hold that rhyme?",
             )
             chatNpc(
                 happy,
-                "If there's one thing I do better than the rest, it's sitting here patiently " +
-                    "awaiting my guests!",
+                "If there's one thing, that I do best, it's waiting patiently, for my guests!",
             )
             return
         }
@@ -593,43 +579,42 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
             onProvides = {
                 chatPlayer(
                     happy,
-                    "You're a cheerful one! So what does Port Piscarilius provide for Great " +
-                        "Kourend?",
+                    "You're certainly a chirpy woman! What is it that Port Piscarilius provides " +
+                        "for Great Kourend?",
                 )
                 chatNpc(
                     happy,
-                    "Here in Port Piscarilius you'll meet, fishermen, traders, pirates and me. " +
-                        "Led by our ruthless leader, Shauna Piscarilius, none can best her, " +
-                        "you'll agree.",
+                    "Within Port Piscarilius, you'll find, great fisherman, traders, pirates and I. " +
+                        "All lead, by our ruthless leader, Shauna Piscarilius, none yet to supersede her.",
                 )
                 chatNpc(
                     happy,
-                    "Should you meet her, don't be surprised, her methods are cruel. With her " +
-                        "in charge, every pirate's as tame as a mule.",
+                    "No surprise if you meet her, her tactics are ruthless. Her demeanour renders, " +
+                        "all pirates toothless.",
                 )
                 chatNpc(
                     happy,
-                    "Our great shore and our trade, hold treasures to see, providing exports and " +
-                        "fish, in quantities aplenty.",
+                    "Our great shore and trading, have treasures to be found, providing export " +
+                        "and fish, in quantities abound.",
                 )
             },
             onToDo = {
                 chatPlayer(quiz, "What is there to do in Port Piscarilius?")
                 chatNpc(
                     happy,
-                    "Our shore overflows, with gold from the sea, and the most loyal of our " +
-                        "people are given the key. You may stand on our shores and collect, the " +
-                        "great anglerfish, that others only... covet?",
+                    "Our shore is brimming, with gold from the sea, the most loyal of our people, " +
+                        "are handed the key. We'll let you stand on our shores and collect, the " +
+                        "great anglerfish; other only... covet?",
                 )
-                jotDown(KourendStore.Piscarilius, suffix = " With slightly less poetry.")
-                chatPlayer(confused, "Hold on a moment... that last one didn't rhyme very well!")
+                if (!jotDown(KourendStore.Piscarilius)) return@interview
+                chatPlayer(happy, "Hang on a second... that last one didn't rhyme too well!")
                 chatNpc(
                     angry,
-                    "Listen here, pal, nobody messes with folk in Port Piscarilius. Do you want " +
-                        "cheerful rhyming Leenz, or cross, gruff and painful Leenz?",
+                    "Listen here pal, you don't mess with people in Port Piscarilius. Do you " +
+                        "want happy rhyming Leenz, or angry, gruff and pain-inflicting Leenz?",
                 )
-                chatPlayer(happy, "Cheerful rhyming Leenz, please! Thanks for your help!")
-                chatNpc(happy, "Any time, my adventuring friend, enjoy Great Kourend to the end!")
+                chatPlayer(worried, "Happy rhyming Leenz, please! Thanks for your help!")
+                chatNpc(happy, "Anytime, my adventuring friend, enjoy your time in Great Kourend!")
             },
         )
     }
@@ -637,33 +622,29 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
     private suspend fun Dialogue.regathInterview() {
         chatPlayer(quiz, "Can I ask you about Arceuus?")
         chatNpc(
-            neutral,
-            "This city keeps knowledge that most would consider unsafe to share. Why should I " +
-                "place such trust in you?",
+            shifty,
+            "This city holds knowledge many would deem unsafe to share. Why should I be so trusting to you?",
         )
-        chatPlayer(neutral, "Well, I'm a...")
-        chatPlayer(confused, "Uhm...")
+        chatPlayer(shifty, "Well, I'm a...")
+        chatPlayer(quiz, "Uhm...")
         chatPlayer(
             happy,
-            "A journalist! Yes, a journalist from the mainland. I want to tell the rest of the " +
-                "world how this amazing city works.",
+            "A journalist! Yes, a journalist from the mainland. I want to let the wider world " +
+                "know of how this incredible city works.",
         )
-        chatNpc(quiz, "Somebody willing to spread word of our great city far and wide?")
+        chatNpc(quiz, "Someone willing to share knowledge of our great city to many others?")
         chatNpc(
-            neutral,
-            "Very well, then. The rest of the world could certainly stand to learn about our " +
-                "great library.",
+            shifty,
+            "Very well, then. The rest of the world could certainly do with learning about our great library.",
         )
         if (!hasWritingKit()) {
             chatPlayer(
                 sad,
-                "I meant to write all of this down, but I don't have the right equipment with " +
-                    "me! I'll be right back!",
+                "I was hoping to write this all down but I don't have the correct equipment! I'll be back in a tick!",
             )
             chatNpc(
                 neutral,
-                "Forgetting your equipment hardly makes you a good journalist. Very well. I " +
-                    "shall await your return.",
+                "You're not a very good journalist if you forget your equipment. Very well, then. I'll await your return.",
             )
             return
         }
@@ -671,58 +652,52 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
             "So what exactly is it the people Arceuus bring to Great Kourend?",
             "What is there to do in Arceuus?",
             onProvides = {
-                chatPlayer(quiz, "So what exactly do the people of Arceuus bring to Great Kourend?")
+                chatPlayer(quiz, "So what exactly is it the people Arceuus bring to Great Kourend?")
                 chatNpc(
                     neutral,
-                    "Arceuus is home to scholars of both literature and magic, led by the great " +
-                        "Trobin Arceuus. He drives us to push the limits of what we know about " +
-                        "magic, souls and the crafting of runic energy.",
+                    "Arceuus is filled with literary and magical scholars. Lead by the great " +
+                        "Trobin Arceuus. As a leader, he assists in pushing the limit of our " +
+                        "knowledge surrounding magical abilities, souls and the crafting of runic energy.",
                 )
                 chatNpc(
                     neutral,
-                    "He has no interest in petty control. He focuses instead on growing the " +
-                        "knowledge of Great Kourend.",
+                    "He cares not for petty control, focusing instead on the expansion of knowledge within Great Kourend.",
                 )
             },
             onToDo = {
                 chatPlayer(quiz, "What is there to do in Arceuus?")
                 chatNpc(
-                    neutral,
-                    "Our library is a sight to behold, but its thousands of years of runic, " +
-                        "magical and religious knowledge are trifles next to the power of the " +
-                        "Dark Altar.",
+                    shifty,
+                    "Our library is something to behold, but the millennia of knowledge found " +
+                        "there - runic, magical and religious - are but small findings compared to the power of the Dark Altar.",
                 )
                 chatNpc(
-                    neutral,
-                    "Through its power we have learnt a great deal about life and death. That " +
-                        "knowledge could be yours too.",
+                    shifty,
+                    "Through its power, we have great knowledge of life and death. This knowledge could be yours as well.",
                 )
                 access.say("ARGH!")
+                access.anim("seq.urn_search_bit")
                 doubleobjbox(
                     Scroll,
+                    400,
                     Quill,
-                    "Your quill and scroll glow, causing a seething pain to run through your " +
-                        "hand and arm.",
+                    400,
+                    "Your quill and scroll glow, causing a seething pain to run through your hand and arm.",
                 )
-                chatNpc(quiz, "What is the matter, journalist?")
-                chatPlayer(confused, "I... I'm not sure.")
-                chatPlayer(
-                    neutral,
-                    "I must have caught my finger on the quill. Sorry, please go on.",
-                )
+                chatNpc(shifty, "What is the matter, journalist?")
+                chatPlayer(worried, "I... I don't know.")
+                chatPlayer(shifty, "I must have caught my finger with the quill. Apologies; please continue.")
                 chatNpc(
-                    neutral,
-                    "Very well. As I said, the rewards our city offers are priceless. Our " +
-                        "magical research is child's play next to the secrets of Blood and Soul " +
-                        "runecrafting.",
+                    shifty,
+                    "Very well. As mentioned, rewards on offer within our city are priceless. " +
+                        "The sharing of our magical research is but child's play compared to the knowledge of Blood and Soul runecrafting.",
                 )
-                jotDown(KourendStore.Arceuus)
+                if (!jotDown(KourendStore.Arceuus)) return@interview
                 chatPlayer(happy, "Thanks for your help!")
                 chatNpc(
-                    neutral,
-                    "You are welcome. Spread word of this great city with what you have " +
-                        "learnt, and perhaps take more care with how you hold your scroll in " +
-                        "future...",
+                    shifty,
+                    "You're welcome. Spread the word of this great city with the new knowledge " +
+                        "you have gained, and perhaps be more careful with how you hold your scroll in the future...",
                 )
             },
         )
@@ -732,50 +707,47 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
         chatPlayer(quiz, "Can I ask you about Lovakengj?")
         chatNpc(
             happy,
-            "Why, I'd love a chat! I always enjoy talking about this great city of ours.",
+            "Why I'd be happy to have a chat! I do enjoy talking about this great city of ours.",
         )
         if (!hasWritingKit()) {
             chatPlayer(
                 sad,
-                "Oh dear, sorry, I meant to write all of this down but I don't have the right " +
-                    "equipment! I'll be right back!",
+                "Oh dear, excuse me, I was hoping to write this all down but I don't have the " +
+                    "correct equipment! I'll be back in a tick!",
             )
-            chatNpc(happy, "Very well, I look forward to our chat!")
+            chatNpc(happy, "Very well, I look forward to chatting with you!")
             return
         }
         interview(
             "What is it that Lovakengj provides for Great Kourend?",
             "What is there to do in Lovakengj?",
             onProvides = {
-                chatPlayer(quiz, "What does Lovakengj provide for Great Kourend?")
+                chatPlayer(quiz, "What is it that Lovakengj provides for Great Kourend?")
                 chatNpc(
                     happy,
-                    "Lovakengj is full of tremendously skilled blacksmiths. Under Vulcana " +
-                        "Lovakengj's leadership, our clever ways of saving materials make us the " +
-                        "best blacksmiths in the land.",
+                    "Lovakengj is filled with incredibly skilled blacksmiths. Under the leadership " +
+                        "of Vulcana Lovakengj, our intelligent material saving skills make us the finest blacksmiths in the land.",
                 )
                 chatNpc(
                     happy,
-                    "Armour, weapons, tools and structures - our city supplies all of Kourend " +
-                        "with them, to the finest standards any dwarf or human has seen.",
+                    "Armours, weaponry, tools and structures - our city supplies Kourend with all " +
+                        "of these to the finest standards known to Dwarf and Human alike.",
                 )
             },
             onToDo = {
                 chatPlayer(quiz, "What is there to do in Lovakengj?")
                 chatNpc(
                     neutral,
-                    "Well, making dynamite and mining in the sulphur mine aren't pretty jobs, " +
-                        "but someone has to do them!",
+                    "Well creating dynamite and mining in the sulphur mine isn't a pretty job, but someone has to do it!",
                 )
                 chatNpc(
-                    neutral,
-                    "We also make the armour the soldiers of the Shayzien Army wear, and that's " +
-                        "before you even get to the Blast Mine.",
+                    happy,
+                    "We also make the armour worn by the very soldiers of the Shayzien Army here, not to mention the Blast Mine.",
                 )
-                chatNpc(happy, "The rewards to be had in our city are not to be sniffed at!")
-                jotDown(KourendStore.Lovakengj)
+                chatNpc(happy, "The rewards able to be reaped in our city are nothing to be scoffed at!")
+                if (!jotDown(KourendStore.Lovakengj)) return@interview
                 chatPlayer(happy, "Thanks for your help!")
-                chatNpc(happy, "Any time! Do come back soon!")
+                chatNpc(happy, "Anytime! Come back soon!")
             },
         )
     }
@@ -784,19 +756,18 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
         chatPlayer(quiz, "Can I ask you about Shayzien?")
         chatNpc(
             happy,
-            "Well, I could give yer a bit of info if that's all yer after. It gets lonely in " +
-                "'ere while me mates are out fightin' the good fight!",
+            "Well I could give you some info if that's all yer wantin'. Gets lonely in 'ere " +
+                "while me mates are out there fightin' the good war!",
         )
         if (!hasWritingKit()) {
             chatPlayer(
                 sad,
-                "Sorry, I meant to write all of this down, but I don't have the right " +
-                    "equipment!",
+                "Apologies, I was hoping to write this all down but I don't have the correct equipment!",
             )
             chatNpc(
                 laugh,
-                "Well yer can't remember everythin' I 'ave to say about this wee 'ouse without " +
-                    "it, can yer? Come back when yer 'ead's not so frazzled!",
+                "Well ye canne remember everything I 'ave to say about this wee 'ouse without " +
+                    "that, can you? Come back when yer 'ead's not all fried!",
             )
             return
         }
@@ -804,31 +775,29 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
             "What is it that Shayzien provides for Great Kourend?",
             "What is there to do in Shayzien?",
             onProvides = {
-                chatPlayer(quiz, "What does Shayzien provide for Great Kourend?")
+                chatPlayer(quiz, "What is it that Shayzien provides for Great Kourend?")
                 chatNpc(
                     happy,
-                    "Cor, what don't we do? This place is packed with officers an' the like. " +
-                        "Led by our strict leader Shiro Shayzien, 'e makes sure all of Great " +
-                        "Kourend stays safe an' sees justice.",
+                    "Phwoar, what don' we do? This place is filled with officers and the like. " +
+                        "Lead by our rig'rous leader Shiro Shayzien, 'e ensures ultimate justice and safety for the entirety of Great Kourend.",
                 )
                 chatNpc(
                     neutral,
-                    "Our soldiers hold off the lizardmen, an' our well-trained medics patch 'em " +
-                        "up after a battle. Strict combat trainin' an' discipline. Law, order " +
-                        "an' defence. That's what we live by!",
+                    "Our soldiers fight off the constant threat of the lizardman, while our " +
+                        "'ighly trained medics 'eal them from battle. Strict in combat trainin' " +
+                        "and discipline. Law, order and defence. These are the words we live by!",
                 )
             },
             onToDo = {
                 chatPlayer(quiz, "What is there to do in Shayzien?")
                 chatNpc(
-                    neutral,
-                    "It ain't all pretty 'round 'ere, but if you 'elp out our soldiers and " +
-                        "deal with a bit of organised crime... you'll find the spoils o' war " +
-                        "are mighty fine.",
+                    happy,
+                    "It ain't all pretty 'ere, but if you 'elp our soldiers and tackle some organised " +
+                        "crime... you'll soon find that the spoils o' war are grand.",
                 )
-                jotDown(KourendStore.Shayzien)
+                if (!jotDown(KourendStore.Shayzien)) return@interview
                 chatPlayer(happy, "Thanks for your help!")
-                chatNpc(happy, "No problem, petal, off yer go an' have some fun.")
+                chatNpc(happy, "That's alright petal, you go'un and have fun.")
             },
         )
     }
@@ -837,139 +806,153 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
         chatPlayer(quiz, "Can I ask you about Hosidius?")
         chatNpc(
             happy,
-            "Well, well, my friend! I've spent my whole life in this grand and glorious city. " +
-                "I'd be glad to tell you anything you'd like to know!",
+            "Well, well my friend! I've lived in this great and glorious city all of my life. " +
+                "I'd be happy to share with you anything you'd like to know!",
         )
         if (!hasWritingKit()) {
             chatPlayer(
                 sad,
-                "Oh dear, I'm sorry. I meant to write all of this down but I don't have the " +
-                    "right equipment! Could you hold that thought?",
+                "Oh dear, I'm sorry. I was hoping to write this all down but I don't have the " +
+                    "correct equipment! Can you hold that thought?",
             )
-            chatNpc(happy, "Of course. I'm always happy to chat with my new customers!")
+            chatNpc(happy, "Absolutely. I'm always up for a chat with any of my new patrons!")
             return
         }
         interview(
             "What is it that Hosidius provides for Great Kourend?",
             "What is there to do in Hosidius?",
             onProvides = {
-                chatPlayer(quiz, "What does Hosidius provide for Great Kourend?")
+                chatPlayer(quiz, "What is it that Hosidius provides for Great Kourend?")
                 chatNpc(
                     happy,
-                    "Hosidius is full of keen and skilled farmers! We're led by the remarkably " +
-                        "efficient Kandur Hosidius, whose clever resourcefulness keeps our " +
-                        "farming as productive as it can be.",
+                    "Hosidius is filled with keen and skilled farmers alike! Lead by the incredibly " +
+                        "efficient Kandur Hosidius, his intelligent resourcefulness ensures optimal agricultural production.",
                 )
                 chatNpc(
                     happy,
-                    "Our fields stretch further than the eye can see. With great teamwork, " +
-                        "feeding Great Kourend and supplying its herbs is quite literally the " +
-                        "fruit of our labour.",
+                    "Our fields stretch as far as the eye can see. With incredible teamwork and " +
+                        "group efforts, the ability to provide Great Kourend's people with food " +
+                        "and herbal supplies is quite literally the fruits of our labour.",
                 )
             },
             onToDo = {
                 chatPlayer(quiz, "What is there to do in Hosidius?")
                 chatNpc(
                     happy,
-                    "Our communal kitchens and farming patches are lovely. Still, the real " +
-                        "jewels of Hosidius are the vinery and the Tithe farm. Both are world " +
-                        "class!",
+                    "Our personal kitchens and farming patches are lovely. That being said, the " +
+                        "real gems of Hosidius are the vinery and Tithe farm. Both are world class!",
                 )
-                jotDown(KourendStore.Hosidius)
+                if (!jotDown(KourendStore.Hosidius)) return@interview
                 chatPlayer(happy, "Thanks for your help, Horace!")
-                chatNpc(happy, "Any time, friend! Drop by whenever you need any wares!")
+                chatNpc(happy, "Anytime, friend! Feel free to pop along if you ever need any wares!")
             },
         )
     }
 
-    private suspend fun ProtectedAccess.attuneQuill(feather: String) {
+    private suspend fun ProtectedAccess.attuneQuill(feather: String, featherSlot: Int, scrollSlot: Int) {
         if (stage(player) != StartedStage) {
             mes("Nothing interesting happens.")
             return
         }
-        if (inv.count(Quill) > 0) {
+        val selectedFeather = inv[featherSlot] ?: return
+        if (selectedFeather.id != feather.asRSCM() || inv[scrollSlot]?.id != Scroll.asRSCM()) return
+        if (player.owns(Quill)) {
             startDialogue {
-                objbox(
-                    Quill,
-                    "You already have an Enchanted quill in your backpack. There's no need to " +
-                        "make another.",
-                )
+                // UNVERIFIED: duplicate-quill presentation when the quill is stored elsewhere
+                if (inv.count(Quill) == 0) {
+                    mesbox("You already have an enchanted quill. Retrieve it before making another.")
+                } else {
+                    objbox(
+                        Quill,
+                        "You already have an Enchanted quill in your backpack. There's no need to make another.",
+                    )
+                }
             }
             return
         }
-        if (invDel(inv, feather).failure) {
+        val swapped =
+            if (selectedFeather.count == 1) invReplaceSlot(inv, featherSlot, 1, quillType)
+            else invReplace(inv, featherSlot, 1, quillType)
+        if (swapped.failure) {
+            // UNVERIFIED: attunement refusal with a full backpack (quest invariant)
+            mes("You need a free inventory space to make the enchanted quill.")
             return
         }
-        invAddOrDrop(objRepo, Quill)
         startDialogue {
             doubleobjbox(
                 Scroll,
+                400,
                 Quill,
+                400,
                 "You attune the feather to the enchanted scroll, creating an enchanted quill.",
             )
         }
     }
 
-    private suspend fun ProtectedAccess.activateOrb() {
+    private suspend fun ProtectedAccess.activateOrb(slot: Int) {
         if (stage(player) != OrbStage) {
             mes("Nothing interesting happens.")
             return
         }
         if (!nearDarkAltar(player.coords)) {
             startDialogue {
-                objbox(
-                    Orb,
-                    "The orb doesn't seem to respond here. Try moving closer to the Dark Altar.",
-                )
+                // UNVERIFIED: out-of-range box model and zoom (wiki transcript)
+                objbox(Orb, 400, "The orb doesn't seem to respond here. Try moving closer to the Dark Altar.")
             }
             return
         }
-        if (invDel(inv, Orb).failure) {
-            return
-        }
-        invAddOrDrop(objRepo, BrokenGlass)
+        if (inv[slot]?.id != Orb.asRSCM()) return
+        anim("seq.wanted_crystal_ball_scan")
+        spotanim("spotanim.wanted_crystal_ball_scan_spotanim", height = 92)
+        soundSynth("synth.wanted_scan")
+        delay(2)
+        if (stage(player) != OrbStage || !nearDarkAltar(player.coords) || inv[slot]?.id != Orb.asRSCM()) return
+        if (invReplaceSlot(inv, slot, 1, glassType).failure) return
         setStage(OrbActivatedStage)
         say("Argh!")
+        soundSynth("synth.glass_break")
+        mes("You hear a whisper in your ear.<br>'Return... to Veos. My thanks...'")
         startDialogue {
-            objbox(BrokenGlass, "The orb shatters after being held in the air.")
-            mesbox(
-                "You hear a whisper in your ear. <col=000080>'Return... to Veos. My " +
-                    "thanks...'</col>"
-            )
-            chatPlayer(sad, "I really wish someone would warn me about these things sooner...")
+            objbox(BrokenGlass, 400, "The orb shatters after being held in the air.")
+            mesbox("You hear a whisper in your ear. <col=000080>'Return... to Veos. My thanks...'</col>")
+            chatPlayer(angry, "I really wish I would be warned about these things earlier...")
         }
     }
 
-    private suspend fun ProtectedAccess.rubLamp() {
+    private suspend fun ProtectedAccess.rubLamp(slot: Int) {
+        if (stage(player) !in CompleteStage until CompleteStage + LampCount) return
         val stat = chooseLampSkill("Choose the stat you wish to be advanced!") ?: return
-        if (invDel(inv, Lamp).failure) {
-            return
+        val progress = stage(player)
+        if (progress !in CompleteStage until CompleteStage + LampCount) return
+        if (invDel(inv, Lamp, slot = slot).failure) return
+        VarPlayerIntMapSetter.set(player, PROGRESS, progress + 1)
+        val gained = "%,d".format(Locale.US, statAdvance(stat, LampXp))
+        val skill = checkNotNull(ServerCacheManager.getStats(stat)).displayName.replaceFirstChar { it.uppercase() }
+        soundSynth("synth.found_gem")
+        startDialogue {
+            mesbox("<col=0000ff>Your wish has been granted!</col><br>You have been awarded $gained $skill experience!")
         }
-        player.lampsRubbed = (player.lampsRubbed + 1).coerceAtMost(LampCount)
-        statAdvance(stat, LampXp)
-        mes("Your wish has been granted!")
     }
 
-    private fun ProtectedAccess.removeEverywhere(obj: String) {
+    private fun ProtectedAccess.revoke(obj: String) {
         val held = inv.count(obj)
-        if (held > 0) {
-            invDel(inv, obj, held, strict = false)
-        }
-        val bank = player.invMap[BankInv] ?: return
-        val banked = bank.count(obj)
-        if (banked > 0) {
-            invDel(bank, obj, banked, strict = false)
+        if (held > 0) invDel(inv, obj, held, strict = false)
+        for (name in STORED_INVS) {
+            val storage = player.invMap[name] ?: continue
+            val count = storage.count(obj)
+            if (count > 0) invDel(storage, obj, count, strict = false)
         }
     }
 
-    private fun Player.owns(obj: String): Boolean = ownedCount(obj) > 0
+    private fun Player.owns(obj: String): Boolean = ownedCount(obj) > 0 || objRepo.containsOwned(obj, this)
 
     private fun Player.ownedCount(obj: String): Int =
-        inv.count(obj) + worn.count(obj) + (invMap[BankInv]?.count(obj) ?: 0)
+        inv.count(obj) + worn.count(obj) + STORED_INVS.sumOf { invMap[it]?.count(obj) ?: 0 }
 
     private fun nearDarkAltar(coords: CoordGrid): Boolean =
         coords.level == DarkAltar.level &&
-            max(abs(coords.x - DarkAltar.x), abs(coords.z - DarkAltar.z)) <= DarkAltarRadius
+            abs(coords.x - DarkAltar.x) <= DarkAltarRadius &&
+            abs(coords.z - DarkAltar.z) <= DarkAltarRadius
 
     private enum class OrbTopic {
         Task,
@@ -980,6 +963,29 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
     private companion object {
         private const val QuestKey = "quest_clientofkourend"
         private const val XMarksTheSpotKey = "quest_xmarksthespot"
+        private const val PROGRESS = "varbit.veos_progress"
+
+        private const val JOURNAL_SCROLL =
+            "To gather the information, Veos gave me an Enchanted Scroll and taught me how to " +
+                "make an Enchanted Quill. Veos suggested I gather the information by talking to " +
+                "the General Store Owners of each city."
+        private const val JOURNAL_START =
+            "I agreed to help Veos and his Mysterious Client gather information on the five cities " +
+                "of Great Kourend. $JOURNAL_SCROLL"
+        private const val JOURNAL_INTERVIEWS =
+            "I spoke to all of the General Store Owners. While speaking with the Arceuus Store " +
+                "Owner, the Dark Altar was mentioned. The mention of this caused the Enchanted " +
+                "Quill to glow and damage my hand."
+        private const val JOURNAL_RETURN =
+            "I returned to Veos who informed me that his Mysterious Client had another task for me."
+        private const val JOURNAL_ORB =
+            "$JOURNAL_RETURN Veos gave me a Mysterious Orb and asked me to activate it next to the Dark Altar."
+        private const val JOURNAL_ACTIVATED =
+            "I activated the Mysterious Orb near the Dark Altar and it exploded with power."
+        private const val JOURNAL_REVEAL =
+            "I returned to Veos to let him know what had happened but he had no memory of the " +
+                "previous events. Suddenly, his eyes glowed red and his body was taken over by " +
+                "his Mysterious Client."
 
         private const val NotStartedStage = 0
         private const val StartedStage = 1
@@ -997,8 +1003,9 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
         private const val Memoirs = "obj.veos_kharedsts_memoirs"
         private const val BookOfTheDead = "obj.book_of_the_dead"
         private const val BrokenGlass = "obj.broken_glass"
-        private const val BankInv = "inv.bank"
+        private val STORED_INVS = listOf("inv.bank", "inv.gravestone", "inv.death_permanent")
 
+        // UNVERIFIED: coloured feather attunement presentation (wiki description)
         private val Feathers =
             listOf(
                 "obj.feather",
@@ -1020,6 +1027,7 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
         private const val LampCount = 2
         private const val LampXp = 500.0
 
+        // UNVERIFIED: exact activation boundary (wiki description)
         private val DarkAltar = CoordGrid(1716, 3883, 0)
         private const val DarkAltarRadius = 10
     }

@@ -16,6 +16,7 @@ import org.rsmod.content.generic.locs.doors.DoorTranslations
 import org.rsmod.content.quest.area.baxtorianfalls.waterfall.WaterfallQuest.Companion.AMULET
 import org.rsmod.content.quest.util.fadeFromBlack
 import org.rsmod.content.quest.util.fadeToBlack
+import org.rsmod.content.skills.magic.runepouch.RunePouch
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.HitType
 import org.rsmod.game.loc.BoundLocInfo
@@ -116,8 +117,11 @@ internal suspend fun ProtectedAccess.washDownstream() {
 }
 
 internal fun Player.carriesUnpeacefulItem(): Boolean {
+    if (RunePouch.hasRunes(this)) {
+        return true
+    }
     val carried = inv.filterNotNull { true } + worn.filterNotNull { true }
-    return carried.any { getInvObj(it).isUnpeaceful() }
+    return carried.any { it.id !in RUNE_POUCH_IDS && getInvObj(it).isUnpeaceful() }
 }
 
 private fun ItemServerType.isUnpeaceful(): Boolean {
@@ -155,6 +159,7 @@ private const val FALL_TICKS = 3
 private const val FADE_CLOSE_TICKS = 2
 
 private val RUNE_CATEGORY = "category.rune".asRSCM(RSCMType.CATEGORY)
+private val RUNE_POUCH_IDS = RunePouch.pouches.map { it.asRSCM(RSCMType.OBJ) }.toSet()
 
 private val ALWAYS_FORBIDDEN_SLOTS = setOf(Wearpos.RightHand, Wearpos.Quiver)
 

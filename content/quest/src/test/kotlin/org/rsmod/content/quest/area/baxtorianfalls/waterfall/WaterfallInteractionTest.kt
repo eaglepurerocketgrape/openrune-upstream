@@ -275,11 +275,45 @@ class WaterfallInteractionTest {
         peaceful.give("obj.coins", 100)
         peaceful.give("obj.tome_of_fire")
         peaceful.player.worn[1] = InvObj("obj.graceful_cape", 1)
+        VarPlayerIntMapSetter.set(peaceful.player, "varbit.rune_pouch_quantity_1", 1)
         peaceful.useOnLoc(TOMBSTONE, TOMBSTONE_COORDS, PEBBLE)
         peaceful.finish()
         assertEquals(WaterfallCoords.TOMB_ENTRY, peaceful.player.coords)
         assertEquals(ENTERED_TOMB, peaceful.stage())
         assertEquals(1, peaceful.total(PEBBLE))
+    }
+
+    @Test
+    fun `the tombstone refuses filled rune pouches but admits empty ones`() {
+        val fourthSlot = "varbit.rune_pouch_quantity_4"
+        val pouches =
+            listOf(
+                "obj.bh_rune_pouch" to "varbit.rune_pouch_quantity_3",
+                "obj.bh_rune_pouch_trouver" to "varbit.rune_pouch_quantity_3",
+                "obj.divine_rune_pouch" to fourthSlot,
+                "obj.divine_rune_pouch_trouver" to fourthSlot,
+            )
+        for ((pouch, lastSlot) in pouches) {
+            val f = Fixture(READ_BOOK)
+            f.player.coords = TOMBSTONE_BANK
+            f.give(PEBBLE)
+            f.give(pouch)
+            VarPlayerIntMapSetter.set(f.player, lastSlot, 1)
+
+            f.useOnLoc(TOMBSTONE, TOMBSTONE_COORDS, PEBBLE)
+            f.finish()
+            assertEquals(TOMBSTONE_BANK, f.player.coords, pouch)
+            assertEquals(READ_BOOK, f.stage(), pouch)
+
+            VarPlayerIntMapSetter.set(f.player, lastSlot, 0)
+            if (lastSlot != fourthSlot) {
+                VarPlayerIntMapSetter.set(f.player, fourthSlot, 1)
+            }
+            f.useOnLoc(TOMBSTONE, TOMBSTONE_COORDS, PEBBLE)
+            f.finish()
+            assertEquals(WaterfallCoords.TOMB_ENTRY, f.player.coords, pouch)
+            assertEquals(ENTERED_TOMB, f.stage(), pouch)
+        }
     }
 
     @Test

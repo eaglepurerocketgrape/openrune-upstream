@@ -19,6 +19,7 @@ import org.rsmod.api.db.jdbc.GameDatabase
 import org.rsmod.api.net.central.CentralAuthResult
 import org.rsmod.api.net.central.InflightCentralAuth
 import org.rsmod.api.net.central.OpenRuneCentralWorldLink
+import org.rsmod.api.net.rsprot.writeRefusedLogin
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.realm.RealmConfig
 import org.rsmod.api.registry.account.AccountRegistry
@@ -496,10 +497,9 @@ class AccountLoadResponseHook(
         }
     }
 
-    private fun writeErrorResponse(response: LoginResponse) {
-        logger.info { "Login refused for '${loginBlock.username}': ${response::class.simpleName}" }
+    internal fun writeErrorResponse(response: LoginResponse) {
         clearLoginSecrets()
-        channelResponses.writeFailedResponse(response)
+        channelResponses.writeRefusedLogin(logger, loginBlock.username, response)
     }
 
     private fun clearLoginSecrets() {

@@ -229,8 +229,7 @@ class SleepingGiantsQuest @Inject constructor(private val room: SleepingGiantsRo
         lineByLine("Please...", "follow in.") { chatKovacOutside(neutral, it) }
         chatPlayer(worried, "Hang on... is this a trick? Are you going to cook and eat me?!")
         chatKovacOutside(neutral, "No...<br> ")
-        chatNpcSpecificNp(KOVAC_NAME, KOVAC_STRIKE, neutral, "No...<br>follow.")
-        delay(2)
+        chatKovacOutside(neutral, "No...<br>follow.")
     }
 
     /** The outside Kovac's name only changes once the quest stage has reached the client. */

@@ -38,8 +38,13 @@ public class GameCoroutine(public val debugName: String? = null) {
     }
 
     public fun cancel(exception: CancellationException = CancellationException()) {
-        suspension?.continuation?.resumeWithException(exception)
+        val cancelled = suspension ?: return
         suspension = null
+        try {
+            cancelled.continuation.resumeWithException(exception)
+        } finally {
+            suspension = null
+        }
     }
 
     public fun resumeWith(value: Any) {

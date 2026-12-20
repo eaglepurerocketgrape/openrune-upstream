@@ -348,7 +348,12 @@ class PackServerConfig(
                     ),
                 ),
                 extraDeps = sharedInputs,
-                extraFingerprints = mapOf("base-archive" to "${baseArchive?.crc}:${baseArchive?.revision}"),
+                extraFingerprints = buildMap {
+                    put("base-archive", "${baseArchive?.crc}:${baseArchive?.revision}")
+                    if (packType.table == "npc" || packType.table == "object") {
+                        put("examine-packing-version", "1")
+                    }
+                },
             ) { packCache, _ ->
                 ensureManagers()
                 packType.pack(this, packCache, parsed, packType.table)

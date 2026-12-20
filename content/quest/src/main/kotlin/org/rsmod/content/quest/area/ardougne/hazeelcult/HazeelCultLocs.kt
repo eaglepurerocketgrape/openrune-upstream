@@ -2,12 +2,14 @@ package org.rsmod.content.quest.area.ardougne.hazeelcult
 
 import jakarta.inject.Inject
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.protect.forcedWalk
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpLoc2
 import org.rsmod.api.script.onOpLocU
+import org.rsmod.content.generic.locs.doors.DoorTranslations
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.ArmourReturned
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.CarnilleanArmour
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.ChestKey
@@ -22,15 +24,13 @@ import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-/**
- * The scenery of the quest: the five sewer valves and the raft they steer, the cave and the
- * Carnilleans' stairs, ladders, range, crate, cupboard, hidden wall and chests. The generic ladder
- * script already owns the plain ladders to and from the secret attic room.
- */
 class HazeelCultLocs
 @Inject
-constructor(private val quest: HazeelCultQuest, private val locRepo: LocRepository) :
-    PluginScript() {
+constructor(
+    private val quest: HazeelCultQuest,
+    private val locRepo: LocRepository,
+    private val household: HazeelCultHousehold,
+) : PluginScript() {
 
     override fun ScriptContext.startup() {
         for (valve in SewerValve.entries) {
@@ -39,24 +39,14 @@ constructor(private val quest: HazeelCultQuest, private val locRepo: LocReposito
         onOpLoc1(Raft) { boardRaft(it.loc) }
         onOpLoc1(CaveEntrance) {
             arriveDelay()
+            anim("seq.human_longcrawl")
+            soundSynth("synth.climbing_loop", loops = 2, delay = 4)
+            delay(1)
             telejump(HazeelSewers.CaveEntry)
-        }
-        onOpLoc1(CaveStairs) {
-            arriveDelay()
-            telejump(HazeelSewers.CaveExit)
-        }
-
-        onOpLoc1(HouseStairsUp) {
-            arriveDelay()
-            telejump(HouseUpstairs)
-        }
-        onOpLoc1(HouseStairsDown) {
-            arriveDelay()
-            telejump(HouseGroundFloor)
         }
         onOpLoc1(BasementLadderDown) {
             arriveDelay()
-            anim(ClimbSeq)
+            anim("seq.human_pickupfloor")
             delay(1)
             telejump(Basement)
         }
@@ -72,9 +62,13 @@ constructor(private val quest: HazeelCultQuest, private val locRepo: LocReposito
         onOpLocU(Range) { warnAwayFromRange() }
         onOpLoc1(Crate) { searchCrate() }
 
-        onOpLoc1(WallKnock) { knockOnWall() }
-        onOpLoc1(AtticChest) { searchAtticChest() }
-        onOpLocU(AtticChest, ChestKey) { searchAtticChest() }
+        for (wall in listOf(Wall, WallKnock, WallPush)) {
+            onOpLoc1(wall) { knockOnWall(it.loc) }
+        }
+        for (chest in listOf(AtticChest, AtticChestVisible)) {
+            onOpLoc1(chest) { searchAtticChest() }
+            onOpLocU(chest, ChestKey) { searchAtticChest() }
+        }
         onOpLoc1(HideoutChest) { searchHideoutChest() }
 
         onOpLoc1(CupboardShut) { toggleCupboard(it.loc, CupboardOpen) }
@@ -82,6 +76,7 @@ constructor(private val quest: HazeelCultQuest, private val locRepo: LocReposito
         onOpLoc2(CupboardOpen) { toggleCupboard(it.loc, CupboardShut) }
 
         onOpHeld1(HazeelMark) {
+            // UNVERIFIED: amulet inspection interface and wording (wiki description).
             mesbox(
                 "The amulet is engraved with five sewer valves. From left to right they are " +
                     "turned: ${SewerValve.amuletPattern()}."
@@ -103,12 +98,10 @@ constructor(private val quest: HazeelCultQuest, private val locRepo: LocReposito
                     false,
                     title = "The valve is currently turned to the $current.",
                 )
-            if (!turn) {
-                mesbox("You leave the valve alone.")
-                return@startDialogue
-            }
+            if (!turn) return@startDialogue
             val flipped = player.vars[valve.varbit] == 1
             VarPlayerIntMapSetter.set(player, valve.varbit, if (flipped) 0 else 1)
+            access.soundSynth("synth.drain")
             mesbox(
                 "You turn the valve to the $other. Beneath your feet you hear the sudden " +
                     "sound of rushing water."
@@ -119,8 +112,7 @@ constructor(private val quest: HazeelCultQuest, private val locRepo: LocReposito
     private suspend fun ProtectedAccess.boardRaft(raft: BoundLocInfo) {
         arriveDelay()
         if (raft.coords != HazeelSewers.RaftStart) {
-            telejump(HazeelSewers.RaftLanding)
-            mesbox("The raft flows back to the cave entrance.")
+            rideRaft(HazeelSewers.RaftLanding, "The raft flows back to the cave entrance.")
             return
         }
         if (player.hazeelClivetLocation == 0 && !player.hazeelSewerChat) {
@@ -140,16 +132,28 @@ constructor(private val quest: HazeelCultQuest, private val locRepo: LocReposito
             mesbox("The current is flowing against the raft. It won't move.")
             return
         }
-        telejump(destination)
         val island = HazeelSewers.islandName(correct)
-        if (island == null) {
-            mesbox("The raft washes up the sewer until it reaches the end of the passage.")
-            return
-        }
-        mesbox(
-            "The raft washes up the sewer and stops at the $island island. You'll need to find " +
+        val description =
+            if (island == null) "The raft washes up the sewer until it reaches the end of the passage."
+            else "The raft washes up the sewer and stops at the $island island. You'll need to find " +
                 "the right combination of the five sewer valves above if you want to go further."
-        )
+        rideRaft(destination, description)
+    }
+
+    private suspend fun ProtectedAccess.rideRaft(destination: CoordGrid, description: String) {
+        mesboxNp(description)
+        fadeOverlay(0, 255, 0, 0, 50)
+        try {
+            soundSynth("synth.drain", delay = 30)
+            delay(3)
+            telejump(destination)
+            delay(1)
+            fadeOverlay(0, 0, 0, 255, 50)
+            closeFadeOverlay(2)
+            mesbox(description)
+        } finally {
+            closeFadeOverlayNow()
+        }
     }
 
     private fun ProtectedAccess.canPoisonSoup(): Boolean =
@@ -188,7 +192,9 @@ constructor(private val quest: HazeelCultQuest, private val locRepo: LocReposito
         }
         player.hazeelDogState = 1
         quest.quest.setQuestStage(this, FoodPoisoned)
-        objbox(Poison, "You pour the poison into the pot and it dissolves into the soup.")
+        soundSynth("synth.clock_tick_1", loops = 3)
+        soundSynth("synth.liquid")
+        objbox(Poison, 400, "You pour the poison into the pot and it dissolves into the soup.")
     }
 
     private suspend fun ProtectedAccess.warnAwayFromRange() {
@@ -202,44 +208,60 @@ constructor(private val quest: HazeelCultQuest, private val locRepo: LocReposito
         }
     }
 
+    private fun ProtectedAccess.isHuntingScroll(): Boolean =
+        !player.sidedWithCeril &&
+            quest.stage(player) in InHideout..ArmourReturned &&
+            !player.hazeelGivenScroll
+
     private suspend fun ProtectedAccess.searchCrate() {
         arriveDelay()
-        val hunting = !player.sidedWithCeril && quest.stage(player) == InHideout
-        if (!hunting || inv.contains(ChestKey)) {
+        if (!isHuntingScroll() || inv.contains(ChestKey)) {
             mes("You search the crate but find nothing of interest.")
             return
         }
-        if (!inv.hasFreeSpace()) {
-            objbox(
-                ChestKey,
-                "You search the crate and find an old key hidden at the bottom, but you don't " +
-                    "have enough room to take it.",
-            )
+        if (invAdd(inv, ChestKey, 1).failure) {
+            // UNVERIFIED: full inventory message (wiki walkthrough).
+            objbox(ChestKey, 400, "You don't have enough room to take the key.")
             return
         }
-        invAdd(inv, ChestKey, 1)
-        objbox(ChestKey, "You search the crate and find an old key hidden at the bottom.")
+        soundSynth("synth.pick2")
+        objbox(ChestKey, 400, "You search the crate and find an old key hidden at the bottom.")
     }
 
-    private suspend fun ProtectedAccess.knockOnWall() {
+    private suspend fun ProtectedAccess.knockOnWall(wall: BoundLocInfo) {
         arriveDelay()
-        startDialogue {
-            mesbox(
-                "You knock on the wall. It sounds like there's a hollow space on the other side."
-            )
-            val push = choice2("Yes.", true, "No.", false, title = "Push against the wall?")
-            if (!push) {
-                return@startDialogue
+        val openedTile = DoorTranslations.translateOpen(wall.coords, wall.shape, wall.angle)
+        val inside = player.coords.z >= openedTile.z
+        if (!inside) {
+            startDialogue {
+                mesbox(
+                    "You knock on the wall. It sounds like there's a hollow space on the other side."
+                )
+                if (choice2("Yes.", true, "No.", false, title = "Push against the wall?")) {
+                    access.swingWall(wall, openedTile, openedTile)
+                }
             }
-            val inside = player.coords.z >= HiddenRoom.z
-            access.telejump(if (inside) HiddenRoomDoor else HiddenRoom)
+            return
         }
+        swingWall(wall, openedTile, wall.coords)
+    }
+
+    private suspend fun ProtectedAccess.swingWall(
+        wall: BoundLocInfo,
+        openedTile: CoordGrid,
+        destination: CoordGrid,
+    ) {
+        val placed = locRepo.findExact(wall.coords, wall.shape) ?: return
+        if (placed.entity != wall.entity) return
+        soundSynth("synth.door_open")
+        locRepo.change(wall, "loc.inviswall", WallOpenTicks)
+        locRepo.add(openedTile, "loc.inaccarnilleanbookcase", WallOpenTicks, wall.turnAngle(1), wall.shape)
+        forcedWalk(destination, crossTiles = 1)
     }
 
     private suspend fun ProtectedAccess.searchAtticChest() {
         arriveDelay()
-        val hunting = !player.sidedWithCeril && quest.stage(player) == InHideout
-        if (!inv.contains(ChestKey) || !hunting) {
+        if (!inv.contains(ChestKey) || !isHuntingScroll()) {
             mes("The chest is locked. It looks like it needs a key.")
             return
         }
@@ -247,16 +269,15 @@ constructor(private val quest: HazeelCultQuest, private val locRepo: LocReposito
             mes("You already have the scroll from this chest.")
             return
         }
-        if (!inv.hasFreeSpace()) {
-            objbox(
-                HazeelScroll,
-                "You unlock the chest and find a scroll inside, but you don't have enough room " +
-                    "to take it.",
-            )
+        animateChest()
+        if (!inv.contains(ChestKey) || !isHuntingScroll()) return
+        if (invAdd(inv, HazeelScroll, 1).failure) {
+            // UNVERIFIED: full inventory message (wiki walkthrough).
+            objbox(HazeelScroll, 400, "You don't have enough room to take the scroll.")
             return
         }
-        invAdd(inv, HazeelScroll, 1)
-        objbox(HazeelScroll, "You unlock the chest and find a scroll inside.")
+        quest.advanceTo(this, ArmourReturned)
+        foundInChest(HazeelScroll, "You unlock the chest and find a scroll inside.")
     }
 
     private suspend fun ProtectedAccess.searchHideoutChest() {
@@ -275,68 +296,71 @@ constructor(private val quest: HazeelCultQuest, private val locRepo: LocReposito
             mes("You search the chest but find nothing of interest.")
             return
         }
-        if (!inv.hasFreeSpace()) {
-            objbox(
-                CarnilleanArmour,
-                "You find some armour in the chest, but you don't have enough room to take it.",
-            )
+        animateChest()
+        if (invAdd(inv, CarnilleanArmour, 1).failure) {
+            // UNVERIFIED: full inventory message (wiki walkthrough).
+            objbox(CarnilleanArmour, 400, "You don't have enough room to take the armour.")
             return
         }
-        invAdd(inv, CarnilleanArmour, 1)
         player.hazeelFoundArmour = true
-        objbox(CarnilleanArmour, "You find some armour in the chest.")
+        foundInChest(CarnilleanArmour, "You find some armour in the chest.")
     }
 
-    private fun ProtectedAccess.toggleCupboard(cupboard: BoundLocInfo, to: String) {
+    private suspend fun ProtectedAccess.animateChest() {
+        anim("seq.human_openchest", delay = 10)
+        soundSynth("synth.chest_open", delay = 10)
+        delay(1)
+        soundSynth("synth.chest_close", delay = 45)
+    }
+
+    private suspend fun ProtectedAccess.foundInChest(item: String, text: String) {
+        soundSynth("synth.pick2")
+        objbox(item, 400, text)
+    }
+
+    private suspend fun ProtectedAccess.toggleCupboard(cupboard: BoundLocInfo, to: String) {
+        arriveDelay()
+        if (to == CupboardOpen) anim("seq.human_openchest")
         soundSynth(CupboardSound)
-        locRepo.del(cupboard, CupboardOpenTicks)
-        locRepo.add(cupboard.coords, to, CupboardOpenTicks, cupboard.angle, cupboard.shape)
+        delay(1)
+        val placed = locRepo.findExact(cupboard.coords, cupboard.shape) ?: return
+        if (placed.entity == cupboard.entity) {
+            locRepo.change(cupboard, to, CupboardOpenTicks)
+        }
     }
 
     private suspend fun ProtectedAccess.searchCupboard() {
         arriveDelay()
-        val searching = player.sidedWithCeril && quest.stage(player) == ArmourReturned
-        val hasPoison = inv.contains(Poison)
-        val hasMark = inv.contains(HazeelMark)
-        if (!searching || (player.hazeelEvidenceFound && hasPoison && hasMark)) {
+        if (!player.sidedWithCeril || quest.stage(player) != ArmourReturned || player.hazeelJonesArrested) {
             mes("You search the cupboard but find nothing of interest.")
             return
         }
-        val missing = listOf(hasPoison, hasMark).count { !it }
-        if (inv.freeSpace() < missing) {
-            mesbox(
-                "You search the cupboard and find a bottle of poison along with a mysterious " +
-                    "amulet, but you don't have enough room to take them."
-            )
-            return
-        }
-        if (!hasPoison) invAdd(inv, Poison, 1)
-        if (!hasMark) invAdd(inv, HazeelMark, 1)
-        player.hazeelEvidenceFound = true
         startDialogue {
             doubleobjbox(
                 Poison,
+                400,
                 HazeelMark,
-                "You search the cupboard and find a bottle of poison along with a mysterious " +
-                    "amulet.",
+                400,
+                "You search the cupboard and find a bottle of poison along with a mysterious amulet.",
             )
             chatPlayer(neutral, "And what do we have here...")
+            val dialogue = this
+            with(household) { dialogue.accuseJones() }
         }
     }
 
     private companion object {
         const val Raft = "loc.hazeelsewerraft"
         const val CaveEntrance = "loc.hazeelcultcave"
-        const val CaveStairs = "loc.hazeelcultstairs"
-
-        const val HouseStairsUp = "loc.carnillean_stairs"
-        const val HouseStairsDown = "loc.carnillean_stairstop"
         const val BasementLadderDown = "loc.carnillean_ladder_down"
         const val BasementLadderUp = "loc.carnillean_ladder_up"
         const val Range = "loc.carnilleanrange"
         const val Crate = "loc.carnilleancrate"
+        const val Wall = "loc.carnilleanbookcase"
         const val WallKnock = "loc.carnilleanbookcase_knock"
-        const val AtticChest = "loc.carnilleanshutchest_normal"
+        const val WallPush = "loc.carnilleanbookcase_push"
+        const val AtticChest = "loc.carnilleanshutchest"
+        const val AtticChestVisible = "loc.carnilleanshutchest_normal"
         const val HideoutChest = "loc.hazeel_chest_closed"
         const val CupboardShut = "loc.hazeelcbshut"
         const val CupboardOpen = "loc.hazeelcbopen"
@@ -348,12 +372,9 @@ constructor(private val quest: HazeelCultQuest, private val locRepo: LocReposito
         const val ClimbSeq = "seq.human_reachforladder"
         const val CupboardSound = "synth.cupboard_open"
         const val CupboardOpenTicks = 100
+        const val WallOpenTicks = 2
 
-        val HouseUpstairs = CoordGrid(2568, 3267, 1)
-        val HouseGroundFloor = CoordGrid(2568, 3271, 0)
         val Basement = CoordGrid(2544, 9695, 0)
         val HouseLadderLanding = CoordGrid(2570, 3268, 0)
-        val HiddenRoom = CoordGrid(2572, 3271, 1)
-        val HiddenRoomDoor = CoordGrid(2572, 3270, 1)
     }
 }

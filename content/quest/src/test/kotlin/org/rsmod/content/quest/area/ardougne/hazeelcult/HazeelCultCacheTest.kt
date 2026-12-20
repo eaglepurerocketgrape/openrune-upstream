@@ -37,7 +37,7 @@ class HazeelCultCacheTest {
     fun `the quest row matches the stages and points`() {
         val row = QuestRow.getRow("dbrow.quest_hazeelcult".asRSCM())
         assertEquals(HazeelCultQuest.Complete, row.endstate)
-        assertEquals(1, row.questpoints)
+        assertEquals(1, row.questpointsOverride)
         assertTrue(row.requirementQuests.isEmpty())
     }
 
@@ -68,7 +68,7 @@ class HazeelCultCacheTest {
                 "varp.hazeel_cult_state".asRSCM(RSCMType.VARP),
                 "varbit.hazeel_cult_progress".asRSCM(RSCMType.VARBIT),
             ) + SewerValve.entries.map { it.varbit.asRSCM(RSCMType.VARBIT) }
-        assertTrue(ids.all { it in 63860..63879 }, ids.toString())
+        assertTrue(ids.all { it in 64400..64499 }, ids.toString())
     }
 
     @Test
@@ -181,7 +181,6 @@ class HazeelCultCacheTest {
         val landings =
             mapOf(
                 "cave entry" to HazeelSewers.CaveEntry,
-                "cave exit" to HazeelSewers.CaveExit,
                 "raft landing" to HazeelSewers.RaftLanding,
                 "first island" to HazeelSewers.FirstIsland,
                 "second island" to HazeelSewers.SecondIsland,
@@ -300,7 +299,7 @@ class HazeelCultCacheTest {
         @JvmStatic
         @BeforeAll
         fun load() {
-            cache = ServerCacheManager.init(240)
+            cache = ServerCacheManager.init(243)
             for (square in SQUARES) {
                 val group = (square.x shl 8) or square.z
                 val tileData = InlineByteBuf(checkNotNull(cache.data(MAPS, group, 0)))

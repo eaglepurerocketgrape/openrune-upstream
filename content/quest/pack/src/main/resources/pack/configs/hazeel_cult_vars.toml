@@ -11,6 +11,12 @@ id = "varp.hazeel_cult_state"
 scope = "Perm"
 transmit = "Never"
 
+[[varp]]
+isServerOnly = true
+id = "varp.hazeel_cult_scene_return"
+scope = "Perm"
+transmit = "Never"
+
 [[varbit]]
 isServerOnly = true
 id = "varbit.hazeel_cult_valve_1"

@@ -20,17 +20,19 @@ import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.rsmod.annotations.InternalApi
 import org.rsmod.api.area.checker.AreaChecker
+import org.rsmod.api.death.NpcDeathKillContext
+import org.rsmod.api.game.process.player.PlayerMovementProcessor
 import org.rsmod.api.inv.storage.PlayerItemStorage
 import org.rsmod.api.invtx.InvTransactionsScript
 import org.rsmod.api.npc.interact.AiPlayerInteractions
 import org.rsmod.api.player.dialogue.align.TextAlignment
 import org.rsmod.api.player.events.interact.HeldObjEvents
-import org.rsmod.api.player.events.interact.LocEvents
 import org.rsmod.api.player.events.interact.LocUDefaultEvents
 import org.rsmod.api.player.events.interact.LocUEvents
 import org.rsmod.api.player.events.interact.NpcEvents
 import org.rsmod.api.player.hook.PlayerTeleportValidator
 import org.rsmod.api.player.input.ResumePauseButtonInput
+import org.rsmod.api.player.interact.LocInteractions
 import org.rsmod.api.player.interact.NpcInteractions
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessContextFactory
@@ -46,9 +48,15 @@ import org.rsmod.api.registry.player.PlayerRegistry
 import org.rsmod.api.registry.region.RegionRegistry
 import org.rsmod.api.registry.zone.ZonePlayerActivityBitSet
 import org.rsmod.api.registry.zone.ZoneUpdateMap
+import org.rsmod.api.repo.EntityLifecycleProcess
+import org.rsmod.api.repo.controller.ControllerRepository
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.api.repo.obj.ObjRepository
+import org.rsmod.api.repo.region.RegionRepository
+import org.rsmod.api.route.BoundValidator
+import org.rsmod.api.route.RouteFactory
+import org.rsmod.api.route.StepFactory
 import org.rsmod.coroutine.GameCoroutine
 import org.rsmod.events.EventBus
 import org.rsmod.game.MapClock
@@ -60,6 +68,7 @@ import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
+import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.InvVirtualStorageHolder
 import org.rsmod.game.inv.Inventory
@@ -68,12 +77,15 @@ import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocEntity
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
+import org.rsmod.game.loc.LocZoneKey
 import org.rsmod.game.map.LocZoneStorage
 import org.rsmod.game.queue.EngineQueueCache
 import org.rsmod.game.region.RegionListLarge
 import org.rsmod.game.region.RegionListSmall
 import org.rsmod.game.region.RegionListWorldEntity
 import org.rsmod.map.CoordGrid
+import org.rsmod.map.zone.ZoneGrid
+import org.rsmod.map.zone.ZoneKey
 import org.rsmod.plugin.scripts.ScriptContext
 import org.rsmod.routefinder.collision.CollisionFlagMap
 
@@ -352,7 +364,6 @@ class HazeelCultInteractionTest {
         f.loc(SewerValve.West.loc, ValveCoords[0])
         f.finish(listOf(2))
         assertEquals(0, SewerValve.correctCount(f.player))
-        assertTrue(f.output().contains("You leave the valve alone."), f.output())
         f.loc(SewerValve.West.loc, ValveCoords[0])
         f.finish(listOf(1))
         assertEquals(1, SewerValve.correctCount(f.player))
@@ -408,6 +419,21 @@ class HazeelCultInteractionTest {
     }
 
     @Test
+    fun `interrupting a raft ride before the crossing keeps the player at the departure`() {
+        val f = Fixture(5)
+        f.player.hazeelSewerChat = true
+        f.player.coords = HazeelSewers.RaftLanding
+        f.setValves(5)
+        f.loc(Raft, HazeelSewers.RaftStart)
+        f.until { f.output().contains("reaches the end of the passage") }
+        f.cancel()
+        assertEquals(HazeelSewers.RaftLanding, f.player.coords)
+        f.loc(Raft, HazeelSewers.RaftStart)
+        f.finish()
+        assertEquals(HazeelSewers.HideoutLanding, f.player.coords)
+    }
+
+    @Test
     fun `Clivet stops anyone who has not been told about the raft`() {
         val f = Fixture(3)
         f.setValves(5)
@@ -419,14 +445,11 @@ class HazeelCultInteractionTest {
     }
 
     @Test
-    fun `the cave leads down to the sewer and the stairs lead back up`() {
+    fun `the cave leads down to the sewer`() {
         val f = Fixture(2)
         f.loc(CaveEntrance, CoordGrid(2585, 3233, 0))
         f.finish()
         assertEquals(HazeelSewers.CaveEntry, f.player.coords)
-        f.loc(CaveStairs, CoordGrid(2570, 9683, 0))
-        f.finish()
-        assertEquals(HazeelSewers.CaveExit, f.player.coords)
     }
 
     @Test
@@ -446,10 +469,10 @@ class HazeelCultInteractionTest {
         val f = Fixture(4)
         f.player.hazeelClivetLocation = 1
         f.player.hazeelAlomoneState = 1
-        f.run { alomoneFalls(f.quest) }
+        HazeelCultAlomoneDeath(f.quest).onKill(NpcDeathKillContext(f.player, Npc(Alomone, f.player.coords), 1))
         assertEquals(2, f.player.hazeelAlomoneState)
         assertEquals(6, f.stage())
-        f.run { alomoneFalls(f.quest) }
+        HazeelCultAlomoneDeath(f.quest).onKill(NpcDeathKillContext(f.player, Npc(Alomone, f.player.coords), 1))
         assertEquals(6, f.stage())
     }
 
@@ -457,13 +480,15 @@ class HazeelCultInteractionTest {
     fun `an unprovoked Alomone cannot be slain for credit and the cult side is unaffected`() {
         val calm = Fixture(4)
         calm.player.hazeelClivetLocation = 1
-        calm.run { alomoneFalls(calm.quest) }
+        HazeelCultAlomoneDeath(calm.quest)
+            .onKill(NpcDeathKillContext(calm.player, Npc(Alomone, calm.player.coords), 1))
         assertEquals(0, calm.player.hazeelAlomoneState)
         assertEquals(4, calm.stage())
 
         val cult = Fixture(5)
         cult.player.hazeelAlomoneState = 1
-        cult.run { alomoneFalls(cult.quest) }
+        HazeelCultAlomoneDeath(cult.quest)
+            .onKill(NpcDeathKillContext(cult.player, Npc(Alomone, cult.player.coords), 1))
         assertEquals(1, cult.player.hazeelAlomoneState)
         assertEquals(5, cult.stage())
     }
@@ -541,7 +566,7 @@ class HazeelCultInteractionTest {
     }
 
     @Test
-    fun `cancelling the hand-in before the payment keeps the armour and the stage`() {
+    fun `cancelling after the armour hand-in permits payment without another armour`() {
         val f = Fixture(6)
         f.player.hazeelClivetLocation = 1
         f.give(Armour, 1)
@@ -549,7 +574,8 @@ class HazeelCultInteractionTest {
         f.until { f.output().contains("Now take this and leave") }
         f.cancel()
         assertEquals(6, f.stage())
-        assertEquals(1, f.player.inv.count(Armour))
+        assertTrue(f.player.hazeelGivenArmour)
+        assertEquals(0, f.player.inv.count(Armour))
         assertEquals(0, f.player.inv.count(Coins))
         f.talk(Ceril)
         f.finish()
@@ -596,87 +622,56 @@ class HazeelCultInteractionTest {
     }
 
     @Test
-    fun `the cupboard only holds the evidence once the armour is returned`() {
+    fun `a capped coin stack leaves the five-coin payment available to retry`() {
+        val f = Fixture(6)
+        f.player.hazeelClivetLocation = 1
+        f.player.hazeelGivenArmour = true
+        f.give(Coins, Int.MAX_VALUE - 2)
+        f.talk(Ceril)
+        f.finish()
+        assertEquals(6, f.stage())
+        assertEquals(Int.MAX_VALUE - 2, f.player.inv.count(Coins))
+        assertFalse(f.player.ui.containsModal("interface.questscroll"))
+        f.player.inv[0] = InvObj(Coins, 1)
+        f.talk(Ceril)
+        f.finish()
+        assertEquals(7, f.stage())
+        assertEquals(6, f.player.inv.count(Coins))
+    }
+
+    @Test
+    fun `the cupboard does not start the arrest before returning the armour`() {
         val early = Fixture(6)
         early.player.hazeelClivetLocation = 1
         early.loc(CupboardOpen, CupboardCoords)
         early.finish()
-        assertEquals(0, early.player.inv.count(Poison))
-        assertFalse(early.player.hazeelEvidenceFound)
-
-        val f = Fixture(7)
-        f.player.hazeelClivetLocation = 1
-        f.loc(CupboardOpen, CupboardCoords)
-        f.finish()
-        assertEquals(1, f.player.inv.count(Poison))
-        assertEquals(1, f.player.inv.count(HazeelMark))
-        assertTrue(f.player.hazeelEvidenceFound)
-        f.loc(CupboardOpen, CupboardCoords)
-        f.finish()
-        assertEquals(1, f.player.inv.count(Poison))
-        assertEquals(1, f.player.inv.count(HazeelMark))
+        assertEquals(6, early.stage())
+        assertFalse(early.player.hazeelJonesArrested)
+        assertTrue(early.output().contains("find nothing of interest"))
     }
 
     @Test
-    fun `the cupboard opens and shuts and a lost item can be searched for again`() {
-        val f = Fixture(7)
-        f.player.hazeelClivetLocation = 1
-        f.place(CupboardShut, CupboardCoords)
-        f.loc(CupboardShut, CupboardCoords)
-        f.finish()
-        f.loc(CupboardOpen, CupboardCoords, slot = 2)
-        f.finish()
-        f.loc(CupboardOpen, CupboardCoords)
-        f.finish()
-        assertEquals(1, f.player.inv.count(HazeelMark))
-        f.player.inv[0] = null
-        f.player.inv[1] = null
-        assertEquals(0, f.player.inv.count(HazeelMark))
-        f.loc(CupboardOpen, CupboardCoords)
-        f.finish()
-        assertEquals(1, f.player.inv.count(HazeelMark))
-        assertEquals(1, f.player.inv.count(Poison))
-    }
-
-    @Test
-    fun `a full inventory leaves the evidence in the cupboard`() {
+    fun `after the arrest a full inventory does not lose or duplicate the reward`() {
         val f = Fixture(7)
         f.player.hazeelClivetLocation = 1
         f.fillInventory()
         f.loc(CupboardOpen, CupboardCoords)
         f.finish()
         assertEquals(0, f.player.inv.count(Poison))
-        assertFalse(f.player.hazeelEvidenceFound)
-        assertTrue(f.output().contains("don't have enough room"), f.output())
-    }
-
-    @Test
-    fun `Ceril needs both pieces of evidence before he listens`() {
-        val f = Fixture(7)
-        f.player.hazeelClivetLocation = 1
-        f.player.hazeelEvidenceFound = true
-        f.give(Poison, 1)
-        f.talk(Ceril)
-        f.finish()
+        assertEquals(0, f.player.inv.count(HazeelMark))
+        assertTrue(f.player.hazeelJonesArrested)
+        assertEquals(1, f.player.hazeelJonesLocation)
         assertEquals(7, f.stage())
-        assertTrue(f.output().contains("I owe you nothing"), f.output())
-    }
-
-    @Test
-    fun `showing Ceril the evidence finishes the Carnillean side exactly once`() {
-        val f = Fixture(7)
-        f.player.hazeelClivetLocation = 1
-        f.player.hazeelEvidenceFound = true
-        f.give(Poison, 1)
-        f.give(HazeelMark, 1)
-        f.give(Coins, 5)
+        assertEquals(0, f.player.statMap.getXP("stat.thieving"))
+        assertEquals(0, f.player.vars["varp.qp"])
+        assertTrue(f.output().contains("don't have enough room for the reward"))
+        f.player.inv[0] = null
         f.talk(Ceril)
         f.finish()
-        f.assertCerilComplete()
+        f.assertCerilComplete(coins = 2000)
         f.talk(Ceril)
         f.finish()
-        f.assertCerilComplete(scroll = false)
-        assertTrue(f.output().contains("We are in your debt"), f.output())
+        f.assertCerilComplete(coins = 2000, scroll = false)
     }
 
     @Test
@@ -685,7 +680,7 @@ class HazeelCultInteractionTest {
         f.talk(ClivetEntrance)
         f.finish(listOf(2, 2))
         f.player.hazeelAlomoneState = 1
-        f.run { alomoneFalls(f.quest) }
+        HazeelCultAlomoneDeath(f.quest).onKill(NpcDeathKillContext(f.player, Npc(Alomone, f.player.coords), 1))
         assertEquals(6, f.stage())
         f.loc(HideoutChest, HideoutChestCoords)
         f.finish()
@@ -694,8 +689,6 @@ class HazeelCultInteractionTest {
         assertEquals(7, f.stage())
         f.loc(CupboardOpen, CupboardCoords)
         f.finish()
-        f.talk(Ceril)
-        f.finish()
         f.assertCerilComplete(coins = 2005)
     }
 
@@ -703,15 +696,13 @@ class HazeelCultInteractionTest {
     fun `cancelling the accusation keeps the quest open until it is finished`() {
         val f = Fixture(7)
         f.player.hazeelClivetLocation = 1
-        f.player.hazeelEvidenceFound = true
-        f.give(Poison, 1)
-        f.give(HazeelMark, 1)
-        f.talk(Ceril)
+        f.loc(CupboardOpen, CupboardCoords)
         f.until { f.output().contains("Take a look at what I've found") }
         f.cancel()
         assertEquals(7, f.stage())
         assertEquals(0, f.player.hazeelJonesLocation)
-        f.talk(Ceril)
+        assertFalse(f.player.hazeelJonesArrested)
+        f.loc(CupboardOpen, CupboardCoords)
         f.finish()
         f.assertCerilComplete(coins = 2000)
     }
@@ -818,18 +809,23 @@ class HazeelCultInteractionTest {
     }
 
     @Test
-    fun `the secret wall can be pushed through from either side`() {
+    fun `the secret wall swings shut after walking through and needs no confirmation on exit`() {
         val f = Fixture(6)
-        f.player.coords = CoordGrid(2572, 3270, 1)
+        f.player.coords = WallCoords
+        f.placeWall()
         f.loc(WallKnock, WallCoords)
         f.finish(listOf(1))
-        assertEquals(CoordGrid(2572, 3271, 1), f.player.coords)
-        f.loc(WallKnock, WallCoords)
-        f.finish(listOf(1))
-        assertEquals(CoordGrid(2572, 3270, 1), f.player.coords)
+        assertEquals(WallCoords.translateZ(1), f.player.coords)
+        f.tickWorld()
+        assertTrue(f.wallRestored())
         f.loc(WallKnock, WallCoords)
         f.finish(listOf(2))
-        assertEquals(CoordGrid(2572, 3270, 1), f.player.coords)
+        assertEquals(WallCoords, f.player.coords)
+        f.tickWorld()
+        assertTrue(f.wallRestored())
+        f.loc(WallKnock, WallCoords)
+        f.finish(listOf(2))
+        assertEquals(WallCoords, f.player.coords)
         assertTrue(f.output().contains("hollow space"), f.output())
     }
 
@@ -847,10 +843,19 @@ class HazeelCultInteractionTest {
         f.finish()
         assertEquals(1, f.player.inv.count(Scroll))
         assertEquals(1, f.player.inv.count(ChestKey))
+        assertEquals(7, f.stage())
         f.loc(AtticChest, AtticChestCoords)
         f.finish()
         assertEquals(1, f.player.inv.count(Scroll))
         assertTrue(f.output().contains("already have the scroll"), f.output())
+        f.player.inv[0] = null
+        f.player.inv[1] = null
+        f.loc(Crate, CrateCoords)
+        f.finish()
+        f.loc(AtticChest, AtticChestCoords)
+        f.finish()
+        assertEquals(7, f.stage())
+        assertEquals(1, f.player.inv.count(Scroll))
     }
 
     @Test
@@ -884,30 +889,70 @@ class HazeelCultInteractionTest {
     }
 
     @Test
-    fun `handing over the scroll completes the cult side once with every reward`() {
-        val f = Fixture(6)
-        f.give(Scroll, 1)
+    fun `Alomone pays once after the revival even if a full inventory blocks the first attempt`() {
+        val f = Fixture(7)
+        f.player.hazeelGivenScroll = true
+        f.player.hazeelRevived = true
         f.give(HazeelMark, 1)
+        f.fillInventory()
+        f.talk(Alomone)
+        f.finish()
+        assertEquals(7, f.stage())
+        assertEquals(0, f.player.statMap.getXP("stat.thieving"))
+        assertEquals(0, f.player.vars["varp.qp"])
+        assertTrue(f.output().contains("don't have enough room for the reward"))
+        f.player.inv[1] = null
         f.talk(Alomone)
         f.finish()
         f.assertHazeelComplete()
-        assertTrue(f.output().contains("Hazeel awakens from the coffin."), f.output())
         f.talk(Alomone)
         f.finish()
         f.assertHazeelComplete(scroll = false)
     }
 
     @Test
-    fun `cancelling the ritual keeps the scroll and the stage`() {
-        val f = Fixture(6)
+    fun `cancelling the ritual after the hand-in permits revival without another scroll`() {
+        val f = Fixture(7)
         f.give(Scroll, 1)
+        f.give(ChestKey, 1)
         f.talk(Alomone)
-        f.until { f.output().contains("Hazeel awakens from the coffin.") }
+        f.until { f.output().contains("My loyal followers") }
+        assertEquals(3, f.player.vars["varbit.fov_clamp"])
+        assertEquals(1, f.player.vars["varbit.option_hide_rooftops_override"])
+        assertEquals(25, f.player.vars["varp.option_areasounds_override"])
         f.cancel()
-        assertEquals(6, f.stage())
-        assertEquals(1, f.player.inv.count(Scroll))
-        assertFalse(f.player.hazeelGivenScroll)
+        assertFalse(f.player.ui.containsOverlay("interface.fade_overlay"))
+        assertEquals(0, f.player.vars["varbit.option_hide_rooftops_override"])
+        assertEquals(0, f.player.vars["varp.option_areasounds_override"])
+        assertEquals(7, f.stage())
+        assertEquals(0, f.player.inv.count(Scroll))
+        assertEquals(0, f.player.inv.count(ChestKey))
+        assertTrue(f.player.hazeelGivenScroll)
+        assertFalse(f.player.hazeelRevived)
         assertEquals(0, f.player.statMap.getXP("stat.thieving"))
+        f.talk(Alomone)
+        f.finish()
+        assertTrue(f.player.hazeelRevived)
+        assertEquals(7, f.stage())
+        f.talk(Alomone)
+        f.finish()
+        f.assertHazeelComplete(mark = 0)
+    }
+
+    @Test
+    fun `interrupting the final fade preserves Accept Aid and the completed revival`() {
+        val f = Fixture(7)
+        f.player.hazeelGivenScroll = true
+        VarPlayerIntMapSetter.set(f.player, "varbit.option_acceptaid", 1)
+        f.talk(Alomone)
+        f.until { f.player.hazeelRevived && f.player.vars["varbit.option_acceptaid"] == 1 }
+        f.cancel()
+        assertEquals(1, f.player.vars["varbit.option_acceptaid"])
+        assertFalse(f.player.ui.containsOverlay("interface.fade_overlay"))
+        assertFalse(f.player.ui.containsModal("interface.messagebox"))
+        assertEquals(0, f.player.hazeelSceneReturn)
+        assertEquals(CoordGrid(2606, 9672, 0), f.player.coords)
+        assertEquals(7, f.stage())
         f.talk(Alomone)
         f.finish()
         f.assertHazeelComplete(mark = 0)
@@ -937,6 +982,11 @@ class HazeelCultInteractionTest {
         f.finish()
         f.loc(AtticChest, AtticChestCoords)
         f.finish()
+        assertEquals(7, f.stage())
+        f.talk(Alomone)
+        f.finish()
+        assertTrue(f.player.hazeelRevived)
+        assertEquals(7, f.stage())
         f.talk(Alomone)
         f.finish()
         f.assertHazeelComplete()
@@ -987,6 +1037,7 @@ class HazeelCultInteractionTest {
         f.finish()
         assertTrue(f.output().contains("Today is a dark day"), f.output())
         f.give(Scroll, 1)
+        f.stage(7)
         f.talk(Guard)
         f.finish()
         assertTrue(f.output().contains("another burglary"), f.output())
@@ -1033,10 +1084,12 @@ class HazeelCultInteractionTest {
         assertTrue(f.quest.questLog(f.access()).contains("sewer valves"))
         f.stage(6)
         assertTrue(f.quest.questLog(f.access()).contains("Carnillean armour"))
+        f.player.hazeelGivenArmour = true
+        assertTrue(f.quest.questLog(f.access()).contains("about payment"))
         f.stage(7)
         assertTrue(f.quest.questLog(f.access()).contains("cupboard"))
-        f.player.hazeelEvidenceFound = true
-        assertTrue(f.quest.questLog(f.access()).contains("show them to"))
+        f.player.hazeelJonesArrested = true
+        assertTrue(f.quest.questLog(f.access()).contains("was arrested"))
         val cult = Fixture(4)
         assertTrue(cult.quest.questLog(cult.access()).contains("poison Ceril's food"))
         cult.stage(6)
@@ -1069,8 +1122,9 @@ class HazeelCultInteractionTest {
         private val playerList = PlayerList()
         private val npcRegistry = NpcRegistry(npcList, collision, events)
         private val playerRegistry = PlayerRegistry(playerList, collision, activity, events)
-        private val objRegistry = ObjRegistry(updates)
         private val normal = LocRegistryNormal(updates, collision, storage)
+        private val controllers = ControllerList()
+        private val controllerRegistry = ControllerRegistry(clock, controllers)
         private val regions =
             RegionRegistry(
                 RegionListSmall(),
@@ -1080,14 +1134,23 @@ class HazeelCultInteractionTest {
                 collision,
                 storage,
                 npcRegistry,
-                ControllerRegistry(clock, ControllerList()),
+                controllerRegistry,
                 activity,
             )
         private val locRegistry =
             LocRegistry(storage, normal, LocRegistryRegion(updates, collision, storage, regions))
         private val locs = LocRepository(clock, locRegistry, regions)
-        private val objs = ObjRepository(clock, objRegistry)
+        private val locInteractions = LocInteractions(BoundValidator(collision), events)
+        private val movement = PlayerMovementProcessor(
+            collision, RouteFactory(collision), StepFactory(collision), events,
+        )
         private val npcs = NpcRepository(clock, npcRegistry, npcList)
+        private val lifecycle = EntityLifecycleProcess(
+            npcs,
+            locs,
+            ObjRepository(clock, ObjRegistry(updates)),
+            ControllerRepository(controllerRegistry, controllers),
+        )
         private val aiInteractions = AiPlayerInteractions(events, playerList)
         private val context =
             ProtectedAccessContextFactory.empty()
@@ -1137,9 +1200,11 @@ class HazeelCultInteractionTest {
             }
             val scripts = ScriptContext(events, CheatCommandMap(), EngineQueueCache())
             with(quest) { scripts.startup() }
-            with(HazeelCultHousehold(quest, objs)) { scripts.startup() }
-            with(HazeelCultCult(quest, aiInteractions)) { scripts.startup() }
-            with(HazeelCultLocs(quest, locs)) { scripts.startup() }
+            val scenes = HazeelCultScenes(RegionRepository(regions), npcs, locs)
+            val household = HazeelCultHousehold(quest, scenes)
+            with(household) { scripts.startup() }
+            with(HazeelCultCult(quest, aiInteractions, scenes)) { scripts.startup() }
+            with(HazeelCultLocs(quest, locs, household)) { scripts.startup() }
             stage(stage)
         }
 
@@ -1193,13 +1258,15 @@ class HazeelCultInteractionTest {
 
         private fun boundLoc(symbol: String, coords: CoordGrid): Pair<BoundLocInfo, Any> {
             val type = checkNotNull(ServerCacheManager.getObject(symbol.asRSCM(RSCMType.LOC)))
-            val shape = LocShape.CentrepieceStraight
+            val isWall = symbol == WallKnock
+            val shape = if (isWall) LocShape.WallStraight else LocShape.CentrepieceStraight
+            val angle = if (isWall) LocAngle.North else LocAngle.West
             val loc =
                 BoundLocInfo(
                     LocInfo(
-                        CentrepieceLayer,
+                        if (isWall) 0 else CentrepieceLayer,
                         coords,
-                        LocEntity(type.id, shape.id, LocAngle.West.id),
+                        LocEntity(type.id, shape.id, angle.id),
                     ),
                     type,
                 )
@@ -1210,20 +1277,24 @@ class HazeelCultInteractionTest {
             val type = checkNotNull(ServerCacheManager.getObject(symbol.asRSCM(RSCMType.LOC)))
             val (loc, _) = boundLoc(symbol, coords)
             run {
-                val event =
-                    if (slot == 2) LocEvents.Op2(loc, loc, type) else LocEvents.Op1(loc, loc, type)
+                val op = if (slot == 2) InteractionOp.Op2 else InteractionOp.Op1
+                val event = checkNotNull(locInteractions.opTrigger(player, loc, op, type))
                 assertTrue(events.publish(this, event))
             }
         }
 
-        fun place(symbol: String, coords: CoordGrid) {
-            locs.add(
-                coords,
-                symbol,
-                1000,
-                LocAngle.West,
-                LocShape.CentrepieceStraight,
-            )
+        fun placeWall() {
+            val (wall, _) = boundLoc(WallKnock, WallCoords)
+            val key = LocZoneKey(ZoneGrid.from(WallCoords), wall.layer)
+            storage.mapLocs[ZoneKey.from(WallCoords), key] = wall.entity
+            locs.add(WallCoords, WallKnock, Int.MAX_VALUE, wall.angle, wall.shape)
+        }
+
+        fun wallRestored() = locs.findLoc(WallCoords, WallKnock)
+
+        fun tickWorld() {
+            clock.tick()
+            lifecycle.process()
         }
 
         fun useOnLoc(symbol: String, coords: CoordGrid, obj: String) {
@@ -1301,6 +1372,8 @@ class HazeelCultInteractionTest {
                     }
                 coroutine.resumeWith(input)
             } else {
+                if (player.forcedRoute) movement.process(player)
+                tickWorld()
                 player.currentMapClock++
                 player.processedMapClock = player.currentMapClock
                 coroutine.advance()
@@ -1310,7 +1383,8 @@ class HazeelCultInteractionTest {
 
         fun cancel() {
             coroutine.cancel()
-            assertInstanceOf(CancellationException::class.java, result?.exceptionOrNull())
+            val failure = result?.exceptionOrNull()
+            assertInstanceOf(CancellationException::class.java, failure) { failure?.stackTraceToString() }
             result = null
             player.activeCoroutine = null
         }
@@ -1385,11 +1459,9 @@ class HazeelCultInteractionTest {
         private const val Crate = "loc.carnilleancrate"
         private const val Raft = "loc.hazeelsewerraft"
         private const val CaveEntrance = "loc.hazeelcultcave"
-        private const val CaveStairs = "loc.hazeelcultstairs"
-        private const val WallKnock = "loc.carnilleanbookcase_knock"
-        private const val AtticChest = "loc.carnilleanshutchest_normal"
+        private const val WallKnock = "loc.carnilleanbookcase"
+        private const val AtticChest = "loc.carnilleanshutchest"
         private const val HideoutChest = "loc.hazeel_chest_closed"
-        private const val CupboardShut = "loc.hazeelcbshut"
         private const val CupboardOpen = "loc.hazeelcbopen"
 
         private val RangeCoords = CoordGrid(2538, 9699, 0)
@@ -1413,7 +1485,7 @@ class HazeelCultInteractionTest {
         @JvmStatic
         @BeforeAll
         fun cache() {
-            ServerCacheManager.init(240).close()
+            ServerCacheManager.init(243).close()
             for ((owner, name) in
                 listOf(
                     "org.rsmod.api.invtx.InvTransactionsScriptKt" to "cachedInventoryTransactions",

@@ -1,9 +1,11 @@
 package org.rsmod.content.quest.area.ardougne.hazeelcult
 
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
-import net.rsprot.protocol.game.outgoing.sound.MidiJingle
-import org.rsmod.api.player.musicClocks
+import net.rsprot.protocol.game.outgoing.interfaces.IfSetPosition
+import org.rsmod.api.player.midiJingle
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.content.quest.manager.ItemRewardDisplay
 import org.rsmod.content.quest.manager.PreserveObjectivePlacement
@@ -12,12 +14,6 @@ import org.rsmod.content.quest.manager.rewards
 import org.rsmod.game.entity.Player
 import org.rsmod.plugin.scripts.ScriptContext
 
-/**
- * The stage lives in `varp.hazeelcultquest` (endstate 9 in `dbrow.quest_hazeelcult`) through the
- * server-only progress varbit. Both sides share stages 4 and 6; the side is Clivet's own varbit,
- * which Jagex flips when the player refuses him. All other flags are Jagex's `hazeelcult_*`
- * varbits on `varp.hazeelcult_secondary`; only the sewer valves need server varbits.
- */
 @Singleton
 class HazeelCultQuest @Inject constructor() :
     QuestScript(
@@ -27,7 +23,7 @@ class HazeelCultQuest @Inject constructor() :
             xp("stat.thieving", ThievingXpReward)
             item("obj.coins", CoinReward, label = "2,000 Coins")
         },
-        ItemRewardDisplay(HazeelMark),
+        ItemRewardDisplay(ScrollModel, zoom = 400),
         questVarbit = "varbit.hazeel_cult_progress",
     ) {
 
@@ -48,23 +44,31 @@ class HazeelCultQuest @Inject constructor() :
         }
     }
 
-    /** The Carnilleans' first reward screen. The real one only follows Jones's arrest. */
-    fun showPartialCompletion(access: ProtectedAccess) {
-        access.player.musicClocks = 0
-        access.player.client.write(MidiJingle(QuestCompleteJingle))
-        access.ifOpenMain("interface.questscroll")
-        access.ifSetText("component.questscroll:quest_title", "You have completed Hazeel Cult!")
-        access.ifSetText("component.questscroll:quest_reward1", "5 Coins")
-        access.ifSetObj(
-            "component.questscroll:quest_model",
-            obj = CarnilleanArmour,
-            zoom = ItemRewardDisplay(HazeelMark).zoom,
-        )
-        for (line in 2..7) {
-            access.ifSetText("component.questscroll:quest_reward$line", "")
+    fun finish(access: ProtectedAccess) {
+        if (!isComplete(access.player) && !quest.completeQuest(access)) {
+            // UNVERIFIED: reward inventory failure message (shared quest convention).
+            access.mes("You don't have enough room for the reward.")
         }
     }
 
+    fun showPartialCompletion(access: ProtectedAccess) {
+        access.midiSong("midi.silence")
+        access.player.midiJingle("jingle.death", 5418)
+        access.ifSetText(
+            "component.questscroll:quest_title",
+            "You have... kind of... completed Hazeel Cult!",
+        )
+        access.ifSetObj("component.questscroll:quest_model", obj = ScrollModel, zoom = 400)
+        val model = "component.questscroll:quest_model".asRSCM(RSCMType.COMPONENT)
+        access.player.client.write(IfSetPosition(model, 78, 128))
+        for (component in RewardComponents) {
+            access.ifSetText(component, "")
+        }
+        access.ifSetText(RewardComponents.first(), "5 Coins")
+        access.ifOpenMainModal("interface.questscroll")
+    }
+
+    // UNVERIFIED: journal text and formatting at all stages (wiki walkthrough).
     override fun subTitle(): String =
         "talking to <col=800000>Ceril Carnillean</col> in the south-west of " +
             "<col=800000>East Ardougne</col>."
@@ -107,19 +111,22 @@ class HazeelCultQuest @Inject constructor() :
                 "I killed <red>Alomone</red>. The stolen <red>Carnillean armour</red> is in the " +
                     "chest in the hideout. I should take it back to <red>Ceril</red>."
             ) {
-                visibleWhen { ceril && stage == InHideout }
+                visibleWhen { ceril && stage == InHideout && !p.hazeelGivenArmour }
+            }
+            objective("I gave the armour to <red>Ceril</red>. I should speak to him about payment.") {
+                visibleWhen { ceril && stage == InHideout && p.hazeelGivenArmour }
             }
             objective(
                 "Ceril would not believe me about his butler, <red>Jones</red>, and sent me " +
                     "away. I need proof. Perhaps there is something in the butler's cupboard upstairs."
             ) {
-                visibleWhen { ceril && stage == ArmourReturned && !p.hazeelEvidenceFound }
+                visibleWhen { ceril && stage == ArmourReturned && !p.hazeelJonesArrested }
             }
             objective(
-                "I found a bottle of <red>poison</red> and a <red>Hazeel's mark</red> in the " +
-                    "cupboard. I should show them to <red>Ceril</red>."
+                "I found proof in the cupboard and <red>Butler Jones</red> was arrested. " +
+                    "I should speak to <red>Ceril</red>."
             ) {
-                visibleWhen { ceril && stage == ArmourReturned && p.hazeelEvidenceFound }
+                visibleWhen { ceril && stage == ArmourReturned && p.hazeelJonesArrested }
             }
             objective(
                 "I accepted Clivet's offer to join the cult. To prove my loyalty I must " +
@@ -132,7 +139,7 @@ class HazeelCultQuest @Inject constructor() :
                 "I poisoned the soup, but the family dog died instead. I should see how " +
                     "<red>Ceril</red> took it, then report to <red>Clivet</red>."
             ) {
-                visibleWhen { !ceril && stage == FoodPoisoned && !p.hazeelSewerChat }
+                visibleWhen { !ceril && stage == FoodPoisoned && !p.hazeelGivenAmulet }
                 custom(
                     p.hazeelPoisonSuccess,
                     "Ceril is mourning the dog. Clivet should hear of it.",
@@ -143,7 +150,7 @@ class HazeelCultQuest @Inject constructor() :
                     "<red>sewer valves</red> so the raft can reach the cult's hideout, where " +
                     "<red>Alomone</red> awaits."
             ) {
-                visibleWhen { !ceril && stage == FoodPoisoned && p.hazeelSewerChat }
+                visibleWhen { !ceril && stage == FoodPoisoned && p.hazeelGivenAmulet }
             }
             objective(
                 "Alomone wants me to find a <red>scroll of restoration</red> hidden in the " +
@@ -156,11 +163,17 @@ class HazeelCultQuest @Inject constructor() :
                     "I have found a chest key in the basement crate.",
                 )
                     .preserveObjective(PreserveObjectivePlacement.After, strikeObjective = false)
-                custom(
-                    p.inv.contains(HazeelScroll),
-                    "I have the scroll. I should return to <red>Alomone</red>.",
-                )
-                    .preserveObjective(PreserveObjectivePlacement.After, strikeObjective = false)
+            }
+            objective(
+                when {
+                    p.hazeelRevived -> "Hazeel has returned. I should speak to <red>Alomone</red>."
+                    p.hazeelGivenScroll -> "I gave <red>Alomone</red> the scroll to revive Hazeel."
+                    p.inv.contains(HazeelScroll) ->
+                        "I have the scroll. I should return to <red>Alomone</red>."
+                    else -> "I lost the scroll. I should search the chest again."
+                }
+            ) {
+                visibleWhen { !ceril && stage == ArmourReturned }
             }
         }
 
@@ -201,7 +214,17 @@ class HazeelCultQuest @Inject constructor() :
         const val FakeEndingCoins = 5
         const val RecommendedCombat = 10
 
-        const val QuestCompleteJingle = 153
+        private const val ScrollModel = "obj.sewervalve_obj"
+        private val RewardComponents =
+            listOf(
+                "component.questscroll:quest_reward1",
+                "component.questscroll:quest_reward2",
+                "component.questscroll:quest_reward3",
+                "component.questscroll:quest_reward4",
+                "component.questscroll:quest_reward5",
+                "component.questscroll:quest_reward6",
+                "component.questscroll:quest_reward7",
+            )
 
         const val Coins = "obj.coins"
         const val Poison = "obj.poison"

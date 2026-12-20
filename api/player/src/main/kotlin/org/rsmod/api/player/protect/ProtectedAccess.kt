@@ -2177,6 +2177,10 @@ public class ProtectedAccess(
      * or close the dialogue after a certain number of cycles.
      */
     public fun mesboxNp(text: String) {
+        if (text.isEmpty()) {
+            player.ifMesbox(text, pauseText = "", lineHeight = 0, context.eventBus)
+            return
+        }
         val alignment = context.alignment
         val pages = alignment.generateMesPageList(text)
         if (pages.size > 1) {

@@ -2,21 +2,18 @@ package org.rsmod.content.quest.area.ardougne.hazeelcult
 
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.player.vars.intVarBit
+import org.rsmod.api.player.vars.intVarp
 import org.rsmod.game.entity.Player
 import org.rsmod.map.CoordGrid
 
-/** Clivet's own state: 0 while he waits by the raft, 1 once he has fled to the hideout. */
 var Player.hazeelClivetLocation: Int by intVarBit("varbit.hazeelcult_clivet_location")
 
-/** Alomone: 0 friendly, 1 hostile and attackable, 2 slain. */
 var Player.hazeelAlomoneState: Int by intVarBit("varbit.hazeelcult_alomone_vis")
 
 var Player.hazeelAlomoneMet: Boolean by boolVarBit("varbit.hazeelcult_alomone_met")
 var Player.hazeelGivenArmour: Boolean by boolVarBit("varbit.hazeelcult_given_armour")
 var Player.hazeelFoundArmour: Boolean by boolVarBit("varbit.hazeelcult_found_armour")
-var Player.hazeelEvidenceFound: Boolean by boolVarBit("varbit.hazeelcult_jones_cutscene")
-
-/** Butler Jones: 0 working in the house, 1 locked away in the jail cell. */
+var Player.hazeelJonesArrested: Boolean by boolVarBit("varbit.hazeelcult_jones_cutscene")
 var Player.hazeelJonesLocation: Int by intVarBit("varbit.hazeelcult_jones_location")
 
 var Player.hazeelPoisonSuccess: Boolean by boolVarBit("varbit.hazeelcult_poison_success")
@@ -26,8 +23,8 @@ var Player.hazeelGivenPoison: Boolean by boolVarBit("varbit.hazeelcult_given_poi
 var Player.hazeelGivenScroll: Boolean by boolVarBit("varbit.hazeelcult_given_scroll")
 var Player.hazeelRevived: Boolean by boolVarBit("varbit.hazeelcult_hazeel_cutscene")
 
-/** Scruffy: 0 alive, 1 poisoned, 2 buried. */
 var Player.hazeelDogState: Int by intVarBit("varbit.carnillean_dog_vis")
+var Player.hazeelSceneReturn: Int by intVarp("varp.hazeel_cult_scene_return")
 
 val Player.sidedWithCeril: Boolean
     get() = hazeelClivetLocation == 1
@@ -52,8 +49,6 @@ enum class SewerValve(val loc: String, val varbit: String, val startsRight: Bool
     fun isCorrect(player: Player): Boolean = player.vars[varbit] == 1
 
     companion object {
-        fun ofLoc(loc: String): SewerValve? = entries.firstOrNull { it.loc == loc }
-
         fun correctCount(player: Player): Int = entries.count { it.isCorrect(player) }
 
         fun amuletPattern(): String =
@@ -63,10 +58,11 @@ enum class SewerValve(val loc: String, val varbit: String, val startsRight: Bool
 
 /** Where the raft leaves the player for each number of correctly set valves. */
 object HazeelSewers {
-    val CaveEntry = CoordGrid(2569, 9683, 0)
-    val CaveExit = CoordGrid(2584, 3235, 0)
+    val CaveEntry = CoordGrid(2570, 9682, 0)
     val RaftStart = CoordGrid(2567, 9679, 0)
     val RaftLanding = CoordGrid(2567, 9680, 0)
+
+    // UNVERIFIED: raft island landings and order for incomplete valve settings (wiki transcript).
     val FirstIsland = CoordGrid(2578, 9687, 0)
     val SecondIsland = CoordGrid(2593, 9694, 0)
     val ThirdIsland = CoordGrid(2599, 9711, 0)

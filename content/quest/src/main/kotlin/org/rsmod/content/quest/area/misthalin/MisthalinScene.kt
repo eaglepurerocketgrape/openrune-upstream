@@ -41,11 +41,12 @@ internal suspend fun ProtectedAccess.lockedScene(
     exitCut: Boolean = false,
     afterPositioning: suspend () -> Unit = {},
     overlapFades: Boolean = false,
+    fixedCamera: Boolean = false,
     body: suspend ProtectedAccess.() -> Unit,
 ) {
     var finished = false
     try {
-        beginScene(vantage, faceAt, camera, underFade, fadeOutDuration, fadeInDuration, reveal, afterPositioning, overlapFades)
+        beginScene(vantage, faceAt, camera, underFade, fadeOutDuration, fadeInDuration, reveal, afterPositioning, overlapFades, fixedCamera)
         body()
         finished = true
     } finally {
@@ -76,6 +77,7 @@ internal suspend fun ProtectedAccess.beginScene(
     reveal: (suspend ProtectedAccess.() -> Unit)? = null,
     afterPositioning: suspend () -> Unit = {},
     overlapFades: Boolean = false,
+    fixedCamera: Boolean = false,
 ) {
     fadeOverlay(
         startColour = 0,
@@ -92,7 +94,7 @@ internal suspend fun ProtectedAccess.beginScene(
     clearHealthHud()
 
     minimapHideMap()
-    camModeClose()
+    if (fixedCamera) camModeFixed() else camModeClose()
 
     maxDrawDistance(enabled = true)
 
@@ -152,6 +154,7 @@ internal suspend fun ProtectedAccess.endScene(
     overlapFades: Boolean = false,
 ) {
     var teardownRan = false
+    var restored = false
     fun runTeardown() {
         if (teardownRan) {
             return
@@ -180,6 +183,7 @@ internal suspend fun ProtectedAccess.endScene(
         }
         rebuildAppearance()
         restoreSceneState(closeInterfaces = !overlapFades)
+        restored = true
 
         if (exitCut) {
             delay(1)
@@ -197,11 +201,13 @@ internal suspend fun ProtectedAccess.endScene(
         if (!overlapFades) closeFadeOverlayNow()
     } catch (cancelled: Throwable) {
         runTeardown()
-        if (returnTo != null) {
-            telejump(returnTo)
+        if (!restored) {
+            if (returnTo != null) telejump(returnTo)
+            rebuildAppearance()
+            restoreSceneState()
+        } else if (overlapFades) {
+            ifCloseChat()
         }
-        rebuildAppearance()
-        restoreSceneState()
         closeFadeOverlayNow()
         player.delay = player.processedMapClock
         throw cancelled

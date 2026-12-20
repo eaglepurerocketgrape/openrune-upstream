@@ -1,19 +1,18 @@
 package org.rsmod.content.quest.area.ardougne.hazeelcult
 
-import dev.openrune.ServerCacheManager
-import dev.openrune.rscm.RSCM.asRSCM
-import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import org.rsmod.annotations.InternalApi
-import org.rsmod.api.death.NpcDeath
-import org.rsmod.api.npc.access.StandardNpcAccess
+import org.rsmod.api.death.NpcAttackValidateHook
+import org.rsmod.api.death.NpcAttackValidateResult
+import org.rsmod.api.death.NpcDeathKillContext
+import org.rsmod.api.death.NpcDeathKillHook
 import org.rsmod.api.npc.interact.AiPlayerInteractions
 import org.rsmod.api.npc.opPlayer2
 import org.rsmod.api.player.dialogue.Dialogue
-import org.rsmod.api.player.protect.ProtectedAccess
-import org.rsmod.api.player.protect.ProtectedAccessLauncher
-import org.rsmod.api.script.onNpcQueue
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.script.onOpNpc1
+import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.ArmourReturned
+import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.ChestKey
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.ChooseSide
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.FoodPoisoned
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.HazeelMark
@@ -24,18 +23,20 @@ import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companio
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.Started
 import org.rsmod.content.quest.manager.menu
 import org.rsmod.game.entity.Npc
-import org.rsmod.game.entity.PlayerList
+import org.rsmod.game.entity.Player
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-/** Clivet, Alomone and the rank and file of the Hazeel cult. */
+// TODO(content): Correct mesanims. The dialogue is from the wiki transcript.
 class HazeelCultCult
 @Inject
 constructor(
     private val quest: HazeelCultQuest,
     private val aiInteractions: AiPlayerInteractions,
+    private val scenes: HazeelCultScenes,
 ) : PluginScript() {
 
+    // UNVERIFIED: greetings, optional questions, deferrals and recovery mesanims (wiki transcript).
     override fun ScriptContext.startup() {
         onOpNpc1(Clivet) { startDialogue(it.npc) { clivet() } }
         onOpNpc1(ClivetHideout) {
@@ -84,8 +85,9 @@ constructor(
                 )
                 choosing()
             }
+            player.sidedWithCeril -> return
             stage == SideChosen -> poisonMission()
-            stage == FoodPoisoned -> afterPoisoning()
+            stage < Complete -> afterPoisoning(stage)
             else -> {
                 chatPlayer(neutral, "Hello.")
                 chatNpc(happy, "It is good to see you once more, adventurer. Glory to Hazeel!")
@@ -94,18 +96,18 @@ constructor(
     }
 
     private suspend fun Dialogue.confrontation() {
-        chatPlayer(quiz, "Hello there. Who are you?")
-        chatNpc(neutral, "You can call me Clivet. What do you want, adventurer?")
+        chatPlayer(neutral, "Hello there. Who are you?")
+        chatNpc(shifty, "You can call me Clivet. What do you want, adventurer?")
         chatPlayer(quiz, "Do you know the Carnilleans?")
         chatNpc(shifty, "Carnilleans? Don't think I've ever heard of them.")
         chatPlayer(angry, "Look, I know you're lying. I know all about your cult.")
-        chatNpc(angry, "Is that so? In that case, I'd say you'd be wise to leave now.")
+        chatNpc(shifty, "Is that so? In that case, I'd say you'd be wise to leave now.")
         chatPlayer(angry, "Unfortunately, I have a job to do. I'm not leaving until it's done.")
         chatNpc(
-            angry,
+            laugh,
             "Ah, I see. That two-faced snob has made you fall for his propaganda, eh?",
         )
-        chatPlayer(confused, "What's that supposed to mean?")
+        chatPlayer(quiz, "What's that supposed to mean?")
         chatNpc(
             angry,
             "The Carnillean home does not belong to them. It was built long ago by the great " +
@@ -125,7 +127,7 @@ constructor(
         )
         chatPlayer(quiz, "Right... And what happened to this Hazeel?")
         chatNpc(
-            neutral,
+            angry,
             "The foolish Carnilleans believed him dead. Unluckily for them, being an " +
                 "all-powerful Mahjarrat gave him access to powers and enchantments they knew " +
                 "nothing of.",
@@ -139,19 +141,19 @@ constructor(
             quiz,
             "What makes you think I care about the politics and histories of Ardougne?",
         )
-        quest.advanceTo(access, ChooseSide)
         chatNpc(
-            neutral,
+            shifty,
             "I could kill you right now and be done with it, but I don't think you're the fool " +
                 "that the Carnilleans believe you to be. Instead, I offer you a chance to join us.",
         )
+        quest.advanceTo(access, ChooseSide)
         chatNpc(
             neutral,
             "Help us bring about the return of Lord Hazeel, and you will be well rewarded. " +
                 "However, should you continue to try and prevent his return, you will suffer the " +
                 "wrath of Zamorak.",
         )
-        chatPlayer(confused, "Hmm...")
+        chatPlayer(quiz, "Hmm...")
     }
 
     private suspend fun Dialogue.choosing() {
@@ -299,7 +301,7 @@ constructor(
         )
         chatPlayer(quiz, "Meaning?")
         chatNpc(
-            angry,
+            neutral,
             "You must prove your loyalty to our cause, and Ceril Carnillean must die. Kill him " +
                 "for us, and we will know you are truly dedicated to Lord Hazeel.",
         )
@@ -316,18 +318,18 @@ constructor(
             return
         }
         chatPlayer(neutral, "Alright, how do I do it?")
-        quest.quest.setQuestStage(access, SideChosen)
         chatNpc(
-            happy,
+            neutral,
             "I can already tell I was right about you. I can see you are of exactly the right " +
                 "character to join the followers of Hazeel.",
         )
+        quest.quest.setQuestStage(access, SideChosen)
         chatNpc(
             neutral,
             "Here, take this poison and pour it into Ceril Carnillean's food. Once the deed is " +
                 "done, return here and speak to me once more.",
         )
-        givePoison(firstTime = true)
+        givePoison()
     }
 
     private suspend fun Dialogue.refuseCult() {
@@ -337,37 +339,39 @@ constructor(
             "Then you are a fool. Go back to your small-minded little life. You will never know " +
                 "the glories you could have tasted as one of us!",
         )
-        chatPlayer(angry, "You know I'm going to stop you, right?")
+        chatPlayer(quiz, "You know I'm going to stop you, right?")
         chatNpc(angry, "You'll try, but you'll never find us.")
+        val departure = "Clivet jumps onto the nearby raft and pushes off into the sewer system."
+        mesbox(departure)
         player.hazeelClivetLocation = 1
         quest.quest.setQuestStage(access, SideChosen)
-        mesbox("Clivet jumps onto the nearby raft and pushes off into the sewer system.")
+        mesbox(departure)
     }
 
-    private suspend fun Dialogue.givePoison(firstTime: Boolean) {
-        if (!player.inv.hasFreeSpace()) {
+    private suspend fun Dialogue.givePoison() {
+        if (player.inv.contains(Poison)) {
+            return
+        }
+        if (access.invAdd(access.inv, Poison, 1).failure) {
             objbox(
                 Poison,
                 "Clivet tries to give you some poison, but you don't have enough room to take it.",
             )
             return
         }
-        access.invAdd(access.inv, Poison, 1)
-        if (firstTime) {
-            player.hazeelGivenPoison = true
-        }
-        objbox(Poison, "Clivet gives you some poison.")
+        player.hazeelGivenPoison = true
+        objbox(Poison, 400, "Clivet gives you some poison.")
     }
 
     private suspend fun Dialogue.poisonMission() {
         chatPlayer(neutral, "Hello there.")
-        if (!player.hazeelGivenPoison) {
+        if (!player.hazeelGivenPoison && !player.inv.contains(Poison)) {
             chatNpc(
                 neutral,
                 "Here's that poison you need. Take it and pour it into Ceril Carnillean's food. " +
                     "Once the deed is done, return here and speak to me once more.",
             )
-            givePoison(firstTime = true)
+            givePoison()
             return
         }
         chatNpc(
@@ -380,11 +384,11 @@ constructor(
         }
         chatPlayer(sad, "I need some more poison.")
         chatNpc(angry, "Fool! Be more careful with it this time.")
-        givePoison(firstTime = false)
+        givePoison()
     }
 
-    private suspend fun Dialogue.afterPoisoning() {
-        if (!player.hazeelPoisonSuccess) {
+    private suspend fun Dialogue.afterPoisoning(stage: Int) {
+        if (stage == FoodPoisoned && !player.hazeelPoisonSuccess) {
             chatPlayer(neutral, "Hello there.")
             chatNpc(
                 neutral,
@@ -397,12 +401,12 @@ constructor(
             reportPoisoning()
             return
         }
-        if (!player.hazeelGivenAmulet) {
+        val lost = !player.inv.contains(HazeelMark) && !player.worn.contains(HazeelMark)
+        if (!player.hazeelGivenAmulet && lost) {
             chatNpc(neutral, "Here, you'll need this.")
-            giveAmulet()
+            handOverAmulet()
             return
         }
-        val lost = !player.inv.contains(HazeelMark) && !player.worn.contains(HazeelMark)
         val topic =
             menu(
                 buildList {
@@ -435,11 +439,11 @@ constructor(
 
     private suspend fun Dialogue.reportPoisoning() {
         chatPlayer(
-            neutral,
+            confused,
             "I poisoned the food as requested, but it didn't quite go to plan.",
         )
         chatNpc(
-            happy,
+            neutral,
             "Yes, we heard all about it from one of our sources. It's a shame that Ceril " +
                 "Carnillean survived, but that is no fault of yours. You have proven your " +
                 "loyalty to Hazeel.",
@@ -456,31 +460,30 @@ constructor(
                 "water down here is set correctly. You'll need to use the sewer valves above " +
                 "to do that.",
         )
-        player.hazeelSewerChat = true
         chatPlayer(quiz, "But how will I know how to set the valves?")
+        player.hazeelSewerChat = true
         chatNpc(neutral, "For that, you'll need this.")
-        giveAmulet()
+        handOverAmulet()
     }
 
-    private suspend fun Dialogue.giveAmulet() = handOverAmulet(announceDirections = true)
-
-    private suspend fun Dialogue.handOverAmulet(announceDirections: Boolean) {
-        if (!player.inv.hasFreeSpace()) {
-            objbox(
-                HazeelMark,
-                "Clivet tries to give you an amulet, but you don't have enough room to take it.",
-            )
-            return
+    private suspend fun Dialogue.handOverAmulet(announceDirections: Boolean = true) {
+        if (!player.inv.contains(HazeelMark) && !player.worn.contains(HazeelMark)) {
+            if (access.invAdd(access.inv, HazeelMark, 1).failure) {
+                objbox(
+                    HazeelMark,
+                    "Clivet tries to give you an amulet, but you don't have enough room to take it.",
+                )
+                return
+            }
+            player.hazeelGivenAmulet = true
+            objbox(HazeelMark, 400, "Clivet gives you an amulet.")
         }
-        access.invAdd(access.inv, HazeelMark, 1)
-        player.hazeelGivenAmulet = true
-        objbox(HazeelMark, "Clivet gives you an amulet.")
         if (announceDirections) {
             chatNpc(
                 neutral,
-                "Going from left to right, turn each of the five sewer valves above so that " +
-                    "they follow the design of the amulet. Once you've done that, you'll be " +
-                    "able to use the raft here to enter our hideout.",
+                "Going from left to right, turn each of the five sewer valves so that they " +
+                    "follow the design of the amulet. Once you've done that, you'll be able to " +
+                    "use the raft.",
             )
         }
     }
@@ -495,7 +498,10 @@ constructor(
                 chatNpc(happy, "It is good to see you once more, adventurer. Glory to Hazeel!")
             }
             stage == FoodPoisoned -> recruit()
-            else -> scrollHandIn()
+            stage == ArmourReturned && player.hazeelRevived -> quest.finish(access)
+            stage == ArmourReturned && player.hazeelGivenScroll -> revival()
+            stage == ArmourReturned -> scrollHandIn()
+            stage == InHideout -> scrollReminder()
         }
     }
 
@@ -514,7 +520,7 @@ constructor(
                     "with our mission. The incompetent fool must be going soft.",
             )
             chatPlayer(
-                angry,
+                confused,
                 "So the butler's part of your little cult? Why is it always the butler? I " +
                     "should have known...",
             )
@@ -528,7 +534,7 @@ constructor(
     private suspend fun Dialogue.recruit() {
         chatPlayer(neutral, "Hello there.")
         chatNpc(
-            happy,
+            neutral,
             "Well, well, well... we have a new recruit. Clivet told me of your desire to join " +
                 "us in our glorious task to resurrect the mighty Hazeel.",
         )
@@ -565,64 +571,84 @@ constructor(
         )
     }
 
-    private suspend fun Dialogue.scrollHandIn() {
+    private suspend fun Dialogue.scrollReminder() {
         chatPlayer(neutral, "Hello, Alomone.")
+        chatNpc(
+            angry,
+            "Hazeel has already waited far too long for his return. It is imperative that " +
+                "you find that scroll! It hides somewhere within the Carnillean Mansion.",
+        )
+        chatPlayer(neutral, "Don't worry, I'm on it.")
+    }
+
+    private suspend fun Dialogue.scrollHandIn() {
         if (!player.inv.contains(HazeelScroll)) {
-            chatNpc(
-                angry,
-                "Hazeel has already waited far too long for his return. It is imperative that " +
-                    "you find that scroll! It hides somewhere within the Carnillean Mansion.",
-            )
-            chatPlayer(neutral, "Don't worry, I'm on it.")
+            scrollReminder()
             return
         }
+        chatPlayer(neutral, "Hello, Alomone.")
         chatNpc(quiz, "Have you brought the scroll of restoration?")
-        chatPlayer(happy, "Yes, I have it right here.")
+        chatPlayer(neutral, "Yes, I have it right here.")
+        val removed =
+            if (player.inv.contains(ChestKey)) {
+                access.invDel(access.inv, HazeelScroll, 1, ChestKey, 1)
+            } else {
+                access.invDel(access.inv, HazeelScroll, 1)
+            }
+        if (removed.failure) {
+            access.mes("You no longer have the scroll.")
+            return
+        }
+        player.hazeelGivenScroll = true
+        objbox(HazeelScroll, 400, "You give the scroll to Alomone.")
         chatNpc(
             happy,
             "At long last! With the words contained within this scroll, our lord shall finally " +
                 "return to us!",
         )
         chatNpc(happy, "Watch adventurer, and witness the glorious rebirth of Hazeel!")
-        mesbox("Alomone begins to revive Hazeel.")
-        chatNpc(
-            madlaugh,
-            "Sentenne sillabri junque dithmenta! Ia! Ia! Dextrimon encanto! Termando... " +
-                "Imcando... Solly enty rando... Sentenne! Ia! Indenti zaggarati g'thxa!",
-        )
-        chatNpc(
-            madlaugh,
-            "Dintenta! Sententa! Retenta! Q'exjta! Ia! Sottottot! Ia! Dysmenta junque " +
-                "fammatio svelken! Sottey! Sentey! Soloment!",
-        )
-        mesbox("Hazeel awakens from the coffin.")
-        hazeel(
-            "My loyal followers, I have pride in you all. You have achieved a feat many would " +
-                "have considered impossible and returned me to this land."
-        )
-        hazeel(
-            "Much time has passed and I have much to attend to, but first, I believe there is " +
-                "one here who deserves my gratitude."
-        )
-        hazeel(
-            "Adventurer, I know that your efforts were essential in bringing about my return. " +
-                "You have my thanks. Know that I consider you an ally."
-        )
-        hazeel(
-            "Now, I must leave you, loyal subjects, for time is short. My Mahjarrat kin will " +
-                "soon head northwards, and I have much to prepare."
-        )
-        hazeel(
-            "Rest assured, when my work is done, I will return to you. Before long, the world " +
-                "will know of Hazeel once more!"
-        )
-        if (access.invDel(access.inv, HazeelScroll, 1).failure) {
-            access.mes("You no longer have the scroll.")
-            return
+        revival()
+    }
+
+    private suspend fun Dialogue.revival() {
+        scenes.revival(access) { revive, vanish ->
+            chatNpcSpecific(
+                "Alomone",
+                AlomoneCutscene,
+                neutral,
+                "Sentente sillaberi junque dithmento! Ia! Ia! Dextrimon encanto! Termando... " +
+                    "Imcando... Solly enty rando... Sentente! Ia! Ia! Indenti zaggarati g'thxa!",
+            )
+            chatNpcSpecific(
+                "Alomone",
+                AlomoneCutscene,
+                neutral,
+                "Dintenta! Sententa! Retenta! Q'exjta! Ia! Sottottott! Ia! Dysmenta junque " +
+                    "fammatio svelken! Sottey! Sentey! Soloment!",
+            )
+            revive()
+            hazeel(
+                "My loyal followers, I have pride in you all. You have achieved a feat many would " +
+                    "have considered impossible and returned me to this land.",
+            )
+            hazeel(
+                "Much time has passed and I have much to attend to, but first, I believe there is " +
+                    "one here who deserves my gratitude.",
+            )
+            hazeel(
+                "Adventurer, I know that your efforts were essential in bringing about my return. " +
+                    "You have my thanks. Know that I consider you an ally.",
+            )
+            hazeel(
+                "Now, I must leave you, loyal subjects, for time is short. My Mahjarrat kin will " +
+                    "soon head northwards, and I have much to prepare.",
+            )
+            hazeel(
+                "Rest assured, when my work is done, I will return to you. Before long, the world " +
+                    "will know of Hazeel once more!",
+            )
+            vanish()
         }
-        player.hazeelGivenScroll = true
-        player.hazeelRevived = true
-        quest.quest.completeQuest(access)
     }
 
     private suspend fun Dialogue.hazeel(text: String) =
@@ -632,6 +658,7 @@ constructor(
         const val Clivet = "npc.clivet_hazeel_cultist"
         const val ClivetHideout = "npc.clivet_hazeel_cultist_hideout"
         const val Alomone = "npc.alomone_hazeel_cultist"
+        const val AlomoneCutscene = "npc.alomone_hazeel_cultist_cutscene"
         const val Cultist = "npc.hazeel_cultist"
         const val CultistTwo = "npc.hazeel_cultist_2"
         const val HazeelHead = "npc.hazeel"
@@ -640,45 +667,33 @@ constructor(
 }
 
 /** Alomone falls for the Carnillean side: the chest is his, and the armour inside is the prize. */
-class HazeelCultAlomoneDeath
-@Inject
-constructor(
-    private val quest: HazeelCultQuest,
-    private val playerList: PlayerList,
-    private val launcher: ProtectedAccessLauncher,
-    private val death: NpcDeath,
-) : PluginScript() {
+class HazeelCultAlomoneDeath @Inject constructor(private val quest: HazeelCultQuest) :
+    NpcDeathKillHook, NpcAttackValidateHook {
+    override fun validate(player: Player, npc: Npc): NpcAttackValidateResult {
+        if (!npc.isAlomone() || player.canFightAlomone(quest)) {
+            return NpcAttackValidateResult.Pass
+        }
+        // UNVERIFIED: attack refusal wording (guess).
+        return NpcAttackValidateResult.Deny("You can't attack Alomone.")
+    }
 
-    override fun ScriptContext.startup() {
-        for (name in listOf(Alomone, AlomoneAttackable)) {
-            val type =
-                ServerCacheManager.getNpc(name.asRSCM(RSCMType.NPC)) ?: error("Missing npc: $name")
-            onNpcQueue(type, "queue.death") { slain() }
+    override fun onKill(context: NpcDeathKillContext) {
+        if (context.npc.isAlomone()) {
+            alomoneFalls(context.hero, quest)
         }
     }
 
-    private suspend fun StandardNpcAccess.slain() {
-        val hero = findHero(playerList)
-        death.deathWithDrops(this, npc.coords)
-        if (hero == null) {
-            return
-        }
-        launcher.launch(hero) { alomoneFalls(quest) }
-    }
-
-    private companion object {
-        const val Alomone = "npc.alomone_hazeel_cultist"
-        const val AlomoneAttackable = "npc.alomone_hazeel_cultist_2op"
-    }
+    private fun Npc.isAlomone(): Boolean =
+        isType("npc.alomone_hazeel_cultist") || isType("npc.alomone_hazeel_cultist_2op")
 }
 
-internal fun ProtectedAccess.alomoneFalls(quest: HazeelCultQuest) {
-    val hero = player
-    if (!hero.sidedWithCeril || hero.hazeelAlomoneState != 1) {
+private fun Player.canFightAlomone(quest: HazeelCultQuest): Boolean =
+    sidedWithCeril && hazeelAlomoneState == 1 && quest.stage(this) == SideChosen
+
+internal fun alomoneFalls(player: Player, quest: HazeelCultQuest) {
+    if (!player.canFightAlomone(quest)) {
         return
     }
-    hero.hazeelAlomoneState = 2
-    if (quest.stage(hero) == SideChosen) {
-        quest.quest.setQuestStage(this, InHideout)
-    }
+    VarPlayerIntMapSetter.set(player, "varbit.hazeel_cult_progress", InHideout)
+    player.hazeelAlomoneState = 2
 }

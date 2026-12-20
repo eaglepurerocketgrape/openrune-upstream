@@ -2,8 +2,6 @@ package org.rsmod.content.quest.area.ardougne.hazeelcult
 
 import jakarta.inject.Inject
 import org.rsmod.api.player.dialogue.Dialogue
-import org.rsmod.api.player.protect.ProtectedAccess
-import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.ArmourReturned
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.CarnilleanArmour
@@ -11,10 +9,8 @@ import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companio
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.Coins
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.FakeEndingCoins
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.FoodPoisoned
-import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.HazeelMark
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.HazeelScroll
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.InHideout
-import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.Poison
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.RecommendedCombat
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.SideChosen
 import org.rsmod.content.quest.area.ardougne.hazeelcult.HazeelCultQuest.Companion.Started
@@ -22,10 +18,11 @@ import org.rsmod.content.quest.manager.startQuestPrompt
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-/** Ceril Carnillean's household: the family, the cook, the guard and the butler. */
+// TODO(content): Correct mesanims. The dialogue is from the wiki transcript.
+// UNVERIFIED: mesanims in optional household conversations (inferred).
 class HazeelCultHousehold
 @Inject
-constructor(private val quest: HazeelCultQuest, private val objRepo: ObjRepository) :
+constructor(private val quest: HazeelCultQuest, private val scenes: HazeelCultScenes) :
     PluginScript() {
 
     private enum class Phase {
@@ -54,7 +51,12 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
             SideChosen -> if (ceril) Phase.Early else Phase.Joined
             FoodPoisoned -> Phase.Poisoned
             InHideout -> if (ceril) Phase.Early else Phase.Scroll
-            ArmourReturned -> Phase.Fake
+            ArmourReturned ->
+                when {
+                    !ceril -> Phase.Scroll
+                    player.hazeelJonesArrested -> Phase.CerilDone
+                    else -> Phase.Fake
+                }
             else -> if (ceril) Phase.CerilDone else Phase.HazeelDone
         }
     }
@@ -65,7 +67,8 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
             Phase.Early ->
                 when {
                     stage == 0 -> cerilBeforeQuest()
-                    stage == InHideout && player.inv.contains(CarnilleanArmour) ->
+                    stage == InHideout &&
+                        (player.hazeelGivenArmour || player.inv.contains(CarnilleanArmour)) ->
                         returnArmour()
                     else -> cerilReminder()
                 }
@@ -84,6 +87,10 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
             Phase.Scroll -> cerilDogDead()
             Phase.Fake -> cerilAfterRefusal()
             Phase.CerilDone -> {
+                if (stage == ArmourReturned) {
+                    cerilReward()
+                    return
+                }
                 chatPlayer(happy, "Hello, Ceril.")
                 chatNpc(
                     happy,
@@ -146,15 +153,15 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
             "Well... no. They stole a suit of armour when they first broke in months ago, but " +
                 "they've been back four more times since then and taken nothing.",
         )
-        chatPlayer(neutral, "I see. And you are?")
+        chatPlayer(quiz, "I see. And you are?")
         chatNpc(
-            happy,
+            angry,
             "You don't know me? Why, I am Sir Ceril Carnillean! Mine is quite a famous " +
                 "bloodline, you know. We've played a vital role in the politics of Ardougne " +
                 "for many generations.",
         )
         chatPlayer(
-            neutral,
+            quiz,
             "Well I'm ${player.displayName}. Maybe I can help you with these cultists?",
         )
         chatNpc(
@@ -178,15 +185,14 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
             )
             return
         }
-        quest.quest.setQuestStage(access, Started)
-        chatPlayer(happy, "Yes, of course, I'd be happy to help.")
+        chatPlayer(neutral, "Yes, of course, I'd be happy to help.")
         chatNpc(
             happy,
             "That's very noble of you! Keep that attitude up and one day you might have the " +
                 "honour of working full-time for someone like me.",
         )
         chatNpc(
-            neutral,
+            confused,
             "Now, I caught a glimpse of the thieves leaving, but due to... uh... my cold, I was " +
                 "unable to give chase.",
         )
@@ -197,11 +203,12 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
         )
         chatPlayer(quiz, "How do you know that?")
         chatNpc(
-            sad,
+            neutral,
             "My old butler, Higson, once followed them there. Unfortunately, the next night he " +
                 "died in his sleep.",
         )
         chatPlayer(shocked, "That's awful!")
+        quest.advanceTo(access, Started)
         chatNpc(
             happy,
             "No, it's okay. Jones, a replacement from the Servants' Guild, arrived the next " +
@@ -226,22 +233,30 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
     }
 
     private suspend fun Dialogue.returnArmour() {
-        chatNpc(quiz, "You're back. Have you had any luck yet?")
-        chatPlayer(happy, "Look! I've recovered your armour!")
-        chatNpc(happy, "Well done! I must say I am very impressed! Come on, hand it over.")
-        objbox(CarnilleanArmour, "You give the armour to Ceril.")
+        if (!player.hazeelGivenArmour) {
+            chatNpc(quiz, "You're back. Have you had any luck yet?")
+            chatPlayer(happy, "Look! I've recovered your armour!")
+            chatNpc(happy, "Well done! I must say I am very impressed! Come on, hand it over.")
+            if (access.invDel(access.inv, CarnilleanArmour, 1).failure) {
+                // UNVERIFIED: Missing-armour refusal wording (guess).
+                access.mes("You no longer have the armour.")
+                return
+            }
+            player.hazeelGivenArmour = true
+            objbox(CarnilleanArmour, "You give the armour to Ceril.")
+        }
         chatNpc(
             happy,
             "Before we send you on your way with your payment, I'll just get Jones to whip you " +
                 "up a batch of his special broth.",
         )
         chatPlayer(
-            neutral,
+            confused,
             "I'd rather not if it's all the same to you. Apparently Jones is in league with the " +
                 "cultists.",
         )
         chatNpc(
-            shocked,
+            angry,
             "What? Right! You! We're going to blooming well sort this out right now, once and " +
                 "for all!",
         )
@@ -253,7 +268,7 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
         chatNpcSpecific(
             "Butler Jones",
             JonesHead,
-            neutral,
+            shifty,
             "Nothing to do with me, sir. I am, as you know, a loyal servant.",
         )
         chatNpc(
@@ -268,13 +283,6 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
                 "this terrible slander.",
         )
         chatNpc(angry, "Now take this and leave! And don't darken my doorstep again!")
-        if (access.invDel(access.inv, CarnilleanArmour, 1).failure) {
-            access.mes("You no longer have the armour.")
-            return
-        }
-        player.hazeelGivenArmour = true
-        access.invAddOrDrop(objRepo, Coins, FakeEndingCoins)
-        quest.quest.setQuestStage(access, ArmourReturned)
         chatNpcSpecific(
             "Butler Jones",
             JonesHead,
@@ -282,17 +290,16 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
             "Don't worry, sir, he won't be bothering us any more.",
         )
         mesbox("Jones smirks at you. You are going to need more than words to prove his treachery.")
+        if (access.invAdd(access.inv, Coins, FakeEndingCoins, ignoreVirtualStorage = true).failure) {
+            // UNVERIFIED: Full inventory or coin-stack refusal wording (guess).
+            access.mes("You need room in your inventory or coin stack to receive five coins.")
+            return
+        }
+        quest.advanceTo(access, ArmourReturned)
         quest.showPartialCompletion(access)
     }
 
     private suspend fun Dialogue.cerilAfterRefusal() {
-        if (player.hazeelEvidenceFound &&
-            player.inv.contains(Poison) &&
-            player.inv.contains(HazeelMark)
-        ) {
-            accuseJones()
-            return
-        }
         chatPlayer(angry, "Hey! You owe me money.")
         chatNpc(
             angry,
@@ -300,47 +307,68 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
         )
     }
 
-    private suspend fun Dialogue.accuseJones() {
-        chatPlayer(happy, "Ceril!")
-        chatNpc(angry, "What do you want now you scoundrel?")
-        chatPlayer(neutral, "Take a look at what I've found.")
-        chatNpc(shocked, "What's this... Poison?")
-        chatNpc(quiz, "Jones?")
-        chatNpcSpecific("Butler Jones", JonesHead, shifty, "Just for killing rats, sir.")
-        chatNpc(
-            shocked,
-            "Right... but this amulet... I recognise this! Those cultists wore amulets like " +
-                "this!",
-        )
-        chatNpc(angry, "Jones! We trusted you! We took you into our home!")
+    suspend fun Dialogue.accuseJones() {
+        chatPlayer(angry, "Ceril!")
+        scenes.arrest(access) { callGuard, escort ->
+            chatNpc(angry, "What do you want now you scoundrel?")
+            chatPlayer(neutral, "Take a look at what I've found.")
+            chatNpc(confused, "What's this... Poison?")
+            chatNpc(confused, "Jones?")
+            chatNpcSpecific("Butler Jones", JonesCutscene, shifty, "Just for killing rats, sir.")
+            chatNpc(
+                confused,
+                "Right... but this amulet... I recognise this! Those cultists wore amulets like " +
+                    "this!",
+            )
+            chatNpc(angry, "Jones! We trusted you! We took you into our home!")
+            chatNpcSpecific(
+                "Butler Jones",
+                JonesCutscene,
+                angry,
+                "You senile old fool... it was all too easy! I should have killed you and your " +
+                    "pathetic family weeks ago!",
+            )
+            chatNpc(angry, "Guard!")
+            callGuard()
+            chatNpc(angry, "This man is one of those cultists! Take him away!")
+            chatNpcSpecific(
+                "Butler Jones",
+                JonesCutscene,
+                angry,
+                "Don't think this is over, Ceril! You will die at the hands of the Hazeel Cult! I " +
+                    "promise you that!",
+            )
+            escort()
+        }
+        if (player.hazeelJonesArrested) {
+            cerilReward()
+        }
+    }
+
+    private suspend fun Dialogue.cerilReward() {
+        chatNpcSpecific("Ceril Carnillean", Ceril, sad, "Well... It looks like I am indebted to you!")
+        chatPlayer(neutral, "No problem. We all make mistakes.")
         chatNpcSpecific(
-            "Butler Jones",
-            JonesHead,
+            "Ceril Carnillean",
+            Ceril,
             angry,
-            "You senile old fool... it was all too easy! I should have killed you and your " +
-                "pathetic family weeks ago!",
+            "But if it weren't for you... my whole family... we could have been...",
         )
-        chatNpc(angry, "Guard!")
-        chatNpc(angry, "This man is one of those cultists! Take him away!")
         chatNpcSpecific(
-            "Butler Jones",
-            JonesHead,
-            angry,
-            "Don't think this is over, Ceril! You will die at the hands of the Hazeel Cult! I " +
-                "promise you that!",
-        )
-        chatNpc(sad, "Well... It looks like I am indebted to you!")
-        chatPlayer(happy, "No problem. We all make mistakes.")
-        chatNpc(worried, "But if it weren't for you... my whole family... we could have been...")
-        chatNpc(
+            "Ceril Carnillean",
+            Ceril,
             neutral,
             "I apologise for my harshness before. The very least I can do is to reward you for " +
                 "your noble efforts, and to offer my sincerest apologies as a gentleman.",
         )
         chatPlayer(happy, "Thank you.")
-        chatNpc(happy, "No, no, thank you! Feel free to stop by anytime, adventurer!")
-        player.hazeelJonesLocation = 1
-        quest.quest.completeQuest(access)
+        chatNpcSpecific(
+            "Ceril Carnillean",
+            Ceril,
+            happy,
+            "No, no, thank you! Feel free to stop by anytime, adventurer!",
+        )
+        quest.finish(access)
     }
 
     private suspend fun Dialogue.cerilScruffy() {
@@ -358,14 +386,14 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
             "He's been with our family for twenty years... that's 140 in dog years! The poor " +
                 "dog... What did he ever do to deserve such a fate?",
         )
-        chatPlayer(worried, "Your dog got poisoned? That's not right.")
+        player.hazeelPoisonSuccess = true
+        chatPlayer(sad, "Your dog got poisoned? That's not right.")
         chatNpc(
             angry,
             "I agree! I hope whichever evildoer is responsible gets the full weight of the law " +
                 "brought upon them!",
         )
-        player.hazeelPoisonSuccess = true
-        chatPlayer(shifty, "Uh... yeah... me too.")
+        chatPlayer(confused, "Uh... yeah... me too.")
     }
 
     private suspend fun Dialogue.cerilGrieving() {
@@ -409,7 +437,7 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
             }
             Phase.Poisoned -> guardMurder()
             Phase.Scroll ->
-                if (player.inv.contains(HazeelScroll)) guardBurglary() else guardMurder()
+                if (quest.stage(player) == ArmourReturned) guardBurglary() else guardMurder()
             Phase.HazeelDone -> guardBurglary()
             Phase.Fake -> {
                 chatPlayer(neutral, "Hello there.")
@@ -636,7 +664,7 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
         val stage = quest.stage(player)
         chatPlayer(neutral, "Hello there.")
         when {
-            player.sidedWithCeril && stage == ArmourReturned -> {
+            player.sidedWithCeril && stage == ArmourReturned && !player.hazeelJonesArrested -> {
                 chatNpc(quiz, "I believe you've been asked to leave, adventurer.")
                 chatPlayer(
                     angry,
@@ -651,7 +679,7 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
             }
             player.sidedWithCeril && player.hazeelAlomoneMet && stage < ArmourReturned ->
                 jonesAccused()
-            !player.sidedWithCeril && stage in SideChosen..InHideout -> jonesCultist(stage)
+            !player.sidedWithCeril && stage in SideChosen..ArmourReturned -> jonesCultist(stage)
             else -> {
                 chatNpc(happy, "Hello. How are you today?")
                 chatPlayer(happy, "Good thank you, and yourself?")
@@ -661,17 +689,17 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
     }
 
     private suspend fun Dialogue.jonesAccused() {
-        chatNpc(quiz, "Hello, adventurer. How are you doing with your quest?")
+        chatNpc(neutral, "Hello, adventurer. How are you doing with your quest?")
         chatPlayer(angry, "Drop the act, Jones. I know you're in league with the cultists.")
-        chatNpc(shocked, "Have you hit your head? That's a preposterous accusation!")
+        chatNpc(confused, "Have you hit your head? That's a preposterous accusation!")
         chatPlayer(angry, "Really? So you won't mind me telling Ceril then?")
-        chatNpc(laugh, "Oh, you think he'll take your word over mine? He trusts me completely!")
+        chatNpc(angry, "Oh, you think he'll take your word over mine? He trusts me completely!")
         chatPlayer(angry, "We'll see about that.")
     }
 
     private suspend fun Dialogue.jonesCultist(stage: Int) {
-        if (stage == InHideout) {
-            scrollHunt()
+        if (stage >= InHideout && !player.hazeelGivenScroll) {
+            scrollHunt(stage)
             return
         }
         if (stage == FoodPoisoned) {
@@ -688,12 +716,12 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
         chatNpc(happy, "Oh yes. Do keep up the good work.")
     }
 
-    private suspend fun Dialogue.scrollHunt() {
+    private suspend fun Dialogue.scrollHunt(stage: Int) {
         val hasScroll = player.inv.contains(HazeelScroll)
-        if (!hasScroll && !player.inv.contains(ChestKey)) {
+        if (stage == InHideout && !hasScroll && !player.inv.contains(ChestKey)) {
             chatNpc(neutral, "Hello, adventurer. I hear your quest is going well.")
             chatPlayer(
-                neutral,
+                quiz,
                 "I'm making progress. On that note, I hear you might be able to help me with my " +
                     "next task.",
             )
@@ -737,5 +765,6 @@ constructor(private val quest: HazeelCultQuest, private val objRepo: ObjReposito
         const val Henryeta = "npc.carnillean_wife"
         const val Jones = "npc.butler_jones_hazeel_cultist"
         const val JonesHead = "npc.butler_jones_hazeel_cultist_op"
+        const val JonesCutscene = "npc.butler_jones_hazeel_cultist_cutscene"
     }
 }

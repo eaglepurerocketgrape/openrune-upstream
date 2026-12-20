@@ -1,5 +1,7 @@
 package org.rsmod.api.net.rsprot
 
+import io.netty.channel.ChannelHandlerContext
+import io.netty.channel.ChannelInboundHandlerAdapter
 import java.util.concurrent.TimeUnit
 import net.rsprot.protocol.api.NetworkService
 import net.rsprot.protocol.api.Session
@@ -17,17 +19,50 @@ class RspClient(private val session: Session<Player>, private val infos: Infos) 
     private val lingeringClose =
         LingeringClose(
             delayMillis = CLOSE_DELAY_MILLIS,
-            schedule = { task, delay ->
-                session.ctx.executor().schedule(task, delay, TimeUnit.MILLISECONDS)
-            },
-            close = { session.requestClose() },
+            schedule = ::scheduleClose,
+            close = { session.ctx.channel().close() },
         )
 
     override fun close() {
         lingeringClose.request()
     }
 
+    private fun scheduleClose(task: Runnable, delayMillis: Long) {
+        val channel = session.ctx.channel()
+        val eventLoop = channel.eventLoop()
+        val fallback =
+            if (channel.isActive) {
+                eventLoop.schedule(
+                    Runnable { if (channel.isActive) task.run() },
+                    delayMillis,
+                    TimeUnit.MILLISECONDS,
+                )
+            } else {
+                null
+            }
+        eventLoop.execute {
+            if (!channel.isRegistered) {
+                fallback?.cancel(false)
+                session.clear()
+                return@execute
+            }
+
+            // Drain after the decoder delivers its last packets on channelInactive.
+            channel.pipeline().addLast(object : ChannelInboundHandlerAdapter() {
+                override fun channelInactive(ctx: ChannelHandlerContext) {
+                    fallback?.cancel(false)
+                    session.clear()
+                    ctx.fireChannelInactive()
+                }
+            })
+        }
+    }
+
     override fun write(message: OutgoingGameMessage) {
+        if (lingeringClose.requested) {
+            message.safeRelease()
+            return
+        }
         session.queue(message)
     }
 
@@ -46,6 +81,9 @@ class RspClient(private val session: Session<Player>, private val infos: Infos) 
     }
 
     override fun flushHighPriority() {
+        if (lingeringClose.requested) {
+            return
+        }
         session.discardLowPriorityCategoryPackets()
         session.flush()
     }

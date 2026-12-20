@@ -1,9 +1,8 @@
 package org.rsmod.content.quest.area.ardougne.sheepherder
 
-import dev.openrune.rscm.RSCM.asRSCM
-import dev.openrune.rscm.RSCMType
-import dev.openrune.types.aconverted.SpotanimType
+import dev.openrune.types.MoveRestrict
 import jakarta.inject.Inject
+import org.rsmod.api.player.hook.PlayerNpcOpHook
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.repo.world.WorldRepository
@@ -13,24 +12,17 @@ import org.rsmod.api.script.onNpcTimer
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.CATTLEPROD
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.NO_PROTECTION
-import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.STAGE_STARTED
+import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.STAGE_CLOTHED
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
+import org.rsmod.game.interact.InteractionOp
+import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 import org.rsmod.routefinder.StepValidator
 import org.rsmod.routefinder.collision.CollisionFlagMap
 import org.rsmod.routefinder.flag.CollisionFlag
 
-/**
- * Prodding the grazing sheep towards Farmer Brumty's enclosure, and the sheep wandering home again.
- *
- * The field sheep are shared by everyone; whether one has been penned is the prodding player's own
- * colour varbit. A prod stops the sheep grazing and starts [RESTLESS_TIMER]: when it runs out the
- * sheep says a quiet "Baa" and walks back to its spawn by a real route. If it still isn't home
- * after [STUCK_TIMER] it is put back there, so no sheep stays wedged anywhere. Any new prod cancels
- * the whole sequence.
- */
 class SheepHerding
 @Inject
 constructor(
@@ -38,8 +30,9 @@ constructor(
     private val collision: CollisionFlagMap,
     private val routeFactory: RouteFactory,
     private val worldRepo: WorldRepository,
-) : PluginScript() {
+) : PluginScript(), PlayerNpcOpHook {
     private val steps = StepValidator(collision)
+    private val jumping = mutableSetOf<Npc>()
 
     override fun ScriptContext.startup() {
         for (colour in SheepColour.entries) {
@@ -50,7 +43,21 @@ constructor(
         onNpcTimer(STUCK_TIMER) { unstick(npc) }
     }
 
-    suspend fun ProtectedAccess.prod(npc: Npc, colour: SheepColour) {
+    override val allowsSameTile: Boolean
+        get() = true
+
+    override fun claims(player: Player, npc: Npc, op: InteractionOp): Boolean =
+        op == InteractionOp.Op1 && player.coords == npc.coords && player.hasMovedThisCycle &&
+            player.lastProcessedCoord.level == npc.coords.level &&
+            player.lastProcessedCoord.chebyshevDistance(npc.coords) == 1 &&
+            SheepColour.entries.any { npc.isType(it.fieldNpc) }
+
+    override suspend fun ProtectedAccess.op(npc: Npc, op: InteractionOp) {
+        prod(npc, SheepColour.entries.first { npc.isType(it.fieldNpc) })
+    }
+
+    private suspend fun ProtectedAccess.prod(npc: Npc, colour: SheepColour) {
+        if (!player.canContinueSheepHerder() || npc in jumping) return
         if (npc.isType(colour.enclosureNpc)) {
             mes("The sheep is already in the enclosure. You don't need to prod it.")
             return
@@ -60,32 +67,37 @@ constructor(
             mes(problem)
             return
         }
-        val dir = HerdingRules.direction(coords, npc.coords) ?: return
-        anim(PROD_SEQ)
         holdForHerding(npc)
-        val path = HerdingRules.push(steps, npc.coords, dir, BLOCKERS)
-        if (path.isEmpty()) {
-            npc.say("Baa!")
-            mes("The ${colour.label} sheep can't go any further ${dir.label}: something's in the way.")
-            return
+        anim(PROD_SEQ)
+        npc.say("BAAAAA!")
+
+        val from = npc.coords
+        val dir = HerdingRules.direction(coords, from)
+            ?: player.lastProcessedCoord
+                .takeIf { it.level == from.level && it.chebyshevDistance(from) == 1 }
+                ?.let { HerdingRules.direction(it, from) }
+        if (dir != null) {
+            val path = HerdingRules.push(steps, from, dir, BLOCKERS)
+            if (HerdingRules.canJump(from, dir, path)) {
+                jump(npc, colour)
+                return
+            }
+            val destination = path.lastOrNull() ?: HerdingRules.nudge(steps, from, dir, BLOCKERS)
+            destination?.let { npc.walk(it) }
         }
-        bleat(npc)
-        val dest = path.last()
-        npc.walk(dest)
-        if (!HerdingRules.isThreshold(dest)) {
-            return
-        }
-        delay(path.size)
-        pen(player, npc, colour)
+        worldRepo.soundArea(from, PROD_SOUND)
+        npc.timer(RESTLESS_TIMER, RESTLESS_TICKS)
     }
 
-    /** Why [player] can't herd a [colour] sheep right now, or null when they can. */
-    fun prodProblem(player: Player, colour: SheepColour): String? {
-        val stage = sheep.stage(player)
+    // UNVERIFIED: refusals for missing cattleprod and inactive quest (port)
+    private fun prodProblem(player: Player, colour: SheepColour): String? {
         return when {
             !sheep.isProtected(player) -> NO_PROTECTION
-            stage == 0 -> "You have no reason to go poking somebody else's sheep."
-            stage > STAGE_STARTED -> "You've done your part. Leave the rest of the flock in peace."
+            sheep.stage(player) > STAGE_CLOTHED ->
+                "You've done your part. Leave the rest of the flock in peace."
+            !sheep.isActive(player) -> "You have no reason to go poking somebody else's sheep."
+            colour.bones in player.inv ->
+                "You've already got bones from a sheep like this. You don't need to fetch another one now."
             sheep.state(player, colour) != SheepState.LOOSE ->
                 "There's already a sheep like this in the pen. You don't need to fetch another " +
                     "one now."
@@ -97,32 +109,63 @@ constructor(
         }
     }
 
-    fun pen(player: Player, npc: Npc, colour: SheepColour) {
-        sendHome(npc)
-        if (sheep.state(player, colour) != SheepState.LOOSE) {
-            return
+    private suspend fun ProtectedAccess.jump(npc: Npc, colour: SheepColour) {
+        val landing = when (colour) {
+            SheepColour.RED -> CoordGrid(2597, 3362, 0)
+            SheepColour.GREEN -> CoordGrid(2598, 3361, 0)
+            SheepColour.BLUE -> CoordGrid(2597, 3360, 0)
+            SheepColour.YELLOW -> CoordGrid(2596, 3359, 0)
         }
-        sheep.setState(player, colour, SheepState.PENNED)
-        player.mes("The sheep obligingly jumps over the gate and into the enclosure!")
+        val crossed = CoordGrid(HerdingRules.PEN_MIN_X, landing.z.coerceIn(3361, 3362), 0)
+        // UNVERIFIED: final step for the yellow sheep (other colours' jump sequence)
+        val arrived = landing.translate(-1, (crossed.z - landing.z).coerceIn(-1, 1))
+        val afterCrossing = if (colour == SheepColour.BLUE) crossed.translateZ(1) else crossed
+        val uid = npc.uid
+
+        jumping.add(npc)
+        try {
+            soundSynth(PROD_SOUND)
+            npc.teleport(collision, crossed)
+            if (afterCrossing != crossed) {
+                npc.moveRestrict = MoveRestrict.PassThru
+                npc.walk(afterCrossing)
+            }
+            delay(2)
+            if (npc.uid != uid || npc.coords != afterCrossing || !player.canContinueSheepHerder()) return
+            npc.teleport(collision, landing)
+            npc.moveRestrict = MoveRestrict.PassThru
+            npc.walk(arrived)
+            delay(2)
+            if (npc.uid != uid || npc.coords != arrived || !player.canContinueSheepHerder() ||
+                prodProblem(player, colour) != null
+            ) return
+            sheep.setState(player, colour, SheepState.PENNED)
+        } finally {
+            jumping.remove(npc)
+            if (npc.uid == uid) sendHome(npc)
+        }
+        mesbox("The sheep obligingly jumps over the gate and into the enclosure!")
     }
 
     private fun holdForHerding(npc: Npc) {
+        npc.clearTimer(RESTLESS_TIMER)
         npc.clearTimer(STUCK_TIMER)
+        npc.walk(emptyList()) // Clear any arrival callback as well as the route.
         npc.moveRestrict = npc.type.moveRestrict
         npc.noneMode()
-        npc.timer(RESTLESS_TIMER, RESTLESS_TICKS)
     }
 
     fun restless(npc: Npc) {
-        npc.clearTimer(RESTLESS_TIMER)
+        holdForHerding(npc)
         if (npc.coords == npc.spawnCoords) {
             npc.defaultMode()
             return
         }
         npc.say("Baa")
+        worldRepo.soundArea(npc.coords, BLEAT_SOUND)
         npc.timer(STUCK_TIMER, STUCK_TICKS)
         npc.walkTo(routeFactory, npc.spawnCoords) {
-            if (npc.coords.chebyshevDistance(npc.spawnCoords) > HOME_SLACK) {
+            if (npc.coords != npc.spawnCoords) {
                 unstick(npc)
                 return@walkTo
             }
@@ -132,40 +175,26 @@ constructor(
     }
 
     fun unstick(npc: Npc) {
-        npc.clearTimer(STUCK_TIMER)
-        if (npc.coords != npc.spawnCoords) {
-            worldRepo.spotanimMap(SpotanimType(PUFF.asRSCM(RSCMType.SPOTANIM)), npc.coords)
-            sendHome(npc)
-            return
-        }
-        npc.defaultMode()
+        sendHome(npc)
     }
 
     private fun sendHome(npc: Npc) {
-        npc.clearTimer(RESTLESS_TIMER)
-        npc.clearTimer(STUCK_TIMER)
-        npc.moveRestrict = npc.type.moveRestrict
-        npc.telejump(collision, npc.spawnCoords)
+        holdForHerding(npc)
+        if (npc.coords != npc.spawnCoords) npc.telejump(collision, npc.spawnCoords)
         npc.defaultMode()
-    }
-
-    private fun bleat(npc: Npc) {
-        npc.say("BAAAAA!")
-        worldRepo.soundArea(npc, BLEAT_SOUND)
     }
 
     companion object {
         const val PROD_SEQ = "seq.cattleprod"
-        const val BLEAT_SOUND = "synth.sheep_atmospheric1"
-        const val PUFF = "spotanim.smokepuff"
+        const val PROD_SOUND = "synth.cattleprod"
+        const val BLEAT_SOUND = "synth.sheepcall1"
 
         const val RESTLESS_TIMER = "timer.sheepherder_restless"
         const val STUCK_TIMER = "timer.sheepherder_stuck"
 
+        // UNVERIFIED: return and reset timeouts (port)
         const val RESTLESS_TICKS = 40
         const val STUCK_TICKS = 60
-
-        const val HOME_SLACK = 1
 
         const val BLOCKERS = CollisionFlag.BLOCK_NPCS or CollisionFlag.BLOCK_PLAYERS
     }

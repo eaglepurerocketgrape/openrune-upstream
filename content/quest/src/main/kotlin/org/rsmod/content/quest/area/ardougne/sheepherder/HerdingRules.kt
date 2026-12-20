@@ -47,7 +47,7 @@ object HerdingRules {
 
     /**
      * The tiles a sheep at [from] walks through when driven [dir], in order; empty when the first
-     * step is blocked. The walk ends early on the gate threshold, where the sheep is penned.
+     * step is blocked. An ordinary nudge stops at the threshold and never crosses into the pen.
      */
     fun push(
         steps: StepValidator,
@@ -59,10 +59,13 @@ object HerdingRules {
         val path = mutableListOf<CoordGrid>()
         var at = from
         repeat(maxTiles) {
-            if (!steps.canTravel(at.level, at.x, at.z, dir.dx, dir.dz, extraFlag = extraFlag)) {
+            val next = at.translate(dir.dx, dir.dz)
+            if (isInPen(next) ||
+                !steps.canTravel(at.level, at.x, at.z, dir.dx, dir.dz, extraFlag = extraFlag)
+            ) {
                 return path
             }
-            at = at.translate(dir.dx, dir.dz)
+            at = next
             path += at
             if (isThreshold(at)) {
                 return path
@@ -70,6 +73,25 @@ object HerdingRules {
         }
         return path
     }
+
+    // UNVERIFIED: exact gate jump reach (observed approaches)
+    internal fun canJump(from: CoordGrid, dir: Direction, path: List<CoordGrid>): Boolean =
+        if (isThreshold(from)) dir.dx >= 0
+        else path.size < PUSH_TILES && path.lastOrNull()?.let(::isThreshold) == true
+
+    // UNVERIFIED: blocked nudge tile priority (wiki description)
+    internal fun nudge(steps: StepValidator, at: CoordGrid, dir: Direction, blockers: Int): CoordGrid? {
+        for (offset in NUDGE_ORDER) {
+            val candidate = Direction.entries[(dir.ordinal + offset) and 7]
+            val next = at.translate(candidate.dx, candidate.dz)
+            if (!isInPen(next) &&
+                steps.canTravel(at.level, at.x, at.z, candidate.dx, candidate.dz, extraFlag = blockers)
+            ) return next
+        }
+        return null
+    }
+
+    private val NUDGE_ORDER = intArrayOf(1, -1, 2, -2, 3, -3, 4)
 
     /** Where the player must stand to drive a sheep at [sheep] in [dir]. */
     fun standFor(sheep: CoordGrid, dir: Direction): CoordGrid = sheep.translate(-dir.dx, -dir.dz)

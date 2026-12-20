@@ -1,30 +1,28 @@
 package org.rsmod.content.quest.area.ardougne.sheepherder
 
+import jakarta.inject.Inject
+import org.rsmod.annotations.InternalApi
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
+import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.content.quest.manager.ItemRewardDisplay
 import org.rsmod.content.quest.manager.QuestScript
 import org.rsmod.content.quest.manager.rewards
 import org.rsmod.game.entity.Player
-import org.rsmod.game.inv.Inventory
 import org.rsmod.plugin.scripts.ScriptContext
 
-/**
- * Sheep Herder. The stage lives in `varp.sheepherderquest` (endstate 3 in
- * `dbrow.quest_sheepherder`): [STAGE_STARTED] once Councillor Halgrive hands over the poisoned
- * feed, [STAGE_DISPOSED] when all four colours are burned, [STAGE_COMPLETE] once he has paid up.
- *
- * Each colour's progress is a cache varbit on `varp.sheepherdervar` holding a [SheepState]. The
- * enclosure sheep are multinpcs on those varbits, so a sheep only shows in the pen to the player
- * who herded it there.
- */
-class SheepHerderQuest :
+class SheepHerderQuest @Inject constructor(private val objects: ObjRepository) :
     QuestScript(
         QUEST_KEY,
         "varp.sheepherderquest",
-        rewards { item(COINS, REWARD_COINS, "3,100 coins") },
-        ItemRewardDisplay(CATTLEPROD, zoom = 250),
+        rewards {
+            xp("stat.hunter", 1_000.0)
+            item(COINS, REWARD_COINS, "3,100 Coins")
+        },
+        ItemRewardDisplay(FEED, zoom = 400),
         questVarbit = "varbit.sheepherder_progress",
+        completeJingle = "jingle.quest_complete_3",
     ) {
 
     override fun ScriptContext.init() {
@@ -34,6 +32,7 @@ class SheepHerderQuest :
         }
     }
 
+    // UNVERIFIED: quest journal wording and formatting for all stages (wiki description)
     override fun subTitle(): String =
         "talking to <col=800000>Councillor Halgrive</col> in the graveyard south of the church " +
             "in <col=800000>East Ardougne</col>."
@@ -41,25 +40,24 @@ class SheepHerderQuest :
     override fun questLog(player: ProtectedAccess): String =
         questJournal(player) {
             val p = player.player
-            val stage = stage(p)
             val start =
                 "<red>Councillor Halgrive</red> asked me to herd the plague-ridden sheep that " +
                     "escaped from a farm into an enclosure, kill them with poisoned feed and " +
                     "burn their remains. There is one <red>red</red>, one <red>green</red>, " +
                     "one <red>blue</red> and one <red>yellow</red> sheep to deal with."
-            if (stage >= STAGE_DISPOSED) {
+            if (readyForPayment(p)) {
                 strike(start)
                 for (colour in SheepColour.entries) strike(colour.journalDone())
                 objective("All four sheep are dead and burned. I should tell <red>Councillor Halgrive</red>.") {}
                 return@questJournal
             }
             description(start)
-            if (!hasFeed(p, player.bank)) {
+            if (!owns(p, FEED)) {
                 objective("I've lost the poisoned sheep feed. <red>Councillor Halgrive</red> will have more.") {}
             }
             val missing = protectionMissing(p)
             when {
-                missing.isNotEmpty() && !ownsClothing(p, player.bank) ->
+                missing.isNotEmpty() && (!owns(p, JACKET) || !owns(p, TROUSERS)) ->
                     objective(
                         "<red>Doctor Orbon</red>, inside the church, sells protective clothing " +
                             "for 100 coins. I shouldn't go near the sheep without it."
@@ -103,45 +101,46 @@ class SheepHerderQuest :
 
     fun stage(player: Player): Int = quest.getQuestStage(player)
 
-    fun isActive(player: Player): Boolean = stage(player) == STAGE_STARTED
+    fun isActive(player: Player): Boolean = stage(player) == STAGE_CLOTHED
 
-    fun state(player: Player, colour: SheepColour): SheepState =
-        SheepState.entries[player.vars[colour.varbit].coerceIn(0, SheepState.entries.size - 1)]
+    fun readyForPayment(player: Player): Boolean =
+        isActive(player) && SheepColour.entries.all { state(player, it) == SheepState.BURNED }
+
+    fun state(player: Player, colour: SheepColour): SheepState {
+        val value = player.vars[colour.varbit]
+        return SheepState.entries.first { it.value == value }
+    }
 
     fun setState(player: Player, colour: SheepColour, state: SheepState) {
-        VarPlayerIntMapSetter.set(player, colour.varbit, state.ordinal)
+        VarPlayerIntMapSetter.set(player, colour.varbit, state.value)
     }
 
     fun resetSheep(player: Player) {
-        for (colour in SheepColour.entries) {
-            setState(player, colour, SheepState.LOOSE)
-        }
+        VarPlayerIntMapSetter.set(player, "varp.sheepherdervar", 0)
     }
 
     fun remaining(player: Player): List<SheepColour> =
         SheepColour.entries.filter { state(player, it) != SheepState.BURNED }
 
-    fun hasFeed(player: Player, bank: Inventory?): Boolean =
-        FEED in player.inv || (bank != null && FEED in bank)
-
-    fun ownsClothing(player: Player, bank: Inventory?): Boolean =
-        owns(player, bank, JACKET) && owns(player, bank, TROUSERS)
-
-    fun owns(player: Player, bank: Inventory?, obj: String): Boolean =
-        obj in player.inv || obj in player.worn || (bank != null && obj in bank)
+    fun owns(player: Player, obj: String): Boolean =
+        obj in player.inv || obj in player.worn ||
+            player.invMap["inv.bank"]?.contains(obj) == true ||
+            player.invMap["inv.gravestone"]?.contains(obj) == true ||
+            player.invMap["inv.death_permanent"]?.contains(obj) == true ||
+            objects.containsOwned(obj, player)
 
     fun protectionMissing(player: Player): List<String> = buildList {
         if (JACKET !in player.worn) add("plague jacket")
         if (TROUSERS !in player.worn) add("plague trousers")
     }
 
-    fun isProtected(player: Player): Boolean = protectionMissing(player).isEmpty()
+    fun isProtected(player: Player): Boolean = JACKET in player.worn && TROUSERS in player.worn
 
     companion object {
         const val QUEST_KEY = "quest_sheepherder"
 
         const val STAGE_STARTED = 1
-        const val STAGE_DISPOSED = 2
+        const val STAGE_CLOTHED = 2
         const val STAGE_COMPLETE = 3
 
         const val CLOTHING_PRICE = 100
@@ -163,19 +162,17 @@ class SheepHerderQuest :
     }
 }
 
-enum class SheepState {
-    LOOSE,
-    PENNED,
-    BONES,
-    BURNED,
+@OptIn(InternalApi::class)
+internal fun Player.canContinueSheepHerder(): Boolean =
+    hitpoints > 0 && !isPendingLogout() && !pendingLogout && !loggingOut
+
+enum class SheepState(val value: Int) {
+    LOOSE(0),
+    PENNED(1),
+    BONES(2),
+    BURNED(6),
 }
 
-/**
- * One of the four discoloured sheep. [fieldNpc] is the type the three grazing sheep of that colour
- * are spawned as, [enclosureNpc] the per-player copy that appears in the pen once one is herded.
- * Both are bound by their base ids: the engine dispatches ops on the spawned type, not on the
- * multinpc form the client draws.
- */
 enum class SheepColour(
     val label: String,
     val varbit: String,
@@ -222,7 +219,7 @@ enum class SheepColour(
                 if (bonesCarried) {
                     "$title sheep: dead. I have its bones to burn in the incinerator."
                 } else {
-                    "$title sheep: dead. Its bones are still in the enclosure."
+                    "$title sheep: dead. I need to collect its bones."
                 }
             SheepState.BURNED -> journalDone()
         }

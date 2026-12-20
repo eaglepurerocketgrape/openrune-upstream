@@ -46,7 +46,7 @@ class SheepHerderCacheTest {
     @Test fun `the quest row matches the stages, points and requirements`() {
         val row = QuestRow.getRow("dbrow.${SheepHerderQuest.QUEST_KEY}".asRSCM())
         assertEquals(STAGE_COMPLETE, row.endstate)
-        assertEquals(4, row.questpoints)
+        assertEquals(4, row.questpointsOverride)
         assertTrue(row.requirementStats.isEmpty())
         assertTrue(row.requirementQuests.isEmpty())
     }
@@ -65,7 +65,7 @@ class SheepHerderCacheTest {
         val bits = SheepColour.entries.flatMap { colour ->
             val type = ServerCacheManager.getVarbit(colour.varbit.asRSCM(RSCMType.VARBIT))!!
             assertEquals(colourVarp, type.baseVar.id, colour.varbit)
-            assertTrue((1 shl (type.endBit - type.startBit + 1)) >= SheepState.entries.size)
+            assertTrue((1 shl (type.endBit - type.startBit + 1)) > SheepState.BURNED.value)
             (type.startBit..type.endBit).toList()
         }
         assertEquals(bits.size, bits.distinct().size)
@@ -74,14 +74,14 @@ class SheepHerderCacheTest {
     @Test fun `field sheep prod as their colour and pen sheep only show when penned`() {
         for (colour in SheepColour.entries) {
             val field = npc(colour.fieldNpc)
-            val shown = checkNotNull(ServerCacheManager.getNpc(field.transforms!![0]))
+            val shown = checkNotNull(ServerCacheManager.getNpc(field.multiNpc[0].toInt() and 0xFFFF))
             assertEquals("${colour.title} Sheep", shown.name)
             assertEquals("Prod", shown.actions.getOpOrNull(0))
             val pen = npc(colour.enclosureNpc)
             assertEquals(colour.varbit.asRSCM(RSCMType.VARBIT), pen.multiVarBit)
-            assertEquals(-1, pen.transforms!![SheepState.LOOSE.ordinal])
-            assertEquals(shown.id, pen.transforms!![SheepState.PENNED.ordinal])
-            assertEquals(-1, pen.transforms!!.getOrElse(SheepState.BONES.ordinal) { -1 })
+            assertEquals(0xFFFF, pen.multiNpc[SheepState.LOOSE.value].toInt() and 0xFFFF)
+            assertEquals(shown.id, pen.multiNpc[SheepState.PENNED.value].toInt() and 0xFFFF)
+            assertEquals(0xFFFF, pen.multiNpc.getOrElse(SheepState.BONES.value) { pen.multiDefault } and 0xFFFF)
             assertNotNull(item(colour.bones))
         }
         assertEquals(SheepColour.entries.size, SheepColour.entries.map { it.bones }.distinct().size)
@@ -98,16 +98,15 @@ class SheepHerderCacheTest {
         assertEquals(TORSO_SLOT, item(SheepHerderQuest.JACKET).wearpos1)
         assertEquals(LEGS_SLOT, item(SheepHerderQuest.TROUSERS).wearpos1)
         assertFalse(item(SheepHerderQuest.FEED).stackable)
-        for (seq in listOf(SheepHerding.PROD_SEQ, PlagueEnclosure.FEED_SEQ, PlagueEnclosure.FURNACE_SEQ, PlagueEnclosure.SHEEP_DEATH_SEQ)) {
+        for (seq in listOf(SheepHerding.PROD_SEQ, PlagueEnclosure.FURNACE_SEQ, PlagueEnclosure.SHEEP_DEATH_SEQ)) {
             assertNotNull(ServerCacheManager.getAnim(seq.asRSCM(RSCMType.SEQ)), seq)
         }
-        for (synth in listOf(SheepHerding.BLEAT_SOUND, PlagueEnclosure.OPEN_SOUND, PlagueEnclosure.FURNACE_SOUND)) {
+        for (synth in listOf("synth.cattleprod", "synth.gate_open", PlagueEnclosure.FURNACE_SOUND)) {
             assertTrue(synth.asRSCM(RSCMType.SYNTH) >= 0, synth)
         }
         for (timer in listOf(SheepHerding.RESTLESS_TIMER, SheepHerding.STUCK_TIMER)) {
             assertTrue(timer.asRSCM(RSCMType.TIMER) >= 0, timer)
         }
-        assertTrue(SheepHerding.PUFF.asRSCM(RSCMType.SPOTANIM) >= 0)
     }
 
     @Test fun `the multinpcs a script binds resolve through a base type that is spawned`() {
@@ -153,7 +152,7 @@ class SheepHerderCacheTest {
     @Test fun `the enclosure is sealed except through the gate`() {
         val inside = flood(CoordGrid(2598, 3358, 0))
         assertTrue(inside.all { HerdingRules.isInPen(it) }, "the enclosure leaks")
-        assertTrue(CoordGrid(PlagueEnclosure.INSIDE_X, 3361, 0) in inside)
+        assertTrue(CoordGrid(2595, 3361, 0) in inside)
         assertFalse(HerdingRules.GATE_THRESHOLD.any { it in inside })
         assertTrue(open(INCINERATOR_STAND))
         assertTrue(INCINERATOR_STAND in inside)
@@ -299,7 +298,7 @@ class SheepHerderCacheTest {
         lateinit var cache: dev.openrune.filesystem.Cache
 
         @JvmStatic @BeforeAll fun load() {
-            cache = ServerCacheManager.init(240)
+            cache = ServerCacheManager.init(243)
             for (square in LOADED) {
                 val group = (square.x shl 8) or square.z
                 val tiles = MapTileDecoder.decode(InlineByteBuf(checkNotNull(cache.data(MAPS, group, 0))))

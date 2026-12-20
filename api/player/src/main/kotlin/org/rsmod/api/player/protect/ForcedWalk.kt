@@ -1,6 +1,9 @@
 package org.rsmod.api.player.protect
 
+import org.rsmod.annotations.InternalApi
 import org.rsmod.api.player.hook.TeleportType
+import org.rsmod.api.player.stat.hitpoints
+import org.rsmod.game.entity.Player
 import org.rsmod.game.movement.MoveSpeed
 import org.rsmod.map.CoordGrid
 
@@ -16,6 +19,7 @@ public suspend fun ProtectedAccess.forcedWalk(waypoints: List<CoordGrid>, crossT
     require(waypoints.all { it.level == player.coords.level }) {
         "Scripted walking cannot change floors."
     }
+    if (!player.canContinueCrossing()) return
     val dest = waypoints.last()
     player.forcedRoute = true
     player.resetPendingFaceSquare()
@@ -28,6 +32,7 @@ public suspend fun ProtectedAccess.forcedWalk(waypoints: List<CoordGrid>, crossT
             player.moveSpeed = MoveSpeed.Walk
             player.tempMoveSpeed = MoveSpeed.Walk
             delay(1)
+            if (!player.canContinueCrossing()) return
             elapsed++
         }
     } finally {
@@ -40,3 +45,7 @@ public suspend fun ProtectedAccess.forcedWalk(waypoints: List<CoordGrid>, crossT
         telejump(dest, TeleportType.Exempt)
     }
 }
+
+@OptIn(InternalApi::class)
+private fun Player.canContinueCrossing(): Boolean =
+    hitpoints > 0 && !isPendingLogout() && !pendingLogout && !loggingOut

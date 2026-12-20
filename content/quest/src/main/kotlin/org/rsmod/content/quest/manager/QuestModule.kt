@@ -5,12 +5,14 @@ import org.rsmod.api.death.NpcAttackValidateHook
 import org.rsmod.api.death.NpcDeathKillHook
 import org.rsmod.api.npc.hit.NpcHitpointsFloorHook
 import org.rsmod.api.player.hook.FurnaceSmeltHook
+import org.rsmod.api.player.hook.PlayerNpcOpHook
 import org.rsmod.api.player.hook.SpadeDigHook
 import org.rsmod.content.bosses.moons.neypotzli.NeypotzliHook
 import org.rsmod.content.generic.locs.bookcases.BookcaseSearchHook
 import org.rsmod.content.quest.area.alkharid.princealirescue.DisguiseMakers
 import org.rsmod.content.quest.area.alkharid.princealirescue.PrinceAliRescueQuest
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest
+import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerding
 import org.rsmod.content.quest.area.baxtorianfalls.waterfall.TouristCentreBookcases
 import org.rsmod.content.quest.area.draynor.vampyreslayer.CountDraynorAttackHook
 import org.rsmod.content.quest.area.draynor.vampyreslayer.VampyreSlayerQuest
@@ -58,6 +60,8 @@ public class QuestModule : PluginModule() {
         bindInstance<PrinceAliRescueQuest>()
         bindInstance<DisguiseMakers>()
         bindInstance<SheepHerderQuest>()
+        bindInstance<SheepHerding>()
+        addSetBinding<PlayerNpcOpHook>(SheepHerding::class.java)
         addSetBinding<SpellQuestRequirement>(PolicySpellQuestRequirement::class.java)
         addSetBinding<BookcaseSearchHook>(TouristCentreBookcases::class.java)
         addSetBinding<SpadeDigHook>(XMarksTheSpotQuest::class.java)

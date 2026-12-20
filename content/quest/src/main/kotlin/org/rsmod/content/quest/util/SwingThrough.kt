@@ -1,9 +1,12 @@
 package org.rsmod.content.quest.util
 
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.forcedWalk
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.content.generic.locs.doors.DoorTranslations
+import org.rsmod.content.generic.locs.gate.GateTranslations
 import org.rsmod.game.loc.BoundLocInfo
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
@@ -52,6 +55,42 @@ internal suspend fun ProtectedAccess.swingDoubleThrough(
     forcedWalk(far, 1)
 }
 
+/** Swings a pair of picket gates without opening the collision wall to other players. */
+internal suspend fun ProtectedAccess.swingPicketThrough(
+    locRepo: LocRepository,
+    clicked: BoundLocInfo,
+    leftClosed: String,
+    rightClosed: String,
+    leftOpen: String,
+    rightOpen: String,
+    canEnter: suspend () -> Boolean,
+) {
+    val leftId = leftClosed.asRSCM(RSCMType.LOC)
+    val rightId = rightClosed.asRSCM(RSCMType.LOC)
+    val leftClicked = clicked.id == leftId
+    if (!leftClicked && clicked.id != rightId) return
+
+    val (near, far) = doorCrossing(coords, clicked.coords, clicked.shape, clicked.angle)
+    stepInFront(near)
+    if (!canEnter()) return
+
+    val shape = clicked.shape
+    val angle = clicked.angle
+    val pair = GateTranslations.leftGateRightPair(shape, angle)
+    val leftCoords = if (leftClicked) clicked.coords else clicked.coords - pair
+    val rightCoords = leftCoords + pair
+    val left = locRepo.findExact(leftCoords, shape) ?: return
+    val right = locRepo.findExact(rightCoords, shape) ?: return
+    if (left.id != leftId || right.id != rightId || left.angle != angle || right.angle != angle) return
+
+    soundSynth("synth.gate_open")
+    val first = if (leftClicked) left else right
+    val second = if (leftClicked) right else left
+    locRepo.swing(first.coords, shape, angle, leftOpen, 3, leftCoords + GateTranslations.leftGateOpen(shape, angle))
+    locRepo.swing(second.coords, shape, angle, rightOpen, 3, rightCoords + GateTranslations.rightGateOpen(shape, angle))
+    forcedWalk(far, 1)
+}
+
 /** The tile in front of the door on the side of [from], then the tile across the wall. */
 internal fun doorCrossing(
     from: CoordGrid,
@@ -75,9 +114,9 @@ private fun LocRepository.swing(
     angle: LocAngle,
     openLeaf: String,
     turns: Int,
+    opened: CoordGrid = DoorTranslations.translateOpen(coords, shape, angle),
 ) {
     add(coords, INVISIBLE_WALL, DOOR_OPEN_TICKS, angle, shape)
-    val opened = DoorTranslations.translateOpen(coords, shape, angle)
     add(opened, openLeaf, DOOR_OPEN_TICKS, angle.turn(turns), shape)
 }
 

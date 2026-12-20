@@ -1,6 +1,10 @@
 package org.rsmod.content.quest.area.ardougne.sheepherder.npcs
 
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
+import org.rsmod.api.invtx.invTransaction
+import org.rsmod.api.invtx.select
 import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest
@@ -8,9 +12,10 @@ import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Compan
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.COINS
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.JACKET
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.ORBON
-import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.STAGE_DISPOSED
+import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.STAGE_CLOTHED
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.STAGE_STARTED
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.TROUSERS
+import org.rsmod.content.quest.area.ardougne.sheepherder.canContinueSheepHerder
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
@@ -27,13 +32,14 @@ class DoctorOrbon @Inject constructor(private val sheep: SheepHerderQuest) : Plu
     private suspend fun Dialogue.orbon() {
         when (sheep.stage(player)) {
             0 -> beforeQuest()
-            STAGE_STARTED -> duringQuest()
-            STAGE_DISPOSED -> disposed()
+            STAGE_STARTED -> firstVisit()
+            STAGE_CLOTHED -> followUp()
             else -> afterQuest()
         }
     }
 
     private suspend fun Dialogue.beforeQuest() {
+        // UNVERIFIED: Pre-quest dialogue.
         chatPlayer(happy, "Hello doctor.")
         chatNpc(
             neutral,
@@ -42,108 +48,109 @@ class DoctorOrbon @Inject constructor(private val sheep: SheepHerderQuest) : Plu
     }
 
     private suspend fun Dialogue.afterQuest() {
+        // UNVERIFIED: Post-quest dialogue.
         chatPlayer(happy, "Hello doctor.")
         chatNpc(happy, "Hello again. I hear those sheep have been dealt with. Well done.")
-    }
-
-    private suspend fun Dialogue.duringQuest() {
-        if (!hasAnyClothing()) {
-            firstVisit()
-            return
-        }
-        followUp()
     }
 
     private suspend fun Dialogue.firstVisit() {
         chatPlayer(
             neutral,
-            "Councillor Halgrive sent me. I need some protective clothing to dispose of some " +
-                "diseased sheep.",
+            "Hello doctor. I need to acquire some protective clothing so that I can dispose " +
+                "of some diseased sheep.",
         )
         chatNpc(
-            worried,
-            "Ah yes. I only have the one suit left, I'm afraid. It would cost me 100 coins to " +
-                "replace it, so I cannot possibly sell it for less.",
+            neutral,
+            "Protective clothing? I'm afraid I only have the one suit which I made myself to " +
+                "prevent infection from any contaminated patients I treat.",
         )
-        offerSuit()
+        chatNpc(
+            neutral,
+            "I suppose I could sell you this one and make myself another, but it would cost " +
+                "you at least 100 gold so that I could afford a replacement.",
+        )
+        offerSuit(STAGE_STARTED)
     }
 
     private suspend fun Dialogue.followUp() {
-        chatPlayer(happy, "Hello again.")
-        chatNpc(
-            quiz,
-            "Have you disposed of those sheep yet? The whole town is at risk while they are " +
-                "wandering about.",
-        )
+        // UNVERIFIED: Follow-up mesanims.
+        chatPlayer(neutral, "Hello again.")
+        chatNpc(quiz, "Did you dispose of those infected sheep yet?")
         chatPlayer(neutral, "Not yet.")
-        chatNpc(worried, "Then please be quick about it.")
-        if (sheep.ownsClothing(player, access.bank)) {
-            return
-        }
+        chatNpc(worried, "You should hurry, they could infect the entire town in a matter of a few days!")
+        if (sheep.owns(player, JACKET) && sheep.owns(player, TROUSERS)) return
         chatNpc(
             quiz,
-            "You seem to have mislaid some of the protective clothing. I could let you have a " +
-                "replacement for 100 coins.",
+            "I notice you do not appear to have your protective clothing with you. Would you " +
+                "care to buy some more? Same price as before.",
         )
-        offerSuit()
+        offerSuit(STAGE_CLOTHED)
     }
 
-    private suspend fun Dialogue.disposed() {
-        chatPlayer(happy, "Hello doctor.")
-        chatNpc(quiz, "Have you disposed of those sheep yet?")
-        chatPlayer(happy, "Yes, they're all dead and burned.")
-        chatNpc(happy, "Thank goodness. Go and tell Councillor Halgrive. He'll want to hear it.")
-    }
-
-    private suspend fun Dialogue.offerSuit() {
-        val buy = choice2("Okay, I'll take it.", true, "Sorry doc, that's too much.", false)
-        if (!buy) {
-            chatPlayer(sad, "Sorry doc, that's too much.")
-            chatNpc(
-                neutral,
-                "I'm afraid I can't go any lower. Just don't go near those sheep without " +
-                    "protection.",
-            )
+    private suspend fun Dialogue.offerSuit(stage: Int) {
+        val firstSale = stage == STAGE_STARTED
+        val decline = if (firstSale) "Sorry doc, that's too much." else "No, I don't need any more."
+        if (!choice2("Okay, I'll take it.", true, decline, false)) {
+            // UNVERIFIED: Decline mesanims.
+            chatPlayer(neutral, decline)
+            if (firstSale) {
+                chatNpc(neutral, "I'm afraid it will cost me that much to replace. I cannot possibly sell it for less.")
+            } else {
+                chatNpc(neutral, "I suggest you go and retrieve your protective suit then. Trust me, you do not want to be infected.")
+            }
             return
         }
         chatPlayer(neutral, "Okay, I'll take it.")
-        val pieces = listOf(JACKET, TROUSERS).filterNot { sheep.owns(player, access.bank, it) }
-        if (access.inv.count(COINS) < CLOTHING_PRICE) {
+        if (!player.canContinueSheepHerder() || sheep.stage(player) != stage) return
+        val pieces = listOf(JACKET, TROUSERS).filterNot { sheep.owns(player, it) }
+        if (pieces.isEmpty()) {
+            // UNVERIFIED: Already-owned dialogue.
+            chatNpc(neutral, "You already have a protective suit.")
+            return
+        }
+        val inventory = access.inv
+        if (inventory.count(COINS) < CLOTHING_PRICE) {
+            // UNVERIFIED: Insufficient-funds mesanims.
+            chatPlayer(sad, "Oops, sorry, I don't have enough money.")
             chatNpc(
                 neutral,
-                "That's okay. Come back when you have the 100 coins, and just don't go near " +
-                    "those sheep until then.",
+                "That's okay. Just don't go near those sheep. When you can find the money come back here.",
             )
             return
         }
-        if (!hasRoomFor(pieces.size)) {
-            chatNpc(neutral, "You'll need more space in your pack to carry the clothing.")
+        val sale = player.invTransaction(inventory) {
+            val inv = select(inventory)
+            delete {
+                from = inv
+                obj = COINS.asRSCM(RSCMType.OBJ)
+                strictCount = CLOTHING_PRICE
+            }
+            for (piece in pieces) {
+                insert {
+                    into = inv
+                    obj = piece.asRSCM(RSCMType.OBJ)
+                    strictCount = 1
+                }
+            }
+        }
+        if (sale.failure) {
+            // UNVERIFIED: Inventory-full mesanim.
+            chatNpc(neutral, "You don't seem to have enough room to hold the protective suit. Come back when you do.")
             return
         }
-        if (access.invDel(access.inv, COINS, CLOTHING_PRICE).failure) {
-            return
-        }
-        for (piece in pieces) {
-            access.invAdd(access.inv, piece, 1)
-        }
+        if (firstSale) sheep.quest.setQuestStage(access, STAGE_CLOTHED)
         if (pieces.size == 2) {
-            doubleobjbox(JACKET, TROUSERS, "Doctor Orbon gives you a plague jacket and trousers.")
+            doubleobjbox(
+                JACKET,
+                400,
+                TROUSERS,
+                400,
+                "You give Doctor Orbon 100 coins. He hands over a protective suit.",
+            )
         } else {
-            objbox(pieces.single(), "Doctor Orbon gives you a replacement.")
+            // UNVERIFIED: Single-piece replacement presentation.
+            objbox(pieces.single(), 400, "You give Doctor Orbon 100 coins. He hands over a replacement.")
         }
-        chatNpc(
-            neutral,
-            "This suit will protect you from the infection, but only while you are wearing " +
-                "all of it.",
-        )
-    }
-
-    private fun Dialogue.hasAnyClothing(): Boolean =
-        sheep.owns(player, access.bank, JACKET) || sheep.owns(player, access.bank, TROUSERS)
-
-    /** Paying exactly the coin stack frees its slot, so it counts towards the space needed. */
-    private fun Dialogue.hasRoomFor(slots: Int): Boolean {
-        val freed = if (access.inv.count(COINS) == CLOTHING_PRICE) 1 else 0
-        return access.inv.freeSpace() + freed >= slots
+        chatNpc(neutral, "These should protect you from infection.")
     }
 }

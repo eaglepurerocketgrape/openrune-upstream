@@ -307,7 +307,9 @@ constructor(
         )
 
     private fun Player.isWithinOpRange(interaction: InteractionNpc): Boolean =
-        boundValidator.touches(source = avatar, target = interaction.target.avatar)
+        boundValidator.touches(source = avatar, target = interaction.target.avatar) ||
+            (interaction is InteractionNpcOp && coords == interaction.target.coords &&
+                npcInteractions.opHook(this, interaction.target, interaction.op)?.allowsSameTile == true)
 
     private fun Player.isWithinApRange(interaction: InteractionNpc): Boolean {
         val isUnderTarget = boundValidator.collides(avatar, interaction.target.avatar)

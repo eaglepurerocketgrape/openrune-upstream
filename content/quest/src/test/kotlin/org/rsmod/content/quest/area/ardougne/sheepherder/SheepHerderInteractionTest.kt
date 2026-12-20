@@ -12,6 +12,8 @@ import dev.openrune.rscm.RSCMType
 import dev.openrune.types.InventoryServerType
 import dev.openrune.types.NpcMode
 import dev.openrune.types.varp.VarpLifetime
+import io.mockk.every
+import io.mockk.mockk
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
@@ -29,6 +31,8 @@ import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.rsmod.annotations.InternalApi
 import org.rsmod.api.area.checker.AreaChecker
+import org.rsmod.api.game.process.player.PlayerInteractionProcessor
+import org.rsmod.api.game.process.player.PlayerMovementProcessor
 import org.rsmod.api.inv.storage.PlayerItemStorage
 import org.rsmod.api.invtx.InvTransactionsScript
 import org.rsmod.api.player.dialogue.align.TextAlignment
@@ -37,10 +41,17 @@ import org.rsmod.api.player.events.interact.NpcUEvents
 import org.rsmod.api.player.hook.PlayerTeleportValidator
 import org.rsmod.api.player.input.ResumePauseButtonInput
 import org.rsmod.api.player.interact.LocInteractions
+import org.rsmod.api.player.interact.LocTInteractions
 import org.rsmod.api.player.interact.LocUInteractions
 import org.rsmod.api.player.interact.NpcInteractions
+import org.rsmod.api.player.interact.NpcTInteractions
+import org.rsmod.api.player.interact.ObjInteractions
+import org.rsmod.api.player.interact.ObjTInteractions
+import org.rsmod.api.player.interact.PlayerInteractions
+import org.rsmod.api.player.interact.PlayerTInteractions
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessContextFactory
+import org.rsmod.api.player.protect.ProtectedAccessLauncher
 import org.rsmod.api.player.protect.clearPendingAction
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.random.DefaultGameRandom
@@ -58,6 +69,7 @@ import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.route.BoundValidator
+import org.rsmod.api.route.RayCastValidator
 import org.rsmod.api.route.RouteFactory
 import org.rsmod.content.quest.area.ardougne.sheepherder.HerdingRules.Direction
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.BRUMTY
@@ -67,8 +79,8 @@ import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Compan
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.HALGRIVE
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.JACKET
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.ORBON
+import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.STAGE_CLOTHED
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.STAGE_COMPLETE
-import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.STAGE_DISPOSED
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.STAGE_STARTED
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.TROUSERS
 import org.rsmod.content.quest.area.ardougne.sheepherder.npcs.CouncillorHalgrive
@@ -126,6 +138,7 @@ class SheepHerderInteractionTest {
 
         f.give(COINS, 100)
         f.buy()
+        assertEquals(STAGE_CLOTHED, f.stage())
         assertEquals(0, f.count(COINS))
         assertEquals(1, f.count(JACKET))
         assertEquals(1, f.count(TROUSERS))
@@ -134,7 +147,7 @@ class SheepHerderInteractionTest {
         f.wear(CATTLEPROD)
 
         for (colour in SheepColour.entries) f.dispose(colour)
-        assertEquals(STAGE_DISPOSED, f.stage())
+        assertEquals(STAGE_CLOTHED, f.stage())
         assertEquals(1, f.count(FEED), "the feed is reusable and never all used up")
         assertTrue(f.journal().contains("I should tell"))
 
@@ -143,7 +156,9 @@ class SheepHerderInteractionTest {
         assertEquals(3_100, f.count(COINS))
         assertEquals(4, f.player.vars["varp.qp"])
         assertTrue(f.player.ui.containsModal("interface.questscroll"))
-        assertTrue(f.said("100 coins you paid"))
+        assertEquals(1_000, f.player.statMap.getXP("stat.hunter"))
+        assertEquals(0, f.count(FEED))
+        assertEquals(0, f.player.vars["varp.sheepherdervar"])
         assertTrue(f.sheep.completedLog(f.access()).contains("Halgrive paid me back"))
     }
 
@@ -160,7 +175,7 @@ class SheepHerderInteractionTest {
         f.fill()
         f.start()
         assertEquals(0, f.stage(), "a full pack must not start the quest without the feed")
-        assertTrue(f.said("Make some room"))
+        assertEquals(0, f.count(FEED))
         f.player.inv[0] = null
 
         f.sheep.setState(f.player, SheepColour.RED, SheepState.BURNED)
@@ -176,14 +191,14 @@ class SheepHerderInteractionTest {
         f.buy()
         assertEquals(99, f.count(COINS))
         assertEquals(0, f.count(JACKET))
-        assertTrue(f.said("Come back when you have the 100 coins"))
+        assertEquals(STAGE_STARTED, f.stage())
 
         f.give(COINS, 1)
         f.fill()
         f.buy()
         assertEquals(100, f.count(COINS), "a full pack must not be charged")
         assertEquals(0, f.count(JACKET))
-        assertTrue(f.said("more space in your pack"))
+        assertEquals(STAGE_STARTED, f.stage())
 
         f.choose(2)
         f.talk(ORBON)
@@ -197,6 +212,7 @@ class SheepHerderInteractionTest {
         assertEquals(0, g.count(COINS), "paying the whole stack frees a slot for the set")
         assertEquals(1, g.count(JACKET))
         assertEquals(1, g.count(TROUSERS))
+        assertEquals(STAGE_CLOTHED, g.stage())
 
         g.player.inv[5] = null
         g.give(COINS, 500)
@@ -228,7 +244,7 @@ class SheepHerderInteractionTest {
     }
 
     @Test fun `protection and the wielded cattleprod gate every restricted interaction`() {
-        val f = Fixture(STAGE_STARTED)
+        val f = Fixture(STAGE_CLOTHED)
         f.give(FEED)
         val sheep = f.spawnSheep(SheepColour.RED, OPEN_FIELD)
         f.prod(sheep, from = OPEN_FIELD.translateZ(-1))
@@ -243,10 +259,9 @@ class SheepHerderInteractionTest {
         f.wear(TROUSERS)
 
         f.prod(sheep, from = OPEN_FIELD.translateZ(-1))
-        assertTrue(f.said("You need a cattleprod"))
+        assertTrue(sheep.routeDestination.isEmpty())
         f.give(CATTLEPROD)
         f.prod(sheep, from = OPEN_FIELD.translateZ(-1))
-        assertTrue(f.said("wield the cattleprod"))
         assertTrue(sheep.routeDestination.isEmpty())
         f.wear(CATTLEPROD)
         f.prod(sheep, from = OPEN_FIELD.translateZ(-1))
@@ -258,10 +273,11 @@ class SheepHerderInteractionTest {
         assertTrue(f.said("I'm not going in without decent protective clothing"))
         f.wear(TROUSERS)
         f.gate(from = HerdingRules.GATE_THRESHOLD[0])
-        assertEquals(PlagueEnclosure.INSIDE_X, f.player.routeDestination.lastOrNull()?.x)
+        assertEquals(2595, f.player.coords.x)
+        val exiting = Fixture(STAGE_CLOTHED)
+        exiting.gate(from = CoordGrid(2595, 3361, 0))
+        assertEquals(2594, exiting.player.coords.x, "leaving is always allowed")
         f.unwear(JACKET)
-        f.gate(from = CoordGrid(PlagueEnclosure.INSIDE_X, 3361, 0))
-        assertEquals(PlagueEnclosure.OUTSIDE_X, f.player.routeDestination.lastOrNull()?.x, "leaving is always allowed")
 
         f.sheep.setState(f.player, SheepColour.RED, SheepState.PENNED)
         val pen = f.spawnPenSheep(SheepColour.RED)
@@ -279,19 +295,17 @@ class SheepHerderInteractionTest {
         f.equip()
         val sheep = f.spawnSheep(SheepColour.RED, OPEN_FIELD)
         f.prod(sheep, from = OPEN_FIELD.translateZ(-1))
-        assertTrue(f.said("no reason to go poking"))
         assertTrue(sheep.routeDestination.isEmpty())
 
-        val g = Fixture(STAGE_DISPOSED)
+        val g = Fixture(STAGE_COMPLETE)
         g.equip()
         val other = g.spawnSheep(SheepColour.RED, OPEN_FIELD)
         g.prod(other, from = OPEN_FIELD.translateZ(-1))
-        assertTrue(g.said("done your part"))
         assertTrue(other.routeDestination.isEmpty())
     }
 
     @Test fun `a prod drives the sheep straight away from every side`() {
-        val f = Fixture(STAGE_STARTED)
+        val f = Fixture(STAGE_CLOTHED)
         f.equip()
         for (dir in Direction.entries) {
             val sheep = f.spawnSheep(SheepColour.GREEN, OPEN_FIELD)
@@ -303,13 +317,38 @@ class SheepHerderInteractionTest {
         }
     }
 
-    @Test fun `fences stop a sheep short or refuse the prod outright`() {
-        val f = Fixture(STAGE_STARTED)
+    @Test fun `a field sheep accepts prod on the tick the player runs onto it`() {
+        val f = Fixture(STAGE_CLOTHED)
+        f.equip()
+        val sheep = f.spawnSheep(SheepColour.BLUE, OPEN_FIELD)
+        f.prodFromOverlap(sheep, movedThisTick = false)
+        assertTrue(sheep.routeDestination.isEmpty())
+
+        f.prodFromOverlap(sheep, movedThisTick = true)
+        assertEquals(OPEN_FIELD.translateZ(-HerdingRules.PUSH_TILES), sheep.routeDestination.lastOrNull())
+    }
+
+    @Test fun `a disconnected player does not finish a queued crossing`() {
+        val f = Fixture(STAGE_CLOTHED)
+        f.equip()
+        f.onDelay = { if (f.player.forcedRoute) f.player.clientDisconnected.set(true) }
+        val outside = HerdingRules.GATE_THRESHOLD[0]
+
+        f.gate(from = outside)
+
+        assertTrue(f.player.clientDisconnected.get(), "the crossing queued a forced step")
+        assertEquals(outside, f.player.coords)
+        assertFalse(f.player.forcedRoute)
+        assertTrue(f.player.routeDestination.isEmpty())
+    }
+
+    @Test fun `a blocked prod nudges the sheep without crossing the fence`() {
+        val f = Fixture(STAGE_CLOTHED)
         f.equip()
         val wall = f.spawnSheep(SheepColour.RED, CoordGrid(2594, 3358, 0))
         f.prod(wall, from = CoordGrid(2593, 3358, 0))
-        assertTrue(wall.routeDestination.isEmpty())
-        assertTrue(f.said("can't go any further east"))
+        assertFalse(HerdingRules.isInPen(checkNotNull(wall.routeDestination.lastOrNull())))
+        assertEquals(SheepState.LOOSE, f.sheep.state(f.player, SheepColour.RED))
 
         val north = f.spawnSheep(SheepColour.RED, CoordGrid(2600, 3367, 0))
         f.prod(north, from = CoordGrid(2600, 3368, 0))
@@ -317,13 +356,14 @@ class SheepHerderInteractionTest {
         assertFalse(HerdingRules.isInPen(north.routeDestination.lastOrNull()!!))
     }
 
-    @Test fun `the green sheep is driven home to the pen along a real route`() {
-        val f = Fixture(STAGE_STARTED)
+    @Test fun `the green sheep is driven to the pen along a real route`() {
+        val f = Fixture(STAGE_CLOTHED)
         f.equip()
         val home = CoordGrid(2622, 3366, 0)
         val sheep = f.spawnSheep(SheepColour.GREEN, home)
         repeat(7) { f.drive(sheep, Direction.WEST) }
         assertEquals(SheepState.LOOSE, f.sheep.state(f.player, SheepColour.GREEN))
+        f.drive(sheep, Direction.SOUTH)
         f.drive(sheep, Direction.SOUTH)
         assertEquals(SheepState.PENNED, f.sheep.state(f.player, SheepColour.GREEN))
         assertEquals(home, sheep.coords, "the shared field sheep goes back to its pasture")
@@ -331,7 +371,7 @@ class SheepHerderInteractionTest {
     }
 
     @Test fun `a penned colour can't be herded again and another sheep of it doesn't count`() {
-        val f = Fixture(STAGE_STARTED)
+        val f = Fixture(STAGE_CLOTHED)
         f.equip()
         f.pen(SheepColour.BLUE)
         val second = f.spawnSheep(SheepColour.BLUE, OPEN_FIELD)
@@ -346,7 +386,7 @@ class SheepHerderInteractionTest {
     }
 
     @Test fun `a sheep left alone heads home, and is put back if it gets stuck`() {
-        val f = Fixture(STAGE_STARTED)
+        val f = Fixture(STAGE_CLOTHED)
         f.equip()
         val home = CoordGrid(2610, 3390, 0)
         val sheep = f.spawnSheep(SheepColour.YELLOW, home)
@@ -374,15 +414,16 @@ class SheepHerderInteractionTest {
     }
 
     @Test fun `the colours can be finished in any order, one at a time or all together`() {
-        val f = Fixture(STAGE_STARTED)
+        val f = Fixture(STAGE_CLOTHED)
         f.equip()
         for (colour in listOf(SheepColour.YELLOW, SheepColour.RED, SheepColour.BLUE, SheepColour.GREEN)) {
             f.dispose(colour)
             assertEquals(SheepState.BURNED, f.sheep.state(f.player, colour))
         }
-        assertEquals(STAGE_DISPOSED, f.stage())
+        assertEquals(STAGE_CLOTHED, f.stage())
+        assertTrue(f.sheep.readyForPayment(f.player))
 
-        val g = Fixture(STAGE_STARTED)
+        val g = Fixture(STAGE_CLOTHED)
         g.equip()
         for (colour in SheepColour.entries.reversed()) g.pen(colour)
         val pens = SheepColour.entries.associateWith { g.spawnPenSheep(it) }
@@ -390,15 +431,16 @@ class SheepHerderInteractionTest {
             g.feed(pens.getValue(colour), colour)
             g.collect(colour)
         }
-        assertEquals(STAGE_STARTED, g.stage())
+        assertFalse(g.sheep.readyForPayment(g.player))
         for (colour in listOf(SheepColour.BLUE, SheepColour.GREEN, SheepColour.RED)) g.incinerate(colour)
-        assertEquals(STAGE_STARTED, g.stage())
+        assertFalse(g.sheep.readyForPayment(g.player))
         g.incinerate(SheepColour.YELLOW)
-        assertEquals(STAGE_DISPOSED, g.stage())
+        assertTrue(g.sheep.readyForPayment(g.player))
+        assertEquals(STAGE_CLOTHED, g.stage())
     }
 
     @Test fun `the feed only works inside the enclosure and only once per colour`() {
-        val f = Fixture(STAGE_STARTED)
+        val f = Fixture(STAGE_CLOTHED)
         f.equip()
         val field = f.spawnSheep(SheepColour.RED, OPEN_FIELD)
         f.feed(field, SheepColour.RED)
@@ -421,18 +463,18 @@ class SheepHerderInteractionTest {
         g.give(FEED)
         g.equip()
         g.feed(g.spawnPenSheep(SheepColour.RED), SheepColour.RED)
-        assertTrue(g.said("no need to poison"))
+        assertEquals(0, g.groundBones(SheepColour.RED))
     }
 
     @Test fun `each colour's bones count only for that colour`() {
-        val f = Fixture(STAGE_STARTED)
+        val f = Fixture(STAGE_CLOTHED)
         f.equip()
         f.dispose(SheepColour.RED)
         f.give(SheepColour.RED.bones, 3)
         repeat(3) { f.incinerate(SheepColour.RED) }
-        assertEquals(0, f.count(SheepColour.RED.bones))
+        assertEquals(3, f.count(SheepColour.RED.bones), "already burned colours keep stray bones")
         assertEquals(listOf(SheepColour.GREEN, SheepColour.BLUE, SheepColour.YELLOW), f.sheep.remaining(f.player))
-        assertEquals(STAGE_STARTED, f.stage())
+        assertEquals(STAGE_CLOTHED, f.stage())
 
         f.give(SheepColour.GREEN.bones)
         f.incinerate(SheepColour.GREEN)
@@ -440,7 +482,7 @@ class SheepHerderInteractionTest {
     }
 
     @Test fun `lost feed and bones can be recovered without undoing a colour`() {
-        val f = Fixture(STAGE_STARTED)
+        val f = Fixture(STAGE_CLOTHED)
         f.talk(HALGRIVE)
         assertEquals(1, f.count(FEED))
         f.talk(HALGRIVE)
@@ -458,8 +500,67 @@ class SheepHerderInteractionTest {
         assertEquals(SheepState.BURNED, f.sheep.state(f.player, SheepColour.RED), "recovery never undoes a colour")
     }
 
+    @Test fun `full packs and ground bones do not duplicate or block colour recovery`() {
+        val f = Fixture(STAGE_CLOTHED)
+        f.equip()
+        f.pen(SheepColour.RED)
+        val red = f.spawnPenSheep(SheepColour.RED)
+        f.fill()
+        f.feed(red, SheepColour.RED)
+        f.sheep.setState(f.player, SheepColour.BLUE, SheepState.BONES)
+        f.talk(BRUMTY)
+        assertEquals(0, f.count(SheepColour.BLUE.bones))
+        assertEquals(1, f.groundBones(SheepColour.RED))
+
+        f.player.inv[27] = null
+        f.talk(BRUMTY)
+        assertEquals(1, f.count(SheepColour.BLUE.bones))
+        assertEquals(0, f.count(SheepColour.RED.bones))
+        assertEquals(1, f.groundBones(SheepColour.RED))
+    }
+
+    @Test fun `logout before the feed delay ends leaves the sheep available`() {
+        val f = Fixture(STAGE_CLOTHED)
+        f.equip()
+        f.pen(SheepColour.RED)
+        val red = f.spawnPenSheep(SheepColour.RED)
+        f.onDelay = { f.player.pendingLogout = true }
+        f.feed(red, SheepColour.RED)
+        assertEquals(SheepState.PENNED, f.sheep.state(f.player, SheepColour.RED))
+        assertEquals(0, f.groundBones(SheepColour.RED))
+        assertEquals(1, f.count(FEED))
+
+        f.onDelay = null
+        f.player.pendingLogout = false
+        f.feed(red, SheepColour.RED)
+        assertEquals(1, f.groundBones(SheepColour.RED))
+    }
+
+    @Test fun `death after depositing a bone leaves its colour recoverable`() {
+        val f = Fixture(STAGE_CLOTHED)
+        f.equip()
+        f.sheep.setState(f.player, SheepColour.RED, SheepState.BONES)
+        f.give(SheepColour.RED.bones)
+        f.onDelay = {
+            if (f.said("You put the remains into the furnace.")) {
+                f.player.statMap.setCurrentLevel("stat.hitpoints", 0)
+            }
+        }
+        f.incinerate(SheepColour.RED)
+        assertTrue(f.said("You put the remains into the furnace."))
+        assertEquals(0, f.count(SheepColour.RED.bones))
+        assertEquals(SheepState.BONES, f.sheep.state(f.player, SheepColour.RED))
+        assertFalse(f.said("The remains burn to dust."))
+
+        f.onDelay = null
+        f.player.statMap.setCurrentLevel("stat.hitpoints", 10)
+        f.talk(BRUMTY)
+        f.talk(BRUMTY)
+        assertEquals(1, f.count(SheepColour.RED.bones))
+    }
+
     @Test fun `progress survives saving and reloading mid-herd`() {
-        val f = Fixture(STAGE_STARTED)
+        val f = Fixture(STAGE_CLOTHED)
         f.equip()
         f.pen(SheepColour.GREEN)
         f.dispose(SheepColour.RED)
@@ -468,7 +569,7 @@ class SheepHerderInteractionTest {
         f.prod(loose, from = OPEN_FIELD.translateZ(-1))
 
         val loaded = f.saveAndReload()
-        assertEquals(STAGE_STARTED, f.sheep.stage(loaded))
+        assertEquals(STAGE_CLOTHED, f.sheep.stage(loaded))
         assertEquals(SheepState.PENNED, f.sheep.state(loaded, SheepColour.GREEN))
         assertEquals(SheepState.BURNED, f.sheep.state(loaded, SheepColour.RED))
         assertEquals(SheepState.BONES, f.sheep.state(loaded, SheepColour.BLUE))
@@ -478,54 +579,39 @@ class SheepHerderInteractionTest {
         assertEquals(OPEN_FIELD, loose.coords, "an abandoned sheep is back in its pasture for the next try")
     }
 
-    @Test fun `the journal follows the clothing, the cattleprod and each colour`() {
-        val f = Fixture(STAGE_STARTED)
-        var journal = f.journal()
-        assertTrue(journal.contains("sells protective clothing"), journal)
-        assertTrue(journal.contains("cattleprod"))
-        assertTrue(journal.contains("Red sheep: not yet herded"))
-
-        f.equip()
-        f.sheep.setState(f.player, SheepColour.RED, SheepState.PENNED)
-        f.sheep.setState(f.player, SheepColour.BLUE, SheepState.BONES)
-        f.sheep.setState(f.player, SheepColour.GREEN, SheepState.BURNED)
-        journal = f.journal()
-        assertTrue(journal.contains("wearing Doctor Orbon's protective clothing"), journal)
-        assertTrue(journal.contains("wielding the cattleprod"))
-        assertTrue(journal.contains("Red sheep: in the enclosure"))
-        assertTrue(journal.contains("Blue sheep: dead. Its bones are still in the enclosure"))
-        assertTrue(journal.contains("Green sheep: dead and burned"))
-        assertTrue(journal.contains("Yellow sheep: not yet herded"))
-    }
-
     @Test fun `an unfinished report leaves everything as it was`() {
-        val f = Fixture(STAGE_STARTED)
+        val f = Fixture(STAGE_CLOTHED)
         f.give(FEED)
         f.sheep.setState(f.player, SheepColour.RED, SheepState.BURNED)
         f.sheep.setState(f.player, SheepColour.BLUE, SheepState.BURNED)
         f.talk(HALGRIVE)
-        assertEquals(STAGE_STARTED, f.stage())
+        assertEquals(STAGE_CLOTHED, f.stage())
         assertEquals(1, f.count(FEED))
         assertEquals(0, f.count(COINS))
     }
 
     @Test fun `the payment is 3,100 coins once, and waits for room`() {
-        val f = Fixture(STAGE_DISPOSED)
+        val f = Fixture(STAGE_CLOTHED)
+        SheepColour.entries.forEach { f.sheep.setState(f.player, it, SheepState.BURNED) }
+        f.give(FEED)
         f.fill()
         f.talk(HALGRIVE)
-        assertEquals(STAGE_DISPOSED, f.stage())
-        assertTrue(f.said("no room for your payment"))
+        assertEquals(STAGE_CLOTHED, f.stage())
+        assertEquals(0, f.player.statMap.getXP("stat.hunter"))
+        assertEquals(1, f.count(FEED))
 
-        f.player.inv[0] = null
+        f.player.inv[27] = null
         f.talk(HALGRIVE)
         assertEquals(STAGE_COMPLETE, f.stage())
         assertEquals(3_100, f.count(COINS))
         assertEquals(4, f.player.vars["varp.qp"])
+        assertEquals(0, f.count(FEED))
 
         f.talk(HALGRIVE)
         f.talk(HALGRIVE)
         assertEquals(3_100, f.count(COINS), "no second payment")
         assertEquals(4, f.player.vars["varp.qp"])
+        assertEquals(1_000, f.player.statMap.getXP("stat.hunter"))
         f.sheep.quest.completeQuest(f.access())
         assertEquals(3_100, f.count(COINS))
     }
@@ -544,11 +630,6 @@ class SheepHerderInteractionTest {
         assertEquals(0, g.count(COINS))
         assertEquals(0, g.count(FEED))
         assertEquals(0, g.count(JACKET))
-
-        val h = Fixture(STAGE_DISPOSED)
-        h.talk(ORBON)
-        assertTrue(h.said("tell Councillor Halgrive"))
-        assertEquals(STAGE_DISPOSED, h.stage())
     }
 
     private class Fixture(stage: Int = 0) {
@@ -558,6 +639,8 @@ class SheepHerderInteractionTest {
         private val npcs = NpcList()
         private val coroutine = GameCoroutine("sheep-herder-test")
         private var result: Result<Unit>? = null
+        var onDelay: (() -> Unit)? = null
+        private var movingNpc: Npc? = null
         private val random = DefaultGameRandom(Random(7))
         private val clock = MapClock(100)
         private lateinit var regions: RegionRegistry
@@ -580,7 +663,8 @@ class SheepHerderInteractionTest {
         @OptIn(InternalApi::class)
         var player = newPlayer()
 
-        val sheep = SheepHerderQuest()
+        val sheep: SheepHerderQuest
+        private val objRepo: ObjRepository
         val herding: SheepHerding
 
         init {
@@ -596,12 +680,14 @@ class SheepHerderInteractionTest {
                 LocRegistryRegion(updates, collision, storage, regions)), regions)
             npcRepo = NpcRepository(clock, npcRegistry, npcs)
             objRegistry = ObjRegistry(updates)
+            objRepo = ObjRepository(clock, objRegistry)
+            sheep = SheepHerderQuest(objRepo)
             val world = WorldRepository(updates)
             herding = SheepHerding(sheep, collision, RouteFactory(collision), world)
             val scripts = ScriptContext(events, CheatCommandMap(), EngineQueueCache())
             with(sheep) { scripts.startup() }
             with(herding) { scripts.startup() }
-            with(PlagueEnclosure(sheep, locRepo, ObjRepository(clock, objRegistry), world)) { scripts.startup() }
+            with(PlagueEnclosure(sheep, locRepo, objRepo, npcRepo, BoundValidator(collision))) { scripts.startup() }
             with(CouncillorHalgrive(sheep)) { scripts.startup() }
             with(DoctorOrbon(sheep)) { scripts.startup() }
             with(FarmerBrumty(sheep)) { scripts.startup() }
@@ -715,7 +801,39 @@ class SheepHerderInteractionTest {
             val trigger = checkNotNull(NpcInteractions(events).opTrigger(player, npc, InteractionOp.Op1)) {
                 "No prod handler for ${npc.type}"
             }
-            dispatch { assertTrue(events.publish(this, trigger)) }
+            movingNpc = npc
+            try {
+                dispatch { assertTrue(events.publish(this, trigger)) }
+            } finally {
+                movingNpc = null
+            }
+        }
+
+        fun prodFromOverlap(npc: Npc, movedThisTick: Boolean) {
+            player.coords = npc.coords
+            player.lastProcessedCoord = npc.coords.translateZ(1)
+            player.lastMovement = if (movedThisTick) player.currentMapClock else player.currentMapClock - 1
+            val npcOps = NpcInteractions(events, setOf(herding))
+            val factory = mockk<ProtectedAccessContextFactory> { every { create() } returns context }
+            val processor = PlayerInteractionProcessor(
+                eventBus = events,
+                locRegistry = mockk<LocRegistry>(),
+                objRegistry = objRegistry,
+                boundValidator = BoundValidator(collision),
+                rayCastValidator = mockk<RayCastValidator>(),
+                locInteractions = mockk<LocInteractions>(),
+                locTInteractions = mockk<LocTInteractions>(),
+                npcInteractions = npcOps,
+                npcTInteractions = mockk<NpcTInteractions>(),
+                objInteractions = mockk<ObjInteractions>(),
+                objTInteractions = mockk<ObjTInteractions>(),
+                playerInteractions = mockk<PlayerInteractions>(),
+                playerTInteractions = mockk<PlayerTInteractions>(),
+                protectedAccess = ProtectedAccessLauncher(factory),
+                movement = mockk<PlayerMovementProcessor>(relaxed = true),
+            )
+            npcOps.interact(player, npc, InteractionOp.Op1)
+            processor.process(player)
         }
 
         /** One prod from the side opposite [dir], with the sheep then moved to where it walked. */
@@ -728,9 +846,9 @@ class SheepHerderInteractionTest {
 
         /** Penning by the last prod onto the threshold, the way [drive] would arrive there. */
         fun pen(colour: SheepColour) {
-            val npc = spawnSheep(colour, PEN_APPROACH)
+            val npc = spawnSheep(colour, HerdingRules.GATE_THRESHOLD[0])
             npc.spawnCoords = OPEN_FIELD
-            drive(npc, Direction.SOUTH)
+            drive(npc, Direction.EAST)
             assertEquals(SheepState.PENNED, sheep.state(player, colour), output())
             remove(npc)
         }
@@ -750,7 +868,9 @@ class SheepHerderInteractionTest {
             }
 
         fun collect(colour: SheepColour) {
-            assertEquals(1, groundBones(colour), "no ${colour.label} bones dropped")
+            val bone = objRegistry.findAll(PEN_TILES.getValue(colour))
+                .single { it.type == colour.bones.asRSCM() }
+            check(objRepo.del(bone))
             give(colour.bones)
         }
 
@@ -774,6 +894,7 @@ class SheepHerderInteractionTest {
             val at = HerdingRules.GATE_THRESHOLD[0]
             val type = checkNotNull(ServerCacheManager.getObject(PlagueEnclosure.GATE_RIGHT.asRSCM()))
             locRepo.add(at, PlagueEnclosure.GATE_RIGHT, Int.MAX_VALUE, LocAngle.East, LocShape.WallStraight)
+            locRepo.add(HerdingRules.GATE_THRESHOLD[1], PlagueEnclosure.GATE_LEFT, Int.MAX_VALUE, LocAngle.East, LocShape.WallStraight)
             val loc = BoundLocInfo(LocInfo(0, at, LocEntity(type.id, 0, 2)), type)
             val trigger = checkNotNull(LocInteractions(BoundValidator(collision), events).opTrigger(player, loc, InteractionOp.Op1))
             dispatch { assertTrue(events.publish(this, trigger)) }
@@ -848,6 +969,13 @@ class SheepHerderInteractionTest {
                 }
                 coroutine.resumeWith(input)
             } else {
+                onDelay?.invoke()
+                if (player.forcedRoute && !player.clientDisconnected.get()) {
+                    player.routeDestination.lastOrNull()?.let { player.coords = it }
+                }
+                movingNpc?.let { npc ->
+                    npc.routeDestination.lastOrNull()?.let { npc.teleport(collision, it) }
+                }
                 player.currentMapClock++
                 player.processedMapClock = player.currentMapClock
                 player.pendingSequence = EntitySeq.NULL
@@ -872,9 +1000,8 @@ class SheepHerderInteractionTest {
     companion object {
         val BRUMTY_STAND = CoordGrid(2592, 3358, 0)
         val OPEN_FIELD = CoordGrid(2600, 3388, 0)
-        val PEN_APPROACH = CoordGrid(2594, 3364, 0)
         val INCINERATOR = CoordGrid(2606, 3360, 0)
-        val INCINERATOR_STAND = CoordGrid(2604, 3360, 0)
+        val INCINERATOR_STAND = CoordGrid(2605, 3361, 0)
         val PEN_TILES = mapOf(
             SheepColour.RED to CoordGrid(2597, 3362, 0),
             SheepColour.GREEN to CoordGrid(2598, 3361, 0),
@@ -901,7 +1028,7 @@ class SheepHerderInteractionTest {
 
         @OptIn(InternalApi::class)
         @JvmStatic @BeforeAll fun cache() {
-            cache = ServerCacheManager.init(240)
+            cache = ServerCacheManager.init(243)
             for ((owner, name) in listOf(
                 "org.rsmod.api.invtx.InvTransactionsScriptKt" to "cachedInventoryTransactions",
                 "org.rsmod.api.invtx.VirtualInvTransactionsKt" to "cachedPlayerItemStorage",

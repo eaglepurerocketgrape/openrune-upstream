@@ -10,6 +10,9 @@ import org.rsmod.game.interact.InteractionOp
  * clue scroll steps). A claiming hook also gives an npc without a handler an op trigger.
  */
 public interface PlayerNpcOpHook {
+    public val allowsSameTile: Boolean
+        get() = false
+
     public fun claims(player: Player, npc: Npc, op: InteractionOp): Boolean
 
     public suspend fun ProtectedAccess.op(npc: Npc, op: InteractionOp)

@@ -4,12 +4,10 @@ import jakarta.inject.Inject
 import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest
-import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.COINS
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.FEED
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.HALGRIVE
-import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.REWARD_COINS
-import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.STAGE_DISPOSED
 import org.rsmod.content.quest.area.ardougne.sheepherder.SheepHerderQuest.Companion.STAGE_STARTED
+import org.rsmod.content.quest.area.ardougne.sheepherder.canContinueSheepHerder
 import org.rsmod.content.quest.manager.QuestProgressState
 import org.rsmod.content.quest.manager.startQuestPrompt
 import org.rsmod.plugin.scripts.PluginScript
@@ -29,135 +27,186 @@ class CouncillorHalgrive @Inject constructor(private val sheep: SheepHerderQuest
         when (sheep.quest.questState(player)) {
             QuestProgressState.NOT_STARTED -> offer()
             QuestProgressState.IN_PROGRESS ->
-                if (sheep.stage(player) == STAGE_DISPOSED) payment() else progress()
+                if (sheep.readyForPayment(player)) payment() else progress()
             QuestProgressState.FINISHED -> afterQuest()
         }
     }
 
     private suspend fun Dialogue.offer() {
-        chatNpc(sad, "Hello there. I've been better, I must admit.")
-        val ask =
-            choice2("What's wrong?", true, "That's life for you.", false)
-        if (!ask) {
+        chatPlayer(neutral, "Hello. How are you?")
+        chatNpc(sad, "I've been better.")
+        if (!choice2("What's wrong?", true, "That's life for you.", false)) {
+            // UNVERIFIED: Mesanims.
             chatPlayer(neutral, "That's life for you.")
-            chatNpc(sad, "I suppose it is. Take care of yourself.")
+            chatNpc(sad, "That's what concerns me... There might not be much life around here soon.")
             return
         }
         chatPlayer(quiz, "What's wrong?")
         chatNpc(
-            worried,
-            "It's this plague in West Ardougne. We've mostly managed to keep it contained " +
-                "behind the wall, but now some sheep have escaped from a farm near here.",
+            confused,
+            "You may or may not be aware, but a plague has spread across West Ardougne. Now, " +
+                "so far, our efforts to contain it have been largely successful, for the most part.",
         )
         chatNpc(
-            worried,
-            "They've been found discoloured, and the mourners suspect they're infected with " +
-                "the plague.",
+            confused,
+            "However, some sheep recently escaped from a farm near the city. When they were " +
+                "found, we noticed that they were strangely discoloured, so we asked the mourners " +
+                "to examine them.",
         )
-        chatPlayer(confused, "Are you sure it's really the plague?")
+        chatNpc(sad, "They believe that the sheep have become infected with the plague.")
+        chatNpc(
+            confused,
+            "As the councillor responsible for public health and safety here in East Ardougne, " +
+                "I am in charge of dealing with this problem.",
+        )
         chatNpc(
             neutral,
-            "The mourners are the experts, and whatever it is, those sheep are clearly diseased.",
+            "We need someone to herd these sheep into a safe enclosure, kill them quickly and " +
+                "cleanly and then dispose of the remains hygienically in a special incinerator.",
         )
         chatNpc(
             neutral,
-            "As a health official it's my job to deal with this. I need someone to herd the " +
-                "sheep into an enclosure, kill them quickly and cleanly, and then incinerate " +
-                "the remains.",
-        )
-        chatNpc(
-            sad,
-            "The trouble is I can't find any volunteers. Everyone is far too frightened of " +
-                "catching the plague.",
+            "Unfortunately, nobody wants to risk catching the plague, and I am unable to find " +
+                "someone willing to undertake this mission for me.",
         )
         if (!startQuestPrompt(sheep.quest)) {
-            chatPlayer(neutral, "No, I'm sorry. I don't think I can help.")
+            // UNVERIFIED: Mesanims.
+            chatPlayer(neutral, "That's not a job for me.")
             chatNpc(
                 sad,
-                "I understand. If you know of anyone else who would be willing, please send " +
-                    "them my way.",
+                "I do not blame you adventurer. It is not particularly pleasant work. My problem " +
+                    "remains however. If you know of anyone suitable please send them this way; " +
+                    "time is of the essence.",
             )
             return
         }
-        chatPlayer(happy, "Okay, I'll do it.")
-        if (access.inv.isFull()) {
-            chatNpc(
-                neutral,
-                "Splendid. You'll need to carry the poisoned feed, though, and your pack is " +
-                    "full. Make some room and come back to me.",
-            )
-            return
-        }
-        sheep.resetSheep(player)
-        sheep.quest.setQuestStage(access, STAGE_STARTED)
-        access.invAdd(access.inv, FEED, 1)
-        objbox(FEED, "The councillor gives you some poisoned sheep feed.")
+        chatPlayer(neutral, "I can do that for you.")
         chatNpc(
-            neutral,
-            "Thank you. The sheep are being kept near Farmer Brumty's enclosure, to the " +
-                "north-west of here. Herd them in there, then feed them this poison.",
+            happy,
+            "You will? That is excellent news! Head to the enclosure we have set up on Farmer " +
+                "Brumty's land to the north of the city; the four infected sheep should still be " +
+                "somewhere in that vicinity.",
         )
         chatNpc(
-            worried,
-            "Don't go anywhere near them without protective clothing, mind. Doctor Orbon, in " +
-                "the church, has some.",
+            neutral,
+            "Before you will be allowed to enter the enclosure, however, you must ensure you " +
+                "have some kind of protective clothing to prevent contagion.",
+        )
+        chatPlayer(quiz, "Where can I find some protective clothing then?")
+        chatNpc(
+            neutral,
+            "Doctor Orbon should have something suitable. You should be able to find him in " +
+                "the chapel just north of here.",
+        )
+        chatNpc(
+            neutral,
+            "Please also take this poisoned sheep feed; we believe poisoning the sheep will " +
+                "minimise the risk of airborne contamination, and is of course also more humane " +
+                "to the sheep.",
+        )
+        if (!player.canContinueSheepHerder() || sheep.stage(player) != 0) return
+        if (!giveFeed()) return
+
+        sheep.resetSheep(player)
+        sheep.quest.setQuestStage(access, STAGE_STARTED)
+        feedBox()
+        chatPlayer(neutral, "How will I know which sheep are infected?")
+        chatNpc(
+            sad,
+            "The poor creatures have developed strangely discoloured wool and flesh. You " +
+                "should have no trouble spotting them. There should be four in total.",
         )
     }
 
     private suspend fun Dialogue.progress() {
-        if (sheep.hasFeed(player, access.bank)) {
+        val stage = sheep.stage(player)
+        // UNVERIFIED: Follow-up mesanims other than the opening question.
+        if (sheep.isActive(player)) {
+            askAboutSheep()
+            chatPlayer(neutral, "Uh... yeah... not quite just yet...")
             chatNpc(
                 worried,
-                "Please hurry. The longer those sheep are alive, the more danger the town is " +
-                    "in. Remember, Doctor Orbon in the church has protective clothing.",
+                "Not quite's not good enough. It is vital you catch, kill, and incinerate all " +
+                    "four sheep as quickly as possible. Each second they are free, the risk of " +
+                    "further contagion increases.",
             )
+            chatPlayer(neutral, "Okay, I'll get to it.")
+        } else {
+            chatNpc(
+                worried,
+                "Please... please find and dispose of those four diseased sheep as quickly as " +
+                    "possible. Every second the risk of contamination grows! If you need some " +
+                    "protective clothing, speak to Doctor Orbon in the chapel just north of here.",
+            )
+        }
+
+        if (sheep.owns(player, FEED)) {
+            if (stage == STAGE_STARTED) chatPlayer(neutral, "I'll do my best sir.")
             return
         }
-        chatPlayer(sad, "I've lost the poisoned sheep feed you gave me.")
-        if (access.inv.isFull()) {
-            chatNpc(neutral, "I've more here, but you've nowhere to put it. Make some space first.")
-            return
-        }
-        access.invAdd(access.inv, FEED, 1)
-        objbox(FEED, "The councillor gives you some more poisoned sheep feed.")
-        chatNpc(worried, "Please be quick about it, and try not to lose this lot.")
+        // UNVERIFIED: Repeat the feed replacement exchange after obtaining the suit.
+        chatPlayer(neutral, "Some more sheep poison would be appreciated...")
+        chatNpc(neutral, "Certainly adventurer. Please hurry!")
+        if (!player.canContinueSheepHerder() || sheep.stage(player) != stage) return
+        if (sheep.readyForPayment(player) || sheep.owns(player, FEED)) return
+        if (giveFeed()) feedBox()
+    }
+
+    private suspend fun Dialogue.giveFeed(): Boolean {
+        if (access.invAdd(access.inv, FEED, ignoreVirtualStorage = true).success) return true
+        // UNVERIFIED: Inventory-full dialogue.
+        chatNpc(neutral, "I've more here, but you've nowhere to put it. Make some space first.")
+        return false
+    }
+
+    private suspend fun Dialogue.feedBox() {
+        objbox(FEED, 400, "The councillor gives you some poisoned sheep feed.")
+    }
+
+    private suspend fun Dialogue.askAboutSheep() {
+        chatNpc(quiz, "Have you managed to find and dispose of those four sheep yet?")
     }
 
     private suspend fun Dialogue.payment() {
-        chatNpc(quiz, "Have you disposed of those sheep yet?")
-        chatPlayer(happy, "Yes. All four are dead and their remains burned.")
-        if (!hasRoomForCoins()) {
-            chatNpc(
-                neutral,
-                "Excellent! But you've no room for your payment. Make a little space in your " +
-                    "pack and come back to me.",
-            )
+        askAboutSheep()
+        chatPlayer(neutral, "Yes, I have.")
+        if (!sheep.quest.canReceiveItemRewards(access)) {
+            paymentNoRoom()
             return
         }
         chatNpc(
-            happy,
-            "Excellent work! The town owes you a great debt. Here's the 100 coins you paid for " +
-                "the protective suit, and 3,000 coins as a reward for your trouble.",
+            neutral,
+            "Excellent work adventurer! Please let me reimburse you the 100 gold it cost you " +
+                "to purchase your protective clothing.",
         )
-        if (sheep.stage(player) != STAGE_DISPOSED) {
-            return
+        chatNpc(
+            neutral,
+            "And in recognition of your service to the public health of Ardougne, please accept " +
+                "this further 3000 coins as a reward.",
+        )
+        if (!player.canContinueSheepHerder() || !sheep.readyForPayment(player)) return
+        val completed = sheep.quest.completeQuest(access) {
+            if (FEED in inv) invDel(inv, FEED, 1, ignoreVirtualStorage = true)
+            sheep.resetSheep(player)
         }
-        sheep.quest.completeQuest(access)
+        if (!completed) paymentNoRoom()
+    }
+
+    private suspend fun Dialogue.paymentNoRoom() {
+        // UNVERIFIED: Inventory-full dialogue.
+        chatNpc(
+            neutral,
+            "Excellent! But you've no room for your payment. Make a little space in your " +
+                "pack and come back to me.",
+        )
     }
 
     private suspend fun Dialogue.afterQuest() {
+        // UNVERIFIED: Post-quest dialogue.
         chatNpc(
             happy,
             "Ah, hello again. Thanks to you those poor sheep are gone and the town is a good " +
                 "deal safer.",
         )
-    }
-
-    private fun Dialogue.hasRoomForCoins(): Boolean {
-        val held = access.inv.count(COINS)
-        if (held > 0) {
-            return held <= Int.MAX_VALUE - REWARD_COINS
-        }
-        return !access.inv.isFull()
     }
 }

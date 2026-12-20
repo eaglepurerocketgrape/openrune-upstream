@@ -3,7 +3,6 @@ package org.rsmod.content.quest.area.coaltrucks.dwarfcannon
 import jakarta.inject.Singleton
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
-import org.rsmod.api.script.onPlayerLogin
 import org.rsmod.content.quest.manager.ItemRewardDisplay
 import org.rsmod.content.quest.manager.QuestScript
 import org.rsmod.content.quest.manager.rewards
@@ -11,18 +10,6 @@ import org.rsmod.game.entity.Player
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.ScriptContext
 
-/**
- * Dwarf Cannon.
- *
- * The stage is `varp.mcannon`, endstate 11 from `dbrow.quest_dwarfcannon`. Two values are pinned by
- * the cache multilocs: Gilob's remains only show on the watchtower at [STAGE_FIND_GILOB], and the
- * camp's cannon turns from `broken_multicannon` into a working `dwarf_multicannon1` at
- * [STAGE_CANNON_FIXED]. Stage 5 has no meaning of its own; it is treated like [STAGE_FIND_LOLLK].
- *
- * The sub-state lives in `varp.mcannonmulti`: one varbit per replaced railing (they drive the six
- * railing multilocs), and the toolkit interface's selected tool, safety switch and spring. The
- * cache's `mcannon_taken_corpse` shares its bit with the sixth railing, so it is not used.
- */
 @Singleton
 class DwarfCannonQuest :
     QuestScript(
@@ -30,11 +17,10 @@ class DwarfCannonQuest :
         "varp.mcannon",
         rewards {
             xp("stat.crafting", CRAFTING_XP)
-            extra("The ability to purchase and use")
-            extra("a dwarf multicannon")
-            extra("The ability to make cannonballs")
+            extra("Ability to use a")
+            extra("Dwarf Multicannon")
         },
-        ItemRewardDisplay(CANNON_BASE, zoom = 250),
+        ItemRewardDisplay(TOOLKIT, zoom = 400),
         questVarbit = "varbit.dwarf_cannon_progress",
     ) {
     override fun ScriptContext.init() {
@@ -42,7 +28,6 @@ class DwarfCannonQuest :
             "Dwarf Cannon end state is ${quest.maxSteps} in the cache dbrow, " +
                 "but the script completes at $STAGE_COMPLETE."
         }
-        onPlayerLogin { syncVars(player) }
     }
 
     fun stage(player: Player): Int = quest.getQuestStage(player)
@@ -57,16 +42,15 @@ class DwarfCannonQuest :
     }
 
     fun complete(access: ProtectedAccess) {
-        quest.completeQuest(access)
+        quest.completeQuest(access) { clearRepairState(player) }
     }
 
     fun ownsItem(access: ProtectedAccess, item: String): Boolean =
         item in access.player.inv || item in access.bank
 
-    fun syncVars(player: Player) {
-        if (stage(player) != 0) {
-            return
-        }
+    fun allRailingsFixed(player: Player): Boolean = RAILING_VARBITS.all { player.vars[it] != 0 }
+
+    fun clearRepairState(player: Player) {
         for (varbit in SUB_STATE_VARBITS) {
             if (player.vars[varbit] != 0) {
                 VarPlayerIntMapSetter.set(player, varbit, 0)
@@ -78,6 +62,7 @@ class DwarfCannonQuest :
         "talking to <col=800000>Captain Lawgof</col> in the dwarven camp south of the " +
             "<col=800000>Coal Trucks</col>, north-west of the <col=800000>Fishing Guild</col>."
 
+    // UNVERIFIED: Journal wording (wiki description).
     override fun questLog(player: ProtectedAccess) =
         questJournal(player) {
             val p = access.player
@@ -86,15 +71,15 @@ class DwarfCannonQuest :
                     "Goblins are breaking through the stockade around his camp, and he wants me " +
                     "to replace the six broken <red>railings</red> using a <red>hammer</red>.",
             ) {
-                visibleWhen { stage(p) in STAGE_STARTED..STAGE_RAILINGS_FIXED }
-                stageAtLeast(STAGE_RAILINGS_FIXED, "I have fixed all the broken railings.").strike()
+                visibleWhen { stage(p) == STAGE_STARTED }
+                custom(allRailingsFixed(p), "I have fixed all the broken railings.").strike()
             }
             objective(
                 "Lawgof lost contact with his watchtower to the south. He wants me to find " +
                     "<red>Gilob</red>, the dwarf in charge there, and tell him a relief guard is " +
                     "on the way.",
             ) {
-                visibleWhen { stage(p) == STAGE_FIND_GILOB }
+                visibleWhen { stage(p) in STAGE_WATCHTOWER..STAGE_FIND_GILOB }
                 hasItem("mcannonremains", "I found Gilob's remains at the top of the tower.").strike()
             }
             objective(
@@ -137,6 +122,7 @@ class DwarfCannonQuest :
             }
         }
 
+    // UNVERIFIED: Completion journal wording (wiki description).
     override fun completedLog(player: ProtectedAccess): String =
         completionJournal(player) {
             line(
@@ -158,9 +144,10 @@ class DwarfCannonQuest :
         const val QUEST_KEY = "quest_dwarfcannon"
 
         const val STAGE_STARTED = 1
-        const val STAGE_RAILINGS_FIXED = 2
+        const val STAGE_WATCHTOWER = 2
         const val STAGE_FIND_GILOB = 3
         const val STAGE_FIND_LOLLK = 4
+        const val STAGE_IN_CAVE = 5
         const val STAGE_LOLLK_RESCUED = 6
         const val STAGE_REPAIR_CANNON = 7
         const val STAGE_CANNON_FIXED = 8
@@ -172,7 +159,6 @@ class DwarfCannonQuest :
 
         const val LAWGOF = "npc.lawgof2"
         const val LOLLK = "npc.dwarfchildtw1"
-        const val NULODION = "npc.nulodion"
 
         const val RAILING = "obj.mcannonrailing1_obj"
         const val HAMMER = "obj.hammer"
@@ -181,15 +167,17 @@ class DwarfCannonQuest :
         const val NOTES = "obj.nulodions_notes"
         const val AMMO_MOULD = "obj.ammo_mould"
         const val MANUAL = "obj.mcannonbook"
-        const val CANNON_BASE = "obj.twpart1"
-        const val CANNON_STAND = "obj.twpart2"
-        const val CANNON_BARRELS = "obj.twpart3"
-        const val CANNON_FURNACE = "obj.twpart4"
-        const val COINS = "obj.coins"
 
         const val RAILING_COUNT = 6
 
-        val RAILING_VARBITS = (1..RAILING_COUNT).map { "varbit.mcannon_railing${it}_fixed" }
+        val RAILING_VARBITS = listOf(
+            "varbit.mcannon_railing1_fixed",
+            "varbit.mcannon_railing2_fixed",
+            "varbit.mcannon_railing3_fixed",
+            "varbit.mcannon_railing4_fixed",
+            "varbit.mcannon_railing5_fixed",
+            "varbit.mcannon_railing6_fixed",
+        )
 
         const val TOOL_TOOTHED = "varbit.mcannonmulti_tool1"
         const val TOOL_PLIERS = "varbit.mcannonmulti_tool2"
@@ -201,10 +189,7 @@ class DwarfCannonQuest :
 
         private val SUB_STATE_VARBITS = RAILING_VARBITS + TOOL_VARBITS + SAFETY_ON + SPRING_SET
 
-        /** Inside the goblin cave, just beside the mud pile that climbs back out. */
-        val CAVE_ARRIVAL = CoordGrid(2620, 9796, 0)
-
-        /** Outside the cave mouth, south-east of the Fishing Guild. */
+        val CAVE_ARRIVAL = CoordGrid(2620, 9797, 0)
         val CAVE_EXIT = CoordGrid(2623, 3391, 0)
     }
 }

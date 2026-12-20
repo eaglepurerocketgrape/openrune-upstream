@@ -17,25 +17,106 @@ import org.rsmod.api.script.onOpNpc3
 import org.rsmod.api.shops.Shops
 import org.rsmod.api.table.McannonKitsRow
 import org.rsmod.content.other.multicannon.DwarfMulticannon
+import org.rsmod.content.quest.area.coaltrucks.dwarfcannon.DwarfCannonQuest
+import org.rsmod.content.quest.area.coaltrucks.dwarfcannon.DwarfCannonQuest.Companion.AMMO_MOULD
+import org.rsmod.content.quest.area.coaltrucks.dwarfcannon.DwarfCannonQuest.Companion.NOTES
+import org.rsmod.content.quest.area.coaltrucks.dwarfcannon.DwarfCannonQuest.Companion.STAGE_HAVE_MOULD
+import org.rsmod.content.quest.area.coaltrucks.dwarfcannon.DwarfCannonQuest.Companion.STAGE_SEE_NULODION
 import org.rsmod.content.quest.manager.QuestRequirements
 import org.rsmod.game.entity.Player
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 /** Nulodion, the cannon engineer at the north end of the Dwarven Mine. */
-class Nulodion @Inject constructor(private val shops: Shops, private val multicannon: DwarfMulticannon) :
-    PluginScript() {
+class Nulodion @Inject constructor(
+    private val shops: Shops,
+    private val multicannon: DwarfMulticannon,
+    private val dwarfCannon: DwarfCannonQuest,
+) : PluginScript() {
     override fun ScriptContext.startup() {
         onOpNpc1("npc.nulodion") { startDialogue(it.npc) { greeting() } }
-        onOpNpc3("npc.nulodion") { openShop() }
+        onOpNpc3("npc.nulodion") {
+            if (QuestRequirements.hasCompleted(player, DWARF_CANNON)) {
+                openShop()
+            } else {
+                startDialogue(it.npc) {
+                    // UNVERIFIED: Pre-quest trade refusal (guess).
+                    chatNpc(neutral, "Sorry, the Black Guard's weapons are top secret. I can't sell them to just anybody.")
+                }
+            }
+        }
     }
 
     private suspend fun Dialogue.greeting() {
-        chatPlayer(happy, "Hello.")
-        chatNpc(happy, "Hello traveller, how's things?")
-        chatPlayer(happy, "Not bad thanks, yourself?")
-        chatNpc(neutral, "I'm good, just working hard as usual...")
-        mainMenu()
+        when (dwarfCannon.stage(player)) {
+            STAGE_SEE_NULODION -> giveQuestItems()
+            STAGE_HAVE_MOULD -> replaceQuestItems()
+            else -> {
+                chatPlayer(happy, "Hello.")
+                chatNpc(happy, "Hello traveller, how's things?")
+                chatPlayer(happy, "Not bad thanks, yourself?")
+                chatNpc(neutral, "I'm good, just working hard as usual...")
+                mainMenu()
+                return
+            }
+        }
+        if (helpedTheDwarves() && player.cannonStage > 0) mainMenu()
+    }
+
+    private suspend fun Dialogue.giveQuestItems() {
+        chatPlayer(happy, "Hello there.")
+        chatNpc(neutral, "Can I help you?")
+        chatPlayer(neutral, "Captain Lawgof sent me. He's having trouble with his cannon.")
+        chatNpc(neutral, "Of course, we forgot to send the ammo mould!")
+        chatPlayer(confused, "It fires a mould?")
+        chatNpc(
+            neutral,
+            "Don't be silly - the ammo's made by using a mould. Here, take these to him. The " +
+                "instructions explain everything.",
+        )
+        val granted = player.invTransaction(player.inv) {
+            val target = select(player.inv)
+            add(target, NOTES.asRSCM(RSCMType.OBJ), 1)
+            add(target, AMMO_MOULD.asRSCM(RSCMType.OBJ), 1)
+        }.success
+        if (!granted) {
+            noSpace()
+            return
+        }
+        dwarfCannon.advanceTo(access, STAGE_HAVE_MOULD)
+        doubleobjbox(NOTES, AMMO_MOULD, "The Cannon Engineer gives you some notes and a mould.")
+        chatPlayer(happy, "That's great, thanks.")
+        chatNpc(neutral, "Thank you, adventurer. The Dwarf Black Guard will remember this.")
+    }
+
+    // TODO(content): Correct mesanims. The dialogue is from the wiki transcript.
+    private suspend fun Dialogue.replaceQuestItems() {
+        chatPlayer(happy, "Hello again.")
+        if (!dwarfCannon.ownsItem(access, NOTES)) {
+            chatPlayer(sad, "I've lost the notes.")
+            chatNpc(neutral, "Here, take these...")
+            if (access.invAdd(player.inv, NOTES).failure) return noSpace()
+            objbox(NOTES, "The Cannon Engineer gives you some more notes.")
+            return
+        }
+        if (!dwarfCannon.ownsItem(access, AMMO_MOULD)) {
+            chatPlayer(sad, "I've lost the cannonball mould.")
+            chatNpc(bored, "Deary me, you are trouble. Here, take this one.")
+            if (access.invAdd(player.inv, AMMO_MOULD).failure) return noSpace()
+            objbox(AMMO_MOULD, "The Cannon Engineer gives you another mould.")
+            return
+        }
+        chatNpc(quiz, "So has the Captain figured out how to work the cannon yet?")
+        chatPlayer(neutral, "Not yet, but I'm sure he will.")
+        chatNpc(neutral, "If you can get those items to him it'll be a great help.")
+    }
+
+    private suspend fun Dialogue.noSpace() {
+        chatNpc(
+            neutral,
+            "You can't take these things unless you free up some space in your inventory. " +
+                "I suggest you visit a bank and then come back to talk to me.",
+        )
     }
 
     private suspend fun Dialogue.mainMenu() {

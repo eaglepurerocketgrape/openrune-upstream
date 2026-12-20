@@ -28,6 +28,7 @@ import org.rsmod.api.player.protect.clearPendingAction
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.shops.Shops
 import org.rsmod.content.other.multicannon.DwarfMulticannon
+import org.rsmod.content.quest.area.coaltrucks.dwarfcannon.DwarfCannonQuest
 import org.rsmod.coroutine.GameCoroutine
 import org.rsmod.events.EventBus
 import org.rsmod.game.cheat.CheatCommandMap
@@ -124,6 +125,38 @@ class NulodionLostCannonTest {
         }
     }
 
+    @Test
+    fun `one free slot does not let the engineer give a partial quest handout`() {
+        val f = Fixture(stage = 0, freeSlots = 1)
+        val before = f.totals()
+        f.askForQuestItems()
+        assertEquals(before, f.totals())
+        assertEquals(DwarfCannonQuest.STAGE_SEE_NULODION, f.player.vars["varp.mcannon"])
+    }
+
+    @Test
+    fun `the engineer gives the quest handout once when both items fit`() {
+        val f = Fixture(stage = 0, freeSlots = 2)
+        val before = f.totals()
+        f.askForQuestItems()
+        assertEquals(before + mapOf("obj.ammo_mould" to 1, "obj.nulodions_notes" to 1), f.totals())
+        assertEquals(DwarfCannonQuest.STAGE_HAVE_MOULD, f.player.vars["varp.mcannon"])
+        f.talkAgain()
+        assertEquals(before + mapOf("obj.ammo_mould" to 1, "obj.nulodions_notes" to 1), f.totals())
+    }
+
+    @Test
+    fun `a player with default quest access can recover a cannon during the quest`() {
+        val f = Fixture(stage = 1)
+        f.player.inv[1] = InvObj("obj.nulodions_notes", 1)
+        f.player.inv[2] = InvObj("obj.ammo_mould", 1)
+        VarPlayerIntMapSetter.set(player = f.player, "varbit.dwarf_cannon_progress", DwarfCannonQuest.STAGE_HAVE_MOULD)
+        val before = f.totals()
+        f.lostCannon()
+        assertEquals(before + (PLAIN.first() to 1), f.totals())
+        f.assertReset("active quest")
+    }
+
     private class Fixture(
         stage: Int,
         decayed: Boolean = false,
@@ -162,7 +195,7 @@ class NulodionLostCannonTest {
 
         init {
             val multicannon = mockk<DwarfMulticannon> { every { isSetUp(any()) } returns setUp }
-            with(Nulodion(Shops(EventBus()), multicannon)) {
+            with(Nulodion(Shops(EventBus()), multicannon, DwarfCannonQuest())) {
                 ScriptContext(events, CheatCommandMap(), EngineQueueCache()).startup()
             }
             player.inv[0] = InvObj("obj.coins", COINS)
@@ -173,6 +206,16 @@ class NulodionLostCannonTest {
             VarPlayerIntMapSetter.set(player, "varbit.mcannon_decayed", if (decayed) 1 else 0)
             VarPlayerIntMapSetter.set(player, "varp.mcannon_ornament", if (ornament) 1 else 0)
             VarPlayerIntMapSetter.set(player, "varp.rockthrower", AMMO)
+        }
+
+        fun askForQuestItems() {
+            VarPlayerIntMapSetter.set(player, "varbit.dwarf_cannon_progress", DwarfCannonQuest.STAGE_SEE_NULODION)
+            talkAgain()
+        }
+
+        fun talkAgain() {
+            talk()
+            finish(emptyList())
         }
 
         fun lostCannon() {

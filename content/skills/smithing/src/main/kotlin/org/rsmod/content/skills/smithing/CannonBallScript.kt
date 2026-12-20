@@ -198,30 +198,25 @@ class CannonBallScript : PluginScript() {
 
 private val cannonballMoulds = arrayOf("obj.ammo_mould", "obj.double_ammo_mould")
 
-/** Nulodion's ammo mould is only any use once Dwarf Cannon has taught the player how. */
-internal fun ProtectedAccess.knowsCannonballs(): Boolean {
+private fun ProtectedAccess.knowsCannonballs(): Boolean {
     if (QuestRequirements.hasCompleted(player, DWARF_CANNON)) {
         return true
     }
+    // UNVERIFIED: Cannonball quest requirement message (wiki description).
     mes("You need to complete the Dwarf Cannon quest to make cannonballs.")
     return false
 }
 
 private const val DWARF_CANNON = "quest_dwarfcannon"
 
-internal fun ProtectedAccess.hasCannonballFurnaceMould(): Boolean =
+private fun ProtectedAccess.hasCannonballFurnaceMould(): Boolean =
     cannonballMoulds.any(inv::contains)
 
-/** @return `true` if a cannonball smelt menu was opened. */
 internal suspend fun ProtectedAccess.openCannonballFurnaceMenu(locInternal: String): Boolean {
-    if (!knowsCannonballs()) {
-        return true
-    }
+    if (!hasCannonballFurnaceMould() || !QuestRequirements.hasCompleted(player, DWARF_CANNON)) return false
     val allCannonBalls = SmithingCannonBallsRow.all()
     val available = allCannonBalls.filter { inv.contains(it.input.internalName) }
-    if (available.isEmpty()) {
-        return false
-    }
+    if (available.isEmpty()) return false
 
     val ballsByOutput = allCannonBalls.associateBy { it.output.internalName }
     openSkillMulti(
@@ -243,7 +238,7 @@ internal suspend fun ProtectedAccess.openCannonballFurnaceMenu(locInternal: Stri
         ),
     ) { selection ->
         val ball = ballsByOutput[selection.entry.internal] ?: return@openSkillMulti
-        startCannonballFurnaceSmelting(locInternal, ball, selection.amount)
+        if (knowsCannonballs()) startCannonballFurnaceSmelting(locInternal, ball, selection.amount)
     }
     return true
 }

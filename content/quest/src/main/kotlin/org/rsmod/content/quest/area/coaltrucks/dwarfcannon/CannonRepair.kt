@@ -5,13 +5,10 @@ import dev.openrune.definition.type.widget.IfEvent
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
-import org.rsmod.api.player.output.mes
-import org.rsmod.api.player.output.soundSynth
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.ui.ifClose
 import org.rsmod.api.player.ui.ifSetAnim
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
-import org.rsmod.api.script.onIfClose
 import org.rsmod.api.script.onIfModalButton
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpLoc2
@@ -33,18 +30,6 @@ import org.rsmod.game.queue.WorldQueueList
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-/**
- * The Black Guard's sabotaged multicannon and the toolkit interface used to mend it.
- *
- * Interface 409 is an old if1 layout: three tool buttons whose models highlight from
- * `varbit.mcannonmulti_tool1..3`, three invisible hot spots over the safety switch, spring and
- * gear, and the firing mechanism model the server animates. The pliers go on the safety switch and
- * the hooked tool on the spring, in either order; the toothed tool on the gear then tests the
- * mechanism, which only runs true once both are done.
- *
- * Scripts cannot delay while the interface is open, so each transition animation is followed by a
- * world-queued switch back to the mechanism's resting animation.
- */
 class CannonRepair
 @Inject
 constructor(
@@ -53,21 +38,19 @@ constructor(
     private val playerList: PlayerList,
     private val eventBus: EventBus,
 ) : PluginScript() {
-
     override fun ScriptContext.startup() {
-        onOpLoc1(CANNON) { inspectOrFire() }
-        onOpLoc2(CANNON) { pickUp() }
-        onOpLocU(CANNON, TOOLKIT) { useToolkit() }
+        onOpLoc1(CAMP_CANNON) { inspectOrFire() }
+        onOpLoc2(CAMP_CANNON) { refusePickup() }
+        onOpLocU(CAMP_CANNON, TOOLKIT) { useToolkit() }
         onIfModalButton(TOOTHED_BUTTON) { selectTool(TOOL_TOOTHED) }
         onIfModalButton(PLIERS_BUTTON) { selectTool(TOOL_PLIERS) }
         onIfModalButton(HOOK_BUTTON) { selectTool(TOOL_HOOK) }
         onIfModalButton(SAFETY_SPOT) { fixSafety() }
         onIfModalButton(SPRING_SPOT) { fixSpring() }
         onIfModalButton(GEAR_SPOT) { testGear() }
-        onIfClose(INTERFACE) { clearTools(player) }
     }
 
-    private suspend fun ProtectedAccess.inspectOrFire() {
+    suspend fun ProtectedAccess.inspectOrFire() {
         arriveDelay()
         val stage = dwarfCannon.stage(player)
         when {
@@ -79,7 +62,7 @@ constructor(
         }
     }
 
-    private suspend fun ProtectedAccess.pickUp() {
+    suspend fun ProtectedAccess.refusePickup() {
         arriveDelay()
         startDialogue {
             chatNpcSpecific(
@@ -95,127 +78,101 @@ constructor(
     private suspend fun ProtectedAccess.useToolkit() {
         arriveDelay()
         when (dwarfCannon.stage(player)) {
-            STAGE_REPAIR_CANNON -> openRepair()
+            STAGE_REPAIR_CANNON -> if (TOOLKIT in inv) openRepair()
             in STAGE_CANNON_FIXED..Int.MAX_VALUE -> mes("The cannon is already working.")
             else -> mes("Nothing interesting happens.")
         }
     }
 
     private fun ProtectedAccess.openRepair() {
-        clearTools(player)
         ifOpenMainModal(INTERFACE)
         for (button in BUTTONS) {
             ifSetEvents(button, 0..0, IfEvent.Op1)
         }
-        showMechanism(player, restingAnim(player))
+        if (vars[SPRING_SET] != 0) showMechanism(player, IDLE_WITH_SPRING_ANIM)
+        if (selectedTool() != null) showTools()
     }
 
     private fun ProtectedAccess.selectTool(tool: String) {
-        if (dwarfCannon.stage(player) != STAGE_REPAIR_CANNON) {
-            return
-        }
+        if (!canRepair()) return
         for (varbit in TOOL_VARBITS) {
             VarPlayerIntMapSetter.set(player, varbit, if (varbit == tool) 1 else 0)
         }
-        soundSynth(SELECT_SOUND)
+        showTools()
     }
 
     private fun ProtectedAccess.selectedTool(): String? = TOOL_VARBITS.firstOrNull { vars[it] != 0 }
 
+    private fun ProtectedAccess.canRepair(): Boolean =
+        dwarfCannon.stage(player) == STAGE_REPAIR_CANNON && TOOLKIT in inv
+
+    private fun ProtectedAccess.showTools() {
+        ifSetModel(TOOTHED_BUTTON, if (vars[TOOL_TOOTHED] != 0) TOOTHED_SELECTED else TOOTHED_MODEL)
+        ifSetModel(PLIERS_BUTTON, if (vars[TOOL_PLIERS] != 0) PLIERS_SELECTED else PLIERS_MODEL)
+        ifSetModel(HOOK_BUTTON, if (vars[TOOL_HOOK] != 0) HOOK_SELECTED else HOOK_MODEL)
+    }
+
     private fun ProtectedAccess.fixSafety() {
+        if (!canRepair()) return
         val tool = selectedTool() ?: return noTool()
         if (tool != TOOL_PLIERS) {
             return wrongTool()
         }
-        clearTools(player)
-        if (vars[SAFETY_ON] != 0) {
-            mes("The safety switch is already fixed.")
-            return
-        }
+        if (vars[SAFETY_ON] != 0) return
         VarPlayerIntMapSetter.set(player, SAFETY_ON, 1)
         val spring = vars[SPRING_SET] != 0
-        soundSynth(SAFETY_SOUND)
-        playThenRest(if (spring) SAFETY_ON_WITH_SPRING_ANIM else SAFETY_ON_ANIM, TRANSITION_TICKS)
-        mes("You use the pliers to fix the safety switch.")
+        showMechanism(player, if (spring) SAFETY_OFF_WITH_SPRING_ANIM else SAFETY_ON_ANIM)
     }
 
     private fun ProtectedAccess.fixSpring() {
+        if (!canRepair()) return
         val tool = selectedTool() ?: return noTool()
         if (tool != TOOL_HOOK) {
             return wrongTool()
         }
-        clearTools(player)
-        if (vars[SPRING_SET] != 0) {
-            mes("The spring is already in place.")
-            return
-        }
+        if (vars[SPRING_SET] != 0) return
         VarPlayerIntMapSetter.set(player, SPRING_SET, 1)
-        val safety = vars[SAFETY_ON] != 0
-        soundSynth(SPRING_SOUND)
-        playThenRest(if (safety) ATTACH_SPRING_ANIM else SAFETY_OFF_ATTACH_SPRING_ANIM, TRANSITION_TICKS)
-        mes("You use the hooked tool to put the spring back in place.")
+        showMechanism(player, ATTACH_SPRING_ANIM)
     }
 
     private fun ProtectedAccess.testGear() {
+        if (!canRepair()) return
         val tool = selectedTool() ?: return noTool()
         if (tool != TOOL_TOOTHED) {
             return wrongTool()
         }
-        clearTools(player)
-        soundSynth(GEAR_SOUND)
         if (vars[SAFETY_ON] == 0 || vars[SPRING_SET] == 0) {
-            playThenRest(WORK_WITHOUT_SPRING_ANIM, WORK_TICKS)
+            showMechanism(player, WORK_WITHOUT_SPRING_ANIM)
+            // UNVERIFIED: Incomplete repair message (guess).
             mes("The gear turns, but the firing mechanism still isn't working properly.")
             return
         }
         dwarfCannon.advanceTo(this, STAGE_CANNON_FIXED)
+        mes("Well done! You've fixed the cannon! Better go and tell Captain Lawgof.")
         showMechanism(player, WORK_WITH_SPRING_ANIM)
         val uid = player.uid
-        worldQueues.add(WORK_TICKS) {
+        worldQueues.add(4) {
             val repairer = uid.resolve(playerList) ?: return@add
-            repairer.ifClose(eventBus)
-            repairer.soundSynth(FIXED_SOUND)
-            repairer.mes("Well done! You've fixed the cannon! Better go and tell Captain Lawgof.")
+            if (repairer.ui.containsModal(INTERFACE)) repairer.ifClose(eventBus)
         }
     }
 
     private fun ProtectedAccess.noTool() {
+        // UNVERIFIED: No tool selected message (guess).
         mes("You need to choose a tool to use first.")
     }
 
     private fun ProtectedAccess.wrongTool() {
-        clearTools(player)
+        // UNVERIFIED: Wrong tool message (guess).
         mes("That tool doesn't fit this part.")
     }
-
-    private fun ProtectedAccess.playThenRest(seq: String, ticks: Int) {
-        showMechanism(player, seq)
-        val uid = player.uid
-        worldQueues.add(ticks) {
-            val repairer = uid.resolve(playerList) ?: return@add
-            if (dwarfCannon.stage(repairer) == STAGE_REPAIR_CANNON) {
-                showMechanism(repairer, restingAnim(repairer))
-            }
-        }
-    }
-
-    private fun restingAnim(player: Player): String =
-        if (player.vars[SPRING_SET] != 0) IDLE_WITH_SPRING_ANIM else IDLE_ANIM
 
     private fun showMechanism(player: Player, seq: String) {
         player.ifSetAnim(MECHANISM, ServerCacheManager.getAnim(seq.asRSCM(RSCMType.SEQ)))
     }
 
-    private fun clearTools(player: Player) {
-        for (varbit in TOOL_VARBITS) {
-            if (player.vars[varbit] != 0) {
-                VarPlayerIntMapSetter.set(player, varbit, 0)
-            }
-        }
-    }
-
-    private companion object {
-        const val CANNON = "loc.mcannon_cannon_multiloc"
+    companion object {
+        const val CAMP_CANNON = "loc.mcannon_cannon_multiloc"
         const val INTERFACE = "interface.mcannon_interface"
 
         const val TOOTHED_BUTTON = "component.mcannon_interface:mcannon_tool1"
@@ -226,28 +183,21 @@ constructor(
         const val GEAR_SPOT = "component.mcannon_interface:mcannon_gear"
         const val MECHANISM = "component.mcannon_interface:mcannon_firing_mechanism"
 
+        private val TOOTHED_SELECTED = "models.mcannon_tool_toothed_selected".asRSCM()
+        private val TOOTHED_MODEL = "models.mcannon_tool_toothed".asRSCM()
+        private val PLIERS_SELECTED = "models.mcannon_tool_pliers_selected".asRSCM()
+        private val PLIERS_MODEL = "models.mcannon_tool_pliers".asRSCM()
+        private val HOOK_SELECTED = "models.mcannon_tool_hook_selected".asRSCM()
+        private val HOOK_MODEL = "models.mcannon_tool_hook".asRSCM()
+
         val BUTTONS =
             listOf(TOOTHED_BUTTON, PLIERS_BUTTON, HOOK_BUTTON, SAFETY_SPOT, SPRING_SPOT, GEAR_SPOT)
 
-        const val IDLE_ANIM = "seq.mcannon_interface_gun_idle"
         const val IDLE_WITH_SPRING_ANIM = "seq.mcannon_interface_gun_idle_with_spring"
         const val SAFETY_ON_ANIM = "seq.mcannon_interface_gun_safety_on"
-        const val SAFETY_ON_WITH_SPRING_ANIM = "seq.mcannon_interface_gun_safety_on_with_spring"
+        const val SAFETY_OFF_WITH_SPRING_ANIM = "seq.mcannon_interface_gun_safety_off_with_spring"
         const val ATTACH_SPRING_ANIM = "seq.mcannon_interface_gun_attach_spring"
-        const val SAFETY_OFF_ATTACH_SPRING_ANIM = "seq.mcannon_interface_safety_off_attaching_spring"
         const val WORK_WITHOUT_SPRING_ANIM = "seq.mcannon_interface_gun_work_without_spring"
         const val WORK_WITH_SPRING_ANIM = "seq.mcannon_interface_gun_work_with_spring"
-
-        const val SELECT_SOUND = "synth.rogue_gear_select"
-        const val SAFETY_SOUND = "synth.unlock"
-        const val SPRING_SOUND = "synth.mousetrap_spring"
-        const val GEAR_SOUND = "synth.rogue_placegear"
-        const val FIXED_SOUND = "synth.mcannon_turn"
-
-        /** The switch and spring animations run for about a second. */
-        const val TRANSITION_TICKS = 2
-
-        /** One full turn of the test-fire animation. */
-        const val WORK_TICKS = 5
     }
 }

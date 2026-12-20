@@ -7,7 +7,6 @@ import org.rsmod.content.quest.area.coaltrucks.dwarfcannon.DwarfCannonQuest
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-/** The dwarven guards posted at the Coal Trucks stockade and the Black Guard camp. */
 class BlackGuardSentries @Inject constructor(private val dwarfCannon: DwarfCannonQuest) :
     PluginScript() {
 
@@ -17,6 +16,7 @@ class BlackGuardSentries @Inject constructor(private val dwarfCannon: DwarfCanno
         }
     }
 
+    // TODO(content): Correct mesanims. The dialogue is from the wiki transcript.
     private suspend fun Dialogue.guard() {
         chatPlayer(happy, "Hello.")
         chatNpc(angry, "Don't distract me while I'm on duty! This mine has to be protected!")

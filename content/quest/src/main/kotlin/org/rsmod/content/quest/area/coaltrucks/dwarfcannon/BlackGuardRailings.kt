@@ -8,19 +8,11 @@ import org.rsmod.api.script.onOpLocU
 import org.rsmod.content.quest.area.coaltrucks.dwarfcannon.DwarfCannonQuest.Companion.HAMMER
 import org.rsmod.content.quest.area.coaltrucks.dwarfcannon.DwarfCannonQuest.Companion.RAILING
 import org.rsmod.content.quest.area.coaltrucks.dwarfcannon.DwarfCannonQuest.Companion.RAILING_VARBITS
-import org.rsmod.content.quest.area.coaltrucks.dwarfcannon.DwarfCannonQuest.Companion.STAGE_RAILINGS_FIXED
 import org.rsmod.content.quest.area.coaltrucks.dwarfcannon.DwarfCannonQuest.Companion.STAGE_STARTED
 import org.rsmod.game.hit.HitType
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-/**
- * The stockade around Captain Lawgof's camp. Six of its railings are multilocs that stay bent
- * until their `mcannon_railingN_fixed` varbit is set; every other section is the fixed railing.
- *
- * Replacing one needs a railing and a hammer and succeeds on a Crafting roll (24% at level 1, 59%
- * at 99). A failed attempt costs 1 or 2 hitpoints, or drains Crafting or Strength by one.
- */
 class BlackGuardRailings @Inject constructor(private val dwarfCannon: DwarfCannonQuest) :
     PluginScript() {
 
@@ -39,7 +31,7 @@ class BlackGuardRailings @Inject constructor(private val dwarfCannon: DwarfCanno
 
     private suspend fun ProtectedAccess.inspect(index: Int) {
         arriveDelay()
-        if (isFixed(index)) {
+        if (isFixed(index) || dwarfCannon.stage(player) > STAGE_STARTED) {
             inspectFixed()
             return
         }
@@ -54,35 +46,34 @@ class BlackGuardRailings @Inject constructor(private val dwarfCannon: DwarfCanno
             }
             return
         }
-        if (dwarfCannon.stage(player) != STAGE_STARTED) {
-            return
-        }
+        if (dwarfCannon.stage(player) != STAGE_STARTED) return
         mes("You attempt to replace the broken railing...")
         if (HAMMER !in inv) {
             mes("You will need a hammer to fix the railings.")
             return
         }
-        anim(REPAIR_ANIM)
-        soundSynth(REPAIR_SOUND)
-        delay(REPAIR_TICKS)
-        if (!statRandom("stat.crafting", SUCCESS_LOW, SUCCESS_HIGH, 0)) {
-            fail()
-            return
+        delay(2)
+        while (true) {
+            if (HAMMER !in inv || RAILING !in inv || isFixed(index)) return
+            anim(REPAIR_ANIM)
+            soundSynth(REPAIR_SOUND)
+            delay(2)
+            if (HAMMER !in inv || RAILING !in inv) return
+            if (statRandom("stat.crafting", SUCCESS_LOW, SUCCESS_HIGH, 0)) break
+            if (!retryAfterFailure()) return
+            delay(4)
         }
-        if (invDel(inv, RAILING).failure) {
-            return
-        }
+        if (invDel(inv, RAILING).failure) return
         VarPlayerIntMapSetter.set(player, RAILING_VARBITS[index], 1)
-        soundSynth(FIXED_SOUND)
         mes("This railing is now fixed.")
-        if (RAILING_VARBITS.indices.all { isFixed(it) }) {
-            dwarfCannon.advanceTo(this, STAGE_RAILINGS_FIXED)
+        if (dwarfCannon.allRailingsFixed(player)) {
             startDialogue { chatPlayer(happy, "I've fixed all these railings now.") }
         }
     }
 
-    private fun ProtectedAccess.fail() {
-        when (random.of(0..3)) {
+    private fun ProtectedAccess.retryAfterFailure(): Boolean {
+        val outcome = random.of(0..3)
+        when (outcome) {
             0 -> {
                 mes("You cut yourself on the rusty old railing.")
                 queueHit(delay = 1, type = HitType.Typeless, damage = 1)
@@ -100,19 +91,20 @@ class BlackGuardRailings @Inject constructor(private val dwarfCannon: DwarfCanno
                 statSub("stat.strength", constant = 1, percent = 0)
             }
         }
-        say(OUCHES.random())
+        say(OUCHES[random.of(OUCHES.size)])
+        return outcome >= 2
     }
 
     private suspend fun ProtectedAccess.inspectFixed() {
         arriveDelay()
-        if (dwarfCannon.stage(player) >= STAGE_RAILINGS_FIXED) {
+        if (dwarfCannon.allRailingsFixed(player) || dwarfCannon.isComplete(player)) {
             startDialogue { chatPlayer(happy, "I've fixed all these railings now.") }
         } else {
+            // UNVERIFIED: Inspecting an intact railing before repair (guess).
             mes("This railing looks sturdy enough.")
         }
     }
 
-    /** Knocking a railing with a hammer, or anything else, only looks like a repair. */
     private suspend fun ProtectedAccess.hammerAt(index: Int) {
         if (isFixed(index)) {
             hammerFixed()
@@ -135,12 +127,18 @@ class BlackGuardRailings @Inject constructor(private val dwarfCannon: DwarfCanno
     }
 
     private companion object {
-        val RAILING_MULTILOCS = (1..DwarfCannonQuest.RAILING_COUNT).map { "loc.mcannon_railing${it}_multiloc" }
+        val RAILING_MULTILOCS = listOf(
+            "loc.mcannon_railing1_multiloc",
+            "loc.mcannon_railing2_multiloc",
+            "loc.mcannon_railing3_multiloc",
+            "loc.mcannon_railing4_multiloc",
+            "loc.mcannon_railing5_multiloc",
+            "loc.mcannon_railing6_multiloc",
+        )
         const val FIXED_RAILING = "loc.mcannon_dwarf_railing_fixed"
 
         const val REPAIR_ANIM = "seq.mcannon_hammer_anim"
-        const val REPAIR_SOUND = "synth.tbcu_repair_fence"
-        const val FIXED_SOUND = "synth.hammering_1"
+        const val REPAIR_SOUND = "synth.anvil_4"
         const val REPAIR_TICKS = 3
 
         const val SUCCESS_LOW = 60

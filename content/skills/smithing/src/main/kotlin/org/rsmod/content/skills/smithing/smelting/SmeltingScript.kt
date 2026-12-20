@@ -26,7 +26,6 @@ import org.rsmod.content.skills.crafting.interfaces.hasSilverCraftingBars
 import org.rsmod.content.skills.crafting.interfaces.openGoldCrafting
 import org.rsmod.content.skills.crafting.interfaces.openSilverCrafting
 import org.rsmod.content.skills.openSkillMulti
-import org.rsmod.content.skills.smithing.hasCannonballFurnaceMould
 import org.rsmod.content.skills.smithing.openCannonballFurnaceMenu
 import org.rsmod.content.skills.smithing.util.SmithingBonuses
 import org.rsmod.content.skills.smithing.util.SmithingBonuses.effectiveCoalAmount
@@ -60,8 +59,8 @@ constructor(
                 with(hook) { smelt() }
             } else if (hasBarSmeltMaterials()) {
                 openStandardSmeltMenu(locInternal, coords)
-            } else if (hasCannonballFurnaceMould()) {
-                openCannonballFurnaceMenu(locInternal)
+            } else if (openCannonballFurnaceMenu(locInternal)) {
+                return@onOpLocCategory2
             } else if (hasGoldCraftingBars()) {
                 openGoldCrafting()
             } else if (hasSilverCraftingBars()) {

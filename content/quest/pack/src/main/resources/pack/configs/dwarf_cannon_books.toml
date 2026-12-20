@@ -1,0 +1,23 @@
+[[enum]]
+isServerOnly = true
+id = "enum.dwarf_cannon_notes_pages"
+keyType = "INT"
+valueType = "STRING"
+
+[enum.values]
+1 = "Ammo for the Dwarf Multi<br>Cannon must be made from<br>steel bars. The bars must be<br>heated in a furnace and used<br>with the ammo mould."
+2 = ""
+
+[[enum]]
+isServerOnly = true
+id = "enum.dwarf_cannon_manual_pages"
+keyType = "INT"
+valueType = "STRING"
+
+[enum.values]
+1 = "<u>Constructing the cannon</u><br><br>To construct the cannon,<br>firstly set down the base of<br>the cannon firmly onto the<br>ground. Next add the Dwarf<br>stand to the cannon base.<br>Then add the Barrels. Lastly<br>add the Furnace, which powers<br>the cannon. You should now<br>have a fully set up Multi<br>Cannon, to splat nasty<br>creatures!"
+2 = "<u>Making ammo.</u><br><br>The ammo for the cannon is<br>made from steel bars. Firstly<br>you must heat up a steel bar<br>in a furnace.<br><br>Now pour the molten steel<br>into a cannon ammo mould.<br>You should now have a ready<br>to fire Multi cannon ball."
+3 = "<u>Firing the Cannon.</u><br><br>The cannon will only fire<br>when monsters are available<br>to target. If you are carrying<br>enough ammo the cannon<br>will fire up to 30 rounds<br>before it runs out and stops.<br>The cannon will automatically<br>target non friendly creatures"
+4 = "<u>Dwarf Cannon Warranty</u><br><br>If your cannon is stolen or<br>has been lost, after or during<br>being set up, the Dwarf<br>engineer will replace the<br>parts, however cannon parts<br>that were given away or<br>dropped will not be replaced<br>for free."
+5 = "It is only possible<br>to operate one cannon at a<br>time.<br><br>By order of the members of<br>the noble Dwarven Black Guard."
+6 = ""

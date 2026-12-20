@@ -74,6 +74,12 @@ waterfall_drowning = 3
 waterfall_whirlpool = 4
 
 [gamevals.models]
+mcannon_tool_toothed_selected = 15326
+mcannon_tool_toothed = 15328
+mcannon_tool_pliers_selected = 15329
+mcannon_tool_pliers = 15330
+mcannon_tool_hook_selected = 15331
+mcannon_tool_hook = 15332
 misthalin_gem_diamond = 32333
 misthalin_gem_onyx = 32342
 misthalin_gem_zenyte = 32349
@@ -139,6 +145,8 @@ daddys_home_hammers = 65460
 daddys_home_saws = 65461
 daddys_home_nails = 65462
 daddys_home_house_cities = 65463
+dwarf_cannon_notes_pages = 64451
+dwarf_cannon_manual_pages = 64452
 gobdip_mail_dyes = 65469
 druidic_ritual_meats = 64680
 quest_complete_jingle_millis = 64490

@@ -1,41 +1,45 @@
 package org.rsmod.content.quest.area.ardougne.tribaltotem
 
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
+import dev.openrune.types.ProjAnimType
 import jakarta.inject.Inject
 import org.rsmod.api.player.dialogue.Dialogue
-import org.rsmod.api.player.output.soundSynth
+import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onOpNpc3
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.CrompertyPost
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.CrompertyPre
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.DepotLanding
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.Started
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.TrapFound
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.CROMPERTY_POST
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.CROMPERTY_PRE
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.DELIVERED
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.DEPOT_LANDING
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.MANSION_ENTERED
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.MANSION_LANDING
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.STARTED
 import org.rsmod.content.skills.runecrafting.essence.teleportToRuneEssenceMine
+import org.rsmod.game.proj.ProjAnim
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-/**
- * Wizard Cromperty's teleport block is the quest's way into the mansion: the teleport lands beside
- * the crate that carries the other block, so the destination follows the crate's delivery.
- */
-class WizardCromperty @Inject constructor(private val tribalTotem: TribalTotemQuest) :
+class WizardCromperty
+@Inject
+constructor(private val tribalTotem: TribalTotemQuest, private val world: WorldRepository) :
     PluginScript() {
 
-    private val quest
-        get() = tribalTotem.quest
+    private val curseTravel = "spotanim.curse_travel".asRSCM(RSCMType.SPOTANIM)
 
     override fun ScriptContext.startup() {
-        for (cromperty in listOf(CrompertyPre, CrompertyPost)) {
+        for (cromperty in listOf(CROMPERTY_PRE, CROMPERTY_POST)) {
             onOpNpc1(cromperty) { startDialogue(it.npc) { crompertyDialogue() } }
+            // UNVERIFIED: Essence portal return tile (wiki description and native approach tile).
             onOpNpc3(cromperty) { teleportToRuneEssenceMine(it.npc) }
         }
     }
 
     private suspend fun Dialogue.crompertyDialogue() {
-        chatNpc(happy, "Hello there. My name is Cromperty. I am a Wizard, and an inventor.")
+        chatNpc(neutral, "Hello there. My name is Cromperty. I am a wizard, and an inventor.")
         chatNpc(
-            happy,
+            neutral,
             "You must be ${player.displayName}. My good friend Sedridor has told me about " +
                 "you. As both wizard and inventor, he has aided me in my great invention!",
         )
@@ -45,7 +49,7 @@ class WizardCromperty @Inject constructor(private val tribalTotem: TribalTotemQu
                 0,
                 "So what have you invented?",
                 1,
-                "Can you teleport me to the Rune Essence?",
+                "Can you teleport me to the Rune Essence Mine?",
                 2,
             )
         ) {
@@ -55,12 +59,13 @@ class WizardCromperty @Inject constructor(private val tribalTotem: TribalTotemQu
                 invention()
             }
             else -> {
-                chatPlayer(quiz, "Can you teleport me to the Rune Essence?")
+                chatPlayer(quiz, "Can you teleport me to the Rune Essence Mine?")
                 teleportToRuneEssenceMine()
             }
         }
     }
 
+    // TODO(content): Correct mesanims. The dialogue is from the wiki transcript.
     private suspend fun Dialogue.twoJobs() {
         chatPlayer(quiz, "Two jobs? That's got to be tough.")
         chatNpc(happy, "Not when you combine them it isn't! I invent MAGIC things!")
@@ -88,7 +93,7 @@ class WizardCromperty @Inject constructor(private val tribalTotem: TribalTotemQu
                 "and teleport anything",
         )
         chatNpc(
-            happy,
+            neutral,
             "directly to it! I hope to revolutionise the entire teleportation system! Don't " +
                 "you think I'm great? Uh, I mean it's great?",
         )
@@ -162,7 +167,7 @@ class WizardCromperty @Inject constructor(private val tribalTotem: TribalTotemQu
             chatNpc(neutral, "As you wish.")
             return
         }
-        chatPlayer(happy, "Yes, that sounds good. Teleport me!")
+        chatPlayer(neutral, "Yes, that sounds good. Teleport me!")
         chatNpc(happy, "Okey dokey! Ready?")
         val destination = blockLocation()
         if (destination == null) {
@@ -176,9 +181,9 @@ class WizardCromperty @Inject constructor(private val tribalTotem: TribalTotemQu
     private fun Dialogue.blockLocation(): CoordGrid? {
         val stage = tribalTotem.stage(player)
         return when {
-            stage !in Started..TrapFound -> null
-            stage >= TribalTotemQuest.Delivered -> TribalTotemQuest.MansionLanding
-            else -> DepotLanding
+            stage !in STARTED..MANSION_ENTERED -> null
+            stage >= DELIVERED -> MANSION_LANDING
+            else -> DEPOT_LANDING
         }
     }
 
@@ -186,14 +191,19 @@ class WizardCromperty @Inject constructor(private val tribalTotem: TribalTotemQu
         val npc = checkNotNull(npc) { "Cromperty's teleport requires an npc dialogue context." }
         npc.say("Dipsolum sententa sententi!")
         npc.spotanim("spotanim.curse_casting", height = 92)
-        player.soundSynth("synth.curse_cast_and_fire")
-        delay(1)
-        npc.facePlayer(player)
-        delay(1)
-        npc.resetFaceEntity()
-        access.spotanim("spotanim.curse_impact", delay = 15, height = 124)
-        player.soundSynth("synth.curse_hit", delay = 15)
-        delay(1)
+        val projectile = ProjAnim.fromNpcToPlayer(npc, player, curseTravel, BLOCK_CURSE)
+        world.projAnim(projectile)
+        access.spotanim("spotanim.curse_impact", delay = projectile.clientCycles, height = 124)
+        delay(projectile.serverCycles)
+        if (destination == MANSION_LANDING && tribalTotem.stage(player) == DELIVERED) {
+            tribalTotem.quest.setQuestStage(access, MANSION_ENTERED)
+        }
         access.telejump(destination)
+    }
+
+    private companion object {
+        val BLOCK_CURSE =
+            ProjAnimType(startHeight = 124, endHeight = 124, delay = 61, angle = 16,
+                lengthAdjustment = 39, progress = 128, stepMultiplier = 0)
     }
 }

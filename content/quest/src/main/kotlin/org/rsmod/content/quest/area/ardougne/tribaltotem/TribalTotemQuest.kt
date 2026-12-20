@@ -10,33 +10,30 @@ import org.rsmod.game.entity.Player
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.ScriptContext
 
-/**
- * The stage lives in `varp.totemquest` (endstate 5 in `dbrow.quest_tribaltotem`) through the
- * server-only progress varbit. The combination lock keeps its four dials in Jagex's own
- * `totemquest_combodoor_code*` varbits; the door counts as unlocked while they spell the code.
- */
 @Singleton
 class TribalTotemQuest @Inject constructor() :
     QuestScript(
         "quest_tribaltotem",
         "varp.totemquest",
         rewards {
-            xp("stat.thieving", ThievingXpReward)
-            extra("$SwordfishReward Swordfish")
+            xp("stat.thieving", THIEVING_XP_REWARD)
+            extra("$SWORDFISH_REWARD Swordfish")
         },
-        ItemRewardDisplay(Totem),
+        ItemRewardDisplay(TOTEM, zoom = 400),
         questVarbit = "varbit.tribal_totem_progress",
+        completeJingle = "jingle.quest_complete_3",
     ) {
 
     override fun ScriptContext.init() {
-        check(quest.maxSteps == Complete) {
+        check(quest.maxSteps == COMPLETE) {
             "Tribal Totem end state is ${quest.maxSteps} in the cache dbrow, " +
-                "but the script completes at $Complete."
+                "but the script completes at $COMPLETE."
         }
     }
 
     fun stage(player: Player): Int = quest.getQuestStage(player)
 
+    // UNVERIFIED: Quest journal overview and stage 1–5 text (wiki description).
     override fun subTitle(): String =
         "talking to <col=800000>Kangai Mau</col> in the <col=800000>Shrimp and Parrot</col> " +
             "restaurant in <col=800000>Brimhaven</col>."
@@ -55,9 +52,9 @@ class TribalTotemQuest @Inject constructor() :
                     "in East Ardougne holds a crate addressed to Handelmort, and another crate " +
                     "holding Wizard Cromperty's teleport block, bound for the Wizards' Tower."
             ) {
-                visibleWhen { stage == Started }
+                visibleWhen { stage == STARTED }
                 custom(
-                    inv.count(AddressLabel) > 0,
+                    inv.count(ADDRESS_LABEL) > 0,
                     "I have taken the address label. I should put it on the other crate.",
                 )
             }
@@ -65,7 +62,7 @@ class TribalTotemQuest @Inject constructor() :
                 "I have put Handelmort's address on the teleport block's crate. I should ask a " +
                     "<red>GPDT employee</red> to deliver it."
             ) {
-                visibleWhen { stage == LabelPlaced }
+                visibleWhen { stage == LABEL_PLACED }
             }
             objective(
                 "The teleport block is now in the mansion. <red>Wizard Cromperty</red>, in the " +
@@ -73,15 +70,13 @@ class TribalTotemQuest @Inject constructor() :
                     "Handelmort's middle name, and I will need <red>Thieving level 21</red> to " +
                     "spot the trap on the stairs."
             ) {
-                visibleWhen { stage == Delivered }
+                visibleWhen { stage == DELIVERED }
             }
-            objective(
-                "I have spotted the trap on the stairs. The totem should be in a " +
-                    "<red>chest</red> upstairs."
-            ) {
-                visibleWhen { stage == TrapFound }
+            objective("I have reached Handelmort's mansion. The totem is in a <red>chest</red> upstairs.") {
+                visibleWhen { stage == MANSION_ENTERED }
+                custom(player.player.vars[TRAP_KNOWN] != 0, "I have spotted the trap on the stairs.")
                 custom(
-                    inv.count(Totem) > 0,
+                    inv.count(TOTEM) > 0,
                     "I have the totem. I should take it back to <red>Kangai Mau</red> in " +
                         "Brimhaven.",
                 )
@@ -104,29 +99,33 @@ class TribalTotemQuest @Inject constructor() :
         }
 
     companion object {
-        const val Started = 1
-        const val LabelPlaced = 2
-        const val Delivered = 3
-        const val TrapFound = 4
-        const val Complete = 5
+        const val STARTED = 1
+        const val LABEL_PLACED = 2
+        const val DELIVERED = 3
+        const val MANSION_ENTERED = 4
+        const val TRAP_KNOWN = "varbit.tribal_totem_trap_known"
+        const val COMPLETE = 5
 
-        const val ThievingXpReward = 1775.0
-        const val SwordfishReward = 5
-        const val TrapThievingLevel = 21
+        const val THIEVING_XP_REWARD = 1775.0
+        const val SWORDFISH_REWARD = 5
+        const val TRAP_THIEVING_LEVEL = 21
 
-        const val Totem = "obj.tribal_totem"
-        const val AddressLabel = "obj.tribal_totem_label"
-        const val Swordfish = "obj.swordfish"
+        const val TOTEM = "obj.tribal_totem"
+        const val ADDRESS_LABEL = "obj.tribal_totem_label"
+        const val SWORDFISH = "obj.swordfish"
 
-        const val KangaiMau = "npc.kangai_mau"
-        const val Horacio = "npc.horacio"
-        const val GpdtEmployee = "npc.rpdt_employee"
-        const val CrompertyPre = "npc.cromperty_pre_diary"
-        const val CrompertyPost = "npc.cromperty_post_diary"
+        const val KANGAI_MAU = "npc.kangai_mau"
+        const val HORACIO = "npc.horacio"
+        const val GPDT_EMPLOYEE = "npc.rpdt_employee"
+        const val CROMPERTY_PRE = "npc.cromperty_pre_diary"
+        const val CROMPERTY_POST = "npc.cromperty_post_diary"
 
-        val DepotLanding = CoordGrid(2649, 3271, 0)
-        val MansionLanding = CoordGrid(2638, 3321, 0)
-        val StairsTop = CoordGrid(2631, 3321, 1)
-        val SewerLanding = CoordGrid(2640, 9697, 0)
+        // UNVERIFIED: Depot landing tile (wiki description).
+        val DEPOT_LANDING = CoordGrid(2649, 3271, 0)
+        val MANSION_LANDING = CoordGrid(2638, 3321, 0)
+        val STAIRS_TOP = CoordGrid(2632, 3321, 1)
+
+        // UNVERIFIED: Sewer landing tile (wiki description).
+        val SEWER_LANDING = CoordGrid(2640, 9697, 0)
     }
 }

@@ -1,3 +1,23 @@
+[[varp]]
+isServerOnly = true
+id = "varp.tribal_totem_mansion_state"
+scope = "Perm"
+transmit = "Never"
+
+[[varbit]]
+isServerOnly = true
+id = "varbit.tribal_totem_door_unlocked"
+varp = "varp.tribal_totem_mansion_state"
+startBit = 0
+endBit = 0
+
+[[varbit]]
+isServerOnly = true
+id = "varbit.tribal_totem_trap_known"
+varp = "varp.tribal_totem_mansion_state"
+startBit = 1
+endBit = 1
+
 [[varbit]]
 isServerOnly = true
 id = "varbit.tribal_totem_progress"

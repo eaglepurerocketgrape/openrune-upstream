@@ -19,6 +19,7 @@ pirates_treasure_state = 64620
 romeo_juliet_return_tile = 64720
 shield_of_arrav_state = 64630
 witchs_house_state = 64760
+tribal_totem_mansion_state = 64455
 
 [gamevals.varbit]
 romeo_juliet_progress = 64720
@@ -65,7 +66,9 @@ black_knights_progress = 64780
 notarrav_call_wait = 64630
 witchs_house_shed_unlocked = 64760
 witchs_house_progress = 64761
-tribal_totem_progress = 63960
+tribal_totem_progress = 64455
+tribal_totem_door_unlocked = 64456
+tribal_totem_trap_known = 64457
 
 [gamevals.bas]
 waterfall_wading = 1
@@ -144,6 +147,7 @@ druidic_ritual_meats = 64680
 quest_complete_jingle_millis = 64490
 dragon_slayer_wear_locked = 64640
 witchs_house_gloves = 64760
+tribal_totem_guide_pages = 64458
 
 [gamevals.clientscript]
 poh_furniture_creation_entry_old = 7988

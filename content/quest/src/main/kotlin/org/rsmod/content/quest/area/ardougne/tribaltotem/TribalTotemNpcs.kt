@@ -5,15 +5,16 @@ import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onOpNpcU
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.Delivered
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.GpdtEmployee
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.Horacio
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.KangaiMau
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.LabelPlaced
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.Started
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.Swordfish
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.SwordfishReward
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.Totem
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.DELIVERED
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.GPDT_EMPLOYEE
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.HORACIO
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.KANGAI_MAU
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.LABEL_PLACED
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.MANSION_ENTERED
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.STARTED
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.SWORDFISH
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.SWORDFISH_REWARD
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.TOTEM
 import org.rsmod.content.quest.manager.QuestProgressState
 import org.rsmod.content.quest.manager.startQuestPrompt
 import org.rsmod.plugin.scripts.PluginScript
@@ -28,16 +29,16 @@ constructor(private val tribalTotem: TribalTotemQuest, private val objRepo: ObjR
         get() = tribalTotem.quest
 
     override fun ScriptContext.startup() {
-        onOpNpc1(KangaiMau) { startDialogue(it.npc) { kangaiDialogue() } }
-        onOpNpcU(KangaiMau) {
-            if (it.objType.internalName == Totem && tribalTotem.stage(player) in Started..4) {
+        onOpNpc1(KANGAI_MAU) { startDialogue(it.npc) { kangaiDialogue() } }
+        onOpNpcU(KANGAI_MAU) {
+            if (it.objType.isType(TOTEM) && tribalTotem.stage(player) == MANSION_ENTERED) {
                 startDialogue(it.npc) { returnTotem() }
             } else {
                 mes("Nothing interesting happens.")
             }
         }
-        onOpNpc1(Horacio) { startDialogue(it.npc) { horacioDialogue() } }
-        onOpNpc1(GpdtEmployee) { startDialogue(it.npc) { employeeDialogue() } }
+        onOpNpc1(HORACIO) { startDialogue(it.npc) { horacioDialogue() } }
+        onOpNpc1(GPDT_EMPLOYEE) { startDialogue(it.npc) { employeeDialogue() } }
     }
 
     private suspend fun Dialogue.kangaiDialogue() {
@@ -45,6 +46,7 @@ constructor(private val tribalTotem: TribalTotemQuest, private val objRepo: ObjR
             QuestProgressState.NOT_STARTED -> kangaiBeforeQuest()
             QuestProgressState.IN_PROGRESS -> returnTotem()
             QuestProgressState.FINISHED -> {
+                // UNVERIFIED: Post-quest greeting (original port).
                 chatNpc(happy, "Many greetings esteemed thief.")
                 chatPlayer(happy, "Hey.")
             }
@@ -66,7 +68,7 @@ constructor(private val tribalTotem: TribalTotemQuest, private val objRepo: ObjR
             }
             1 -> {
                 chatPlayer(happy, "I'm in search of adventure!")
-                chatNpc(happy, "Adventure is something I may be able to give.")
+                chatNpc(neutral, "Adventure is something I may be able to give.")
                 kangaiTotem()
             }
             else -> {
@@ -98,10 +100,10 @@ constructor(private val tribalTotem: TribalTotemQuest, private val objRepo: ObjR
             "I need someone to go on a mission to the city of Ardougne. There you will find " +
                 "the house of Lord Handelmort. In his house he has our tribal totem.",
         )
-        chatNpc(angry, "We need it back.")
+        chatNpc(neutral, "We need it back.")
         chatPlayer(quiz, "Why does he have it?")
         chatNpc(
-            angry,
+            neutral,
             "Lord Handelmort is an Ardougnese explorer which means he think he have the right " +
                 "to come to my tribal home, steal our stuff and put in his private museum.",
         )
@@ -111,34 +113,54 @@ constructor(private val tribalTotem: TribalTotemQuest, private val objRepo: ObjR
             return
         }
         if (tribalTotem.stage(player) != 0) return
-        quest.setQuestStage(access, Started)
-        chatPlayer(happy, "Ok, I will get it back.")
-        chatNpc(happy, "Best of luck with that adventurer.")
-        chatPlayer(quiz, "How can I find Handelmort's house? Ardougne is a big place...")
+        quest.setQuestStage(access, STARTED)
+        chatPlayer(neutral, "Ok, I will get it back.")
+        chatNpc(neutral, "Best of luck with that adventurer.")
+        chatPlayer(neutral, "How can I find Handelmort's house? Ardougne is a big place...")
         chatNpc(neutral, "I don't know Ardougne. You tell me.")
     }
 
     private suspend fun Dialogue.returnTotem() {
-        chatNpc(quiz, "Have you got our totem back?")
-        if (player.inv.count(Totem) == 0) {
-            chatPlayer(sad, "No, it's not that easy.")
-            chatNpc(angry, "Bah, you no good.")
+        chatNpc(neutral, "Have you got our totem back?")
+        if (!canHandIn()) {
+            missingTotem()
             return
         }
-        chatPlayer(happy, "Yes I have.")
+        chatPlayer(neutral, "Yes I have.")
+        if (!canHandIn()) {
+            missingTotem()
+            return
+        }
         chatNpc(
-            shocked,
+            happy,
             "You have??? Many thanks brave adventurer! Here, have some freshly cooked " +
                 "Karamjan fish, caught specially by my tribe.",
         )
-        objbox(Totem, "You hand over the Tribal Totem.")
-        val stage = tribalTotem.stage(player)
-        if (stage !in Started..4) return
-        if (access.invDel(access.inv, Totem, 1).failure) return
-        access.invAddOrDrop(objRepo, Swordfish, SwordfishReward)
-        quest.completeQuest(access)
+        if (!canHandIn()) {
+            missingTotem()
+            return
+        }
+        mesbox("You hand over the Tribal Totem.")
+        if (tribalTotem.stage(player) != MANSION_ENTERED) return
+        if (access.invDel(access.inv, TOTEM, 1).failure) {
+            missingTotem()
+            return
+        }
+        quest.completeQuest(access) {
+            // UNVERIFIED: Owned floor drop when fish do not fit (existing quest convention).
+            invAddOrDrop(objRepo, SWORDFISH, SWORDFISH_REWARD)
+        }
     }
 
+    private fun Dialogue.canHandIn(): Boolean =
+        tribalTotem.stage(player) == MANSION_ENTERED && player.inv.contains(TOTEM)
+
+    private suspend fun Dialogue.missingTotem() {
+        chatPlayer(sad, "No, it's not that easy.")
+        chatNpc(angry, "Bah, you no good.")
+    }
+
+    // TODO(content): Correct mesanims. The dialogue is from the wiki transcript.
     private suspend fun Dialogue.horacioDialogue() {
         chatNpc(happy, "It's a fine day to be out in the garden isn't it?")
         when (menu2("Yes, it's very nice.", "So... who are you?")) {
@@ -192,9 +214,8 @@ constructor(private val tribalTotem: TribalTotemQuest, private val objRepo: ObjR
     }
 
     private suspend fun Dialogue.employeeDialogue() {
-        chatNpc(happy, "Welcome to GPDT!")
-        val stage = tribalTotem.stage(player)
-        if (stage !in LabelPlaced..4) {
+        chatNpc(neutral, "Welcome to GPDT!")
+        if (tribalTotem.stage(player) != LABEL_PLACED) {
             chatPlayer(happy, "Thank you very much.")
             return
         }
@@ -206,10 +227,9 @@ constructor(private val tribalTotem: TribalTotemQuest, private val objRepo: ObjR
         ) {
             0 -> {
                 chatPlayer(quiz, "So, when are you going to deliver this crate?")
+                if (tribalTotem.stage(player) != LABEL_PLACED) return
+                quest.setQuestStage(access, DELIVERED)
                 chatNpc(neutral, "Well... I guess we could do it now...")
-                if (tribalTotem.stage(player) == LabelPlaced) {
-                    quest.setQuestStage(access, Delivered)
-                }
             }
             else -> {
                 chatPlayer(happy, "Thank you, it's interesting in here.")

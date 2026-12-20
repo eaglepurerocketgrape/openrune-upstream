@@ -2,82 +2,79 @@ package org.rsmod.content.quest.area.ardougne.tribaltotem
 
 import jakarta.inject.Inject
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.script.onIfModalButton
 import org.rsmod.api.script.onOpLoc1
-import org.rsmod.content.quest.area.ardougne.QuestDoors
-import org.rsmod.game.entity.Player
+import org.rsmod.content.quest.util.swingThrough
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-/**
- * The combination door to the stairs. Jagex's `rd_combolock` interface has no clientscript, so the
- * server drives the four letter wheels. Their positions persist in `totemquest_combodoor_code*`,
- * and the door is unlocked for as long as they spell [Code].
- */
-class HandelmortDoor @Inject constructor(private val doors: QuestDoors) : PluginScript() {
-
+class HandelmortDoor @Inject constructor(private val locRepo: LocRepository) : PluginScript() {
     override fun ScriptContext.startup() {
-        onOpLoc1(Door) {
-            if (player.unlocked()) {
-                doors.open(this, it.loc, OpenedDoor)
+        onOpLoc1("loc.tribaltotemdoor") {
+            if (coords.z > it.loc.coords.z) {
+                swingThrough(locRepo, it.loc, OPEN_LEAF, "synth.door_open")
+            } else {
+                arriveDelay()
+                mes("This door is securely locked.")
+            }
+        }
+        onOpLoc1("loc.combodoor") {
+            if (player.vars[UNLOCKED] != 0) {
+                swingThrough(locRepo, it.loc, OPEN_LEAF, "synth.door_open")
             } else {
                 openLock()
             }
         }
-        for (dial in Dials) {
+        for (dial in DIALS) {
             onIfModalButton(dial.left) { turn(dial, -1) }
             onIfModalButton(dial.right) { turn(dial, 1) }
         }
-        onIfModalButton(Enter) { enter() }
+        onIfModalButton("component.tribal_door:tribalenter") { enter() }
+        onIfModalButton("component.tribal_door:close") { ifCloseSub(INTERFACE) }
     }
 
     private suspend fun ProtectedAccess.openLock() {
         arriveDelay()
-        ifOpenMainModal(Interface)
-        for (dial in Dials) {
-            showDial(dial)
+        for (dial in DIALS) {
+            if (player.vars[dial.varbit] == 0) vars[dial.varbit] = 1
         }
+        ifOpenMainModal(INTERFACE)
     }
 
     private fun ProtectedAccess.turn(dial: Dial, step: Int) {
-        val position = Math.floorMod(player.vars[dial.varbit] + step, Letters)
-        vars[dial.varbit] = position
-        showDial(dial)
-    }
-
-    private fun ProtectedAccess.showDial(dial: Dial) {
-        ifSetText(dial.text, letter(player.vars[dial.varbit]).toString())
+        val next = player.vars[dial.varbit] + step
+        vars[dial.varbit] = next
+        when (next) {
+            0 -> vars[dial.varbit] = LETTERS
+            LETTERS + 1 -> vars[dial.varbit] = 1
+        }
     }
 
     private fun ProtectedAccess.enter() {
-        if (!player.unlocked()) {
+        if (DIALS.indices.any { player.vars[DIALS[it].varbit] != CODE[it] - 'A' + 1 }) {
             mes("This combination is incorrect.")
             return
         }
+        vars[UNLOCKED] = 1
+        ifCloseSub(INTERFACE)
         mes("The combination seems correct!")
-        ifCloseSub(Interface)
     }
 
-    private fun Player.unlocked(): Boolean =
-        Dials.withIndex().all { (index, dial) -> letter(vars[dial.varbit]) == Code[index] }
+    private class Dial(val varbit: String, val left: String, val right: String)
 
-    private fun letter(position: Int): Char = 'A' + Math.floorMod(position, Letters)
-
-    private class Dial(letter: String, index: Int) {
-        val text = "component.rd_combolock:rd$letter"
-        val left = "component.rd_combolock:rd${letter}_left"
-        val right = "component.rd_combolock:rd${letter}_right"
-        val varbit = "varbit.totemquest_combodoor_code$index"
-    }
-
-    companion object {
-        const val Door = "loc.combodoor"
-        const val OpenedDoor = "loc.poshdooropen"
-        const val Interface = "interface.rd_combolock"
-        const val Enter = "component.rd_combolock:rdenter"
-        const val Code = "KURT"
-
-        private const val Letters = 26
-        private val Dials = listOf(Dial("a", 1), Dial("b", 2), Dial("c", 3), Dial("d", 4))
+    private companion object {
+        const val INTERFACE = "interface.tribal_door"
+        const val UNLOCKED = "varbit.tribal_totem_door_unlocked"
+        const val OPEN_LEAF = "loc.inactiveposhdoor"
+        const val CODE = "KURT"
+        const val LETTERS = 26
+        val DIALS =
+            listOf(
+                Dial("varbit.totemquest_combodoor_code1", "component.tribal_door:tribala_left", "component.tribal_door:tribala_right"),
+                Dial("varbit.totemquest_combodoor_code2", "component.tribal_door:tribalb_left", "component.tribal_door:tribalb_right"),
+                Dial("varbit.totemquest_combodoor_code3", "component.tribal_door:tribalc_left", "component.tribal_door:tribalc_right"),
+                Dial("varbit.totemquest_combodoor_code4", "component.tribal_door:tribald_left", "component.tribal_door:tribald_right"),
+            )
     }
 }

@@ -1,70 +1,65 @@
 package org.rsmod.content.quest.area.ardougne.tribaltotem
 
 import jakarta.inject.Inject
+import org.rsmod.api.player.output.spam
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.repo.loc.LocRepository
-import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpLoc2
 import org.rsmod.api.script.onOpLocU
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.AddressLabel
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.Delivered
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.LabelPlaced
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.SewerLanding
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.StairsTop
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.Started
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.Totem
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.TrapFound
-import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.TrapThievingLevel
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.ADDRESS_LABEL
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.LABEL_PLACED
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.MANSION_ENTERED
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.SEWER_LANDING
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.STAIRS_TOP
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.STARTED
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.TOTEM
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.TRAP_KNOWN
+import org.rsmod.content.quest.area.ardougne.tribaltotem.TribalTotemQuest.Companion.TRAP_THIEVING_LEVEL
+import org.rsmod.game.inv.isType
 import org.rsmod.game.loc.BoundLocInfo
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
-/**
- * The scenery of the quest: the two crates at the GPDT depot, the mansion's locked front door,
- * the trapped stairs and the chest with the totem. The combination door lives in
- * [HandelmortDoor].
- */
 class TribalTotemLocs
 @Inject
-constructor(
-    private val tribalTotem: TribalTotemQuest,
-    private val locRepo: LocRepository,
-    private val objRepo: ObjRepository,
-) : PluginScript() {
+constructor(private val tribalTotem: TribalTotemQuest, private val locRepo: LocRepository) :
+    PluginScript() {
 
     private val quest
         get() = tribalTotem.quest
 
     override fun ScriptContext.startup() {
-        onOpLoc2(LabelCrate) { investigateLabelCrate() }
-        onOpLoc2(BlockCrate) { investigateBlockCrate() }
-        onOpLocU(BlockCrate, AddressLabel) { replaceLabel() }
-        onOpLocU(BlockCrate) { mes("Nothing interesting happens.") }
+        onOpLoc2(LABEL_CRATE) { investigateLabelCrate() }
+        onOpLoc2(BLOCK_CRATE) { investigateBlockCrate() }
+        onOpLocU(BLOCK_CRATE, ADDRESS_LABEL) { replaceLabel(it.invSlot) }
+        onOpLocU(BLOCK_CRATE) { mes("Nothing interesting happens.") }
 
-        onOpLoc1(FrontDoor) { mes("This door is securely locked.") }
+        onOpLoc1(STAIRS) { climbStairs() }
+        onOpLoc2(STAIRS) { investigateStairs() }
 
-        onOpLoc1(Stairs) { climbStairs() }
-        onOpLoc2(Stairs) { investigateStairs() }
-
-        onOpLoc1(ClosedChest) { openChest(it.loc) }
-        onOpLoc1(OpenChest) { searchChest() }
-        onOpLoc2(OpenChest) { closeChest(it.loc) }
+        onOpLoc1(CLOSED_CHEST) { openChest(it.loc) }
+        onOpLoc1(OPEN_CHEST) { searchChest(it.loc) }
+        onOpLoc2(OPEN_CHEST) { closeChest(it.loc) }
     }
 
     private suspend fun ProtectedAccess.investigateLabelCrate() {
         arriveDelay()
         val stage = tribalTotem.stage(player)
-        val hasLabel = inv.contains(AddressLabel)
+        val hasLabel = inv.contains(ADDRESS_LABEL)
         when {
-            stage == Started && !hasLabel -> {
-                invAddOrDrop(objRepo, AddressLabel)
+            stage == STARTED && !hasLabel -> {
+                if (invAdd(inv, ADDRESS_LABEL).failure) {
+                    // UNVERIFIED: No-room message (existing inventory convention).
+                    mes("You don't have enough inventory space.")
+                    return
+                }
                 mesbox(
-                    "There is a label on this crate. It says: $LabelText You carefully peel it " +
+                    "There is a label on this crate. It says: $LABEL_TEXT You carefully peel it " +
                         "off and take it."
                 )
             }
-            stage == 0 -> mesbox("There is a label on this crate. It says: $LabelText")
+            stage == 0 -> mesbox("There is a label on this crate. It says: $LABEL_TEXT")
             else ->
                 mesbox("You can see the gluey outline from where you peeled the address label off.")
         }
@@ -73,7 +68,7 @@ constructor(
     private suspend fun ProtectedAccess.investigateBlockCrate() {
         arriveDelay()
         mesbox("There is a label on this crate. It says;")
-        if (tribalTotem.stage(player) < LabelPlaced) {
+        if (tribalTotem.stage(player) < LABEL_PLACED) {
             mesbox(
                 "Senior Patents Clerk, Chamber of Invention, The Wizards' Tower, Misthalin. " +
                     "The crate is securely fastened shut and ready for delivery."
@@ -83,47 +78,47 @@ constructor(
         }
     }
 
-    private suspend fun ProtectedAccess.replaceLabel() {
+    private suspend fun ProtectedAccess.replaceLabel(slot: Int) {
         arriveDelay()
         val stage = tribalTotem.stage(player)
-        if (stage >= LabelPlaced) {
-            mes("You have already replaced the delivery address label.")
+        if (stage >= LABEL_PLACED) {
+            mesbox("You have already replaced the delivery address label.")
             return
         }
-        if (stage != Started || invDel(inv, AddressLabel).failure) {
-            mes("Nothing interesting happens.")
-            return
-        }
-        quest.setQuestStage(this, LabelPlaced)
+        val label = inv[slot] ?: return
+        if (stage != STARTED || !label.isType(ADDRESS_LABEL)) return
         mesbox(
             "You carefully place the delivery address label over the existing label, covering " +
                 "it completely."
         )
-        startDialogue { chatPlayer(neutral, "Now I just need someone to deliver it for me.") }
+        if (tribalTotem.stage(player) != STARTED || invDel(inv, ADDRESS_LABEL, slot = slot).failure) {
+            return
+        }
+        quest.setQuestStage(this, LABEL_PLACED)
+        startDialogue { chatPlayer(happy, "Now I just need someone to deliver it for me.") }
     }
 
     private suspend fun ProtectedAccess.climbStairs() {
         arriveDelay()
-        if (tribalTotem.stage(player) < TrapFound) {
+        if (player.vars[TRAP_KNOWN] == 0) {
             mes("As you climb the stairs you hear a click...")
+            // UNVERIFIED: Trap fall delay and presentation (wiki description).
             delay(2)
+            telejump(SEWER_LANDING)
             mes("You have fallen through a trap!")
-            telejump(SewerLanding)
             return
         }
-        mes("You climb the stairs.")
-        telejump(StairsTop)
+        mes("You climb up the stairs.")
+        telejump(STAIRS_TOP)
     }
 
     private suspend fun ProtectedAccess.investigateStairs() {
         arriveDelay()
-        if (stat("stat.thieving") < TrapThievingLevel) {
+        if (stat("stat.thieving") < TRAP_THIEVING_LEVEL) {
             mes("You don't find anything interesting.")
             return
         }
-        if (tribalTotem.stage(player) == Delivered) {
-            quest.setQuestStage(this, TrapFound)
-        }
+        vars[TRAP_KNOWN] = 1
         mesbox(
             "Your trained senses as a thief enable you to see that there is a trap in these " +
                 "stairs. You make a note of its location for future reference when using " +
@@ -133,37 +128,51 @@ constructor(
 
     private suspend fun ProtectedAccess.openChest(chest: BoundLocInfo) {
         arriveDelay()
-        locRepo.del(chest, ChestTicks)
-        locRepo.add(chest.coords, OpenChest, ChestTicks, chest.angle, chest.shape)
-        mes("You open the chest.")
+        if (!locRepo.findLoc(chest.coords, CLOSED_CHEST)) return
+        soundSynth("synth.chest_open")
+        player.spam("You open the chest.")
+        locRepo.change(chest, OPEN_CHEST, CHEST_TICKS)
     }
 
     private suspend fun ProtectedAccess.closeChest(chest: BoundLocInfo) {
         arriveDelay()
-        locRepo.del(chest, ChestTicks)
-        locRepo.add(chest.coords, ClosedChest, ChestTicks, chest.angle, chest.shape)
+        if (locRepo.findLoc(chest.coords, OPEN_CHEST)) shutChest(chest)
     }
 
-    private suspend fun ProtectedAccess.searchChest() {
+    private fun ProtectedAccess.shutChest(chest: BoundLocInfo) {
+        soundSynth("synth.chest_close")
+        locRepo.change(chest, CLOSED_CHEST, CHEST_TICKS)
+    }
+
+    private suspend fun ProtectedAccess.searchChest(chest: BoundLocInfo) {
         arriveDelay()
-        val inProgress = quest.isQuestInProgress(player)
-        if (!inProgress || inv.contains(Totem)) {
+        if (!locRepo.findLoc(chest.coords, OPEN_CHEST)) return
+        if (tribalTotem.stage(player) != MANSION_ENTERED || inv.contains(TOTEM)) {
             mes("The chest is empty.")
             return
         }
-        invAddOrDrop(objRepo, Totem)
-        mesbox("Inside the chest you find the tribal totem.")
+        if (invAdd(inv, TOTEM).failure) {
+            // UNVERIFIED: No-room message (existing inventory convention).
+            mes("You don't have enough inventory space.")
+            return
+        }
+        soundSynth("synth.chest_close")
+        delay(1)
+        if (locRepo.findLoc(chest.coords, OPEN_CHEST)) {
+            locRepo.change(chest, CLOSED_CHEST, CHEST_TICKS)
+        }
+        objbox(TOTEM, "Inside the chest you find the tribal totem.")
     }
 
     private companion object {
-        const val LabelCrate = "loc.horncrate"
-        const val BlockCrate = "loc.teleportcrate"
-        const val FrontDoor = "loc.tribaltotemdoor"
-        const val Stairs = "loc.totemtrapstairs"
-        const val ClosedChest = "loc.totemshutchest"
-        const val OpenChest = "loc.totemopenchest"
+        const val LABEL_CRATE = "loc.horncrate"
+        const val BLOCK_CRATE = "loc.teleportcrate"
+        const val STAIRS = "loc.totemtrapstairs"
+        const val CLOSED_CHEST = "loc.totemshutchest"
+        const val OPEN_CHEST = "loc.totemopenchest"
 
-        const val ChestTicks = 100
-        const val LabelText = "<col=0000ff>Lord Handelmort, Handelmort Mansion, Ardougne</col>"
+        // UNVERIFIED: Chest auto-close duration (existing chest convention).
+        const val CHEST_TICKS = 100
+        const val LABEL_TEXT = "<col=0000ff>Lord Handelmort, Handelmort Mansion, Ardougne</col>"
     }
 }

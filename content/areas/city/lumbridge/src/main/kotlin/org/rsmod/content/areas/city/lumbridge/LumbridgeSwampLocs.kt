@@ -13,6 +13,7 @@ import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.script.onIfModalButton
 import org.rsmod.api.script.onOpLoc1
+import org.rsmod.api.script.onOpLocU
 import org.rsmod.api.script.onPlayerSoftTimer
 import org.rsmod.content.travel.maptransports.MapTransportTable
 import org.rsmod.content.travel.maptransports.MapTransports

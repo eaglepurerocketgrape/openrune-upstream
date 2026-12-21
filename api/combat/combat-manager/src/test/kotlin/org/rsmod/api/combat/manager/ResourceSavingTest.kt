@@ -3,7 +3,6 @@
 package org.rsmod.api.combat.manager
 
 import dev.openrune.ServerCacheManager
-import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.InventoryServerType
 import dev.openrune.types.ItemServerType
@@ -27,7 +26,10 @@ import org.junit.jupiter.api.parallel.ResourceLock
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.rsmod.annotations.InternalApi
+import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.combat.commons.magic.MagicSpell
+import org.rsmod.api.combat.commons.magic.MagicSpellType
+import org.rsmod.api.combat.commons.magic.Spellbook
 import org.rsmod.api.config.refs.BaseParams
 import org.rsmod.api.inv.storage.PlayerItemStorage
 import org.rsmod.api.invtx.InvTransactionsScript
@@ -144,6 +146,53 @@ class ResourceSavingTest {
         assertEquals(MagicRuneManager.CastResult.Success.Consumed(false), result)
         assertEquals(3, f.invCount(f.air))
         assertEquals(4, f.invCount(f.mind))
+    }
+
+    @Test
+    fun `Ice Barrage spends one sack per cast until the stack is empty`() {
+        val f = Fixture()
+        val spell = f.iceBarrage()
+        val sack = item("obj.blighted_sack_icebarrage")
+        f.inv(0, sack, 2)
+
+        assertEquals(MagicRuneManager.CastResult.Success.Consumed(false), f.attemptCast(spell))
+        assertEquals(1, f.invCount(sack))
+        assertEquals(MagicRuneManager.CastResult.Success.Consumed(false), f.attemptCast(spell))
+        assertEquals(0, f.invCount(sack))
+        assertEquals(MagicRuneManager.CastResult.Failure.MissingObjRequirements, f.attemptCast(spell))
+        val spend = ResourceSpend(ResourceKind.Rune, sack, 1, false)
+        assertEquals(listOf(listOf(spend), listOf(spend)), f.spellSpends.map { it.runes })
+    }
+
+    @Test
+    fun `Ice Barrage outside the Wilderness rejects sacks even before the area bit clears`() {
+        val f = Fixture()
+        val spell = f.iceBarrage()
+        val sack = item("obj.blighted_sack_icebarrage")
+        f.inv(0, sack, 2)
+        f.player.coords = CoordGrid(3093, 3493, 0)
+
+        assertEquals(MagicRuneManager.CastResult.Failure.MissingObjRequirements, f.attemptCast(spell))
+        assertEquals(2, f.invCount(sack))
+        assertTrue(f.spellSpends.isEmpty())
+
+        spell.objReqs.forEachIndexed { index, req -> f.inv(index + 1, req.obj, req.count) }
+
+        assertEquals(MagicRuneManager.CastResult.Success.Consumed(false), f.attemptCast(spell))
+        assertEquals(2, f.invCount(sack))
+        assertTrue(spell.objReqs.all { f.invCount(it.obj) == 0 })
+    }
+
+    @Test
+    fun `Ice Barrage aborts if the last sack is removed before payment`() {
+        val f = Fixture()
+        val spell = f.iceBarrage()
+        val sack = item("obj.blighted_sack_icebarrage")
+        f.inv(0, sack, 1)
+        f.onSpellPrepare { player.inv[0] = null }
+
+        assertEquals(MagicRuneManager.CastResult.Failure.NotEnoughInvObj, f.attemptCast(spell))
+        assertTrue(f.spellSpends.isEmpty())
     }
 
     @Test
@@ -313,20 +362,27 @@ class ResourceSavingTest {
         assertEquals(0, f.invCount(f.mind))
     }
 
-    @Test
-    fun `Fire Strike with a fire staff spends Sunfire from the pouch`() {
+    @ParameterizedTest
+    @CsvSource("0, 3, true", "1, 2, true", "1, 1, false")
+    fun `Fire Strike uses pouch Sunfire only when the total covers the cost`(
+        inventoryCount: Int,
+        pouchCount: Int,
+        usedSunfire: Boolean,
+    ) {
         val f = Fixture()
         val sunfire = item("obj.sunfirerune")
         f.equipFireStaff()
         f.inv(0, f.air, 2)
         f.inv(1, f.mind, 1)
         f.inv(2, item("obj.bh_rune_pouch"), 1)
-        f.pouch(sunfire, 3)
+        if (inventoryCount > 0) f.inv(3, sunfire, inventoryCount)
+        f.pouch(sunfire, pouchCount)
 
         val result = f.cast(f.fireStrike())
 
-        assertEquals(MagicRuneManager.CastResult.Success.Consumed(true), result)
-        assertEquals(0, f.pouchCount())
+        assertEquals(MagicRuneManager.CastResult.Success.Consumed(usedSunfire), result)
+        assertEquals(if (usedSunfire) 0 else inventoryCount, f.invCount(sunfire))
+        assertEquals(if (usedSunfire) 0 else pouchCount, f.pouchCount())
         assertEquals(0, f.invCount(f.air))
         assertEquals(0, f.invCount(f.mind))
     }
@@ -608,6 +664,7 @@ class ResourceSavingTest {
         private val runeSubs = RuneSubstituteRepository().also {
             with(RuneSubstituteScript(it)) { scriptContext.startup() }
         }
+        private val areas = mockk<AreaChecker>(relaxed = true)
         private val runes =
             spyk(
                 MagicRuneManager(
@@ -620,6 +677,7 @@ class ResourceSavingTest {
                     emptySet(),
                     events,
                     random,
+                    areas,
                 )
             )
 
@@ -664,6 +722,33 @@ class ResourceSavingTest {
             lastSpell = spell.obj
             every { runes.validateSpell(player, spell) } returns runeSets.toList()
             return runes.delReqs(player, spell)
+        }
+
+        fun attemptCast(spell: MagicSpell) = runes.attemptCast(player, spell)
+
+        fun iceBarrage(): MagicSpell {
+            val obj = item("obj.94_ice_barrage")
+            val wilderness = CoordGrid(3093, 3540, 0)
+            every { areas.inArea("area.wilderness", wilderness) } returns true
+            player.coords = wilderness
+            player.statMap.setCurrentLevel("stat.magic", 94)
+            VarPlayerIntMapSetter.set(player, "varbit.spellbook", Spellbook.Ancients.varValue)
+            VarPlayerIntMapSetter.set(player, "varbit.blighted_items_allowed", 1)
+            return MagicSpell(
+                obj = obj,
+                name = obj.param(BaseParams.spell_name),
+                component = obj.param(BaseParams.spell_button),
+                spellbook = Spellbook.Ancients,
+                type = MagicSpellType.Combat,
+                maxHit = obj.param(BaseParams.spell_maxhit),
+                levelReq = obj.param(BaseParams.spell_levelreq),
+                castXp = obj.param(BaseParams.spell_castxp) / 10.0,
+                objReqs = listOf(
+                    MagicSpell.ObjRequirement(item("obj.deathrune"), 4, null),
+                    MagicSpell.ObjRequirement(item("obj.bloodrune"), 2, null),
+                    MagicSpell.ObjRequirement(item("obj.waterrune"), 6, null),
+                ),
+            )
         }
 
         fun waterWave(): MagicSpell {
@@ -767,7 +852,7 @@ class ResourceSavingTest {
         private val RESTORED = mutableListOf<() -> Unit>()
 
         private fun item(symbol: String): ItemServerType =
-            ServerCacheManager.getItem(symbol.asRSCM(RSCMType.OBJ))!!
+            ServerCacheManager.getItem(symbol)!!
 
         @OptIn(InternalApi::class)
         @JvmStatic

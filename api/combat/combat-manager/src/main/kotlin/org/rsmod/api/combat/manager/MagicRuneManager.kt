@@ -1,12 +1,12 @@
 package org.rsmod.api.combat.manager
 
 import dev.openrune.ServerCacheManager
-import dev.openrune.rscm.RSCM.asRSCM
-import dev.openrune.rscm.RSCMType
 import dev.openrune.types.ItemServerType
 import jakarta.inject.Inject
 import kotlin.collections.any
 import kotlin.contracts.contract
+import org.rsmod.api.area.checker.AreaChecker
+import org.rsmod.api.area.checker.BlightedSupplyAreas
 import org.rsmod.api.combat.commons.magic.MagicSpell
 import org.rsmod.api.combat.commons.magic.MagicSpellChecks
 import org.rsmod.api.combat.commons.magic.SpellQuestRequirement
@@ -51,6 +51,7 @@ constructor(
     private val questRequirements: Set<SpellQuestRequirement>,
     private val eventBus: EventBus,
     private val random: GameRandom,
+    private val areaChecker: AreaChecker,
 ) {
     private val Player.spellbook by enumVarBit<Spellbook>("varbit.spellbook")
 
@@ -191,7 +192,7 @@ constructor(
             val (type, slot, required) = source
             val invObj = player.inv[slot]
             if (!invObj.isType(type)) {
-                continue
+                return CastResult.Failure.NotEnoughInvObj
             }
             consume += invObj.copy(count = required)
         }
@@ -286,7 +287,6 @@ constructor(
         MagicRunes.validateRunePack(
             player = player,
             spell = spell,
-            useFakeRunes = player.useFakeRunes(),
             allowBlighted = player.allowBlighted(),
         )
 
@@ -337,15 +337,14 @@ constructor(
     }
 
     private fun runeType(obj: String): ItemServerType? =
-        ServerCacheManager.getItem(obj.asRSCM(RSCMType.OBJ))
+        ServerCacheManager.getItem(obj)
 
     private fun Player.useFakeRunes(): Boolean {
         return vars["varbit.barbassault_areaexit_pending"] == 1 || vars["varbit.br_ingame"] == 1
     }
 
-    private fun Player.allowBlighted(): Boolean {
-        return vars["varbit.blighted_items_allowed"] == 1
-    }
+    private fun Player.allowBlighted(): Boolean =
+        vars["varbit.blighted_items_allowed"] == 1 && BlightedSupplyAreas.contains(areaChecker, coords)
 
     private fun Player.nearFountainOfRune(): Boolean {
         return vars["varbit.fountain_of_rune_active"] == 1

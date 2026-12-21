@@ -1,6 +1,7 @@
 package org.rsmod.content.areas.city.lumbridge
 
 import jakarta.inject.Inject
+import org.rsmod.api.config.constants
 import org.rsmod.api.enums.NamedEnums.swamp_cave_light_strengths
 import org.rsmod.api.player.cinematic.Cinematic
 import org.rsmod.api.player.cinematic.MinimapState
@@ -27,6 +28,7 @@ import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 private var Player.darkness by intVarBit("varbit.darkness_level")
+private var Player.hasSwampCaveRope by boolVarBit("varbit.swamp_caves_roped_entrance")
 private var Player.enteredGoblinCaves by boolVarBit("varbit.entered_goblin_caves")
 private val Player.eternalSwampLight by boolVarBit("varbit.my2arm_fire_lumb")
 
@@ -42,6 +44,7 @@ class LumbridgeSwampLocs @Inject constructor(
 
     override fun ScriptContext.startup() {
         onOpLoc1(CAVE_ENTRANCE) { enterCave() }
+        onOpLocU(CAVE_ENTRANCE, ROPE) { attachRope(it.invSlot) }
         onIfModalButton("component.cws_warning_13:warn1") {
             ifClose()
             descend()
@@ -73,6 +76,11 @@ class LumbridgeSwampLocs @Inject constructor(
 
     private suspend fun ProtectedAccess.enterCave() {
         arriveDelay()
+        if (!player.hasSwampCaveRope) {
+            // UNVERIFIED: first climb refusal text and channel (wiki description).
+            mes("You need to tie a rope to the hole before climbing down.")
+            return
+        }
         if (inv.count(TINDERBOX) > 0) {
             descend()
             return
@@ -86,6 +94,20 @@ class LumbridgeSwampLocs @Inject constructor(
                     "you want to go down?",
             )
         }
+    }
+
+    private suspend fun ProtectedAccess.attachRope(slot: Int) {
+        arriveDelay()
+        if (player.hasSwampCaveRope) {
+            // UNVERIFIED: response to using another rope (default item-on-loc response).
+            mes(constants.dm_default, ChatType.Engine)
+            return
+        }
+        if (!invDel(inv, ROPE, slot = slot).success) return
+        player.hasSwampCaveRope = true
+        anim("seq.human_pickupfloor")
+        soundSynth("synth.bane_attach_rope")
+        objbox(ROPE, "You tie the rope to the top of the hole and throw it<br>down.")
     }
 
     private suspend fun ProtectedAccess.descend() {
@@ -159,6 +181,7 @@ class LumbridgeSwampLocs @Inject constructor(
 
     private companion object {
         const val CAVE_ENTRANCE = "loc.goblin_cave_entrance"
+        const val ROPE = "obj.rope"
         const val WARNING = "interface.cws_warning_13"
         const val INSECT_TIMER = "timer.swamp_cave_insects"
         const val INSECT_WARNING_TICKS = 16

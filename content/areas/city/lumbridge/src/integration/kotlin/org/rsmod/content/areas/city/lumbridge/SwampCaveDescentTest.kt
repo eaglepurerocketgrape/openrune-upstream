@@ -21,6 +21,7 @@ import org.rsmod.map.CoordGrid
 private val Player.darkness by intVarBit("varbit.darkness_level")
 private val Player.minimapState by intVarBit("varbit.minimap_state")
 private val Player.enteredCaves by boolVarBit("varbit.entered_goblin_caves")
+private var Player.entranceRoped by boolVarBit("varbit.swamp_caves_roped_entrance")
 private var Player.eternalLight by boolVarBit("varbit.my2arm_fire_lumb")
 
 @OptIn(UncheckedType::class)
@@ -28,7 +29,7 @@ class SwampCaveDescentTest {
     @Test
     fun GameTestState.`north and east land at their own tiles and candles stack`() =
         runGameTest(LumbridgeSwampLocs::class) {
-            val hole = placeMapLoc(HOLE, ENTRANCE)
+            val hole = placeRopedHole()
             val rope = placeMapLoc(ROPE, "loc.swamp_cave_climbing_rope")
             player.fillInv()
             player.inv[0] = item("obj.tinderbox")
@@ -66,7 +67,7 @@ class SwampCaveDescentTest {
     @Test
     fun GameTestState.`dark warning can be cancelled before entering in full darkness`() =
         runGameTest(LumbridgeSwampLocs::class) {
-            val hole = placeMapLoc(HOLE, ENTRANCE)
+            val hole = placeRopedHole()
             val west = CoordGrid(3168, 3172)
             player.placeAt(west)
             player.inv[0] = item("obj.bullseye_lantern_unlit")
@@ -95,7 +96,7 @@ class SwampCaveDescentTest {
     @Test
     fun GameTestState.`worn and carried light reach full brightness without an overlay`() =
         runGameTest(LumbridgeSwampLocs::class) {
-            val hole = placeMapLoc(HOLE, ENTRANCE)
+            val hole = placeRopedHole()
             player.placeAt(CoordGrid(3169, 3171))
             player.worn[SHIELD_SLOT] = item("obj.wint_torch_offhand")
             player.inv[0] = item("obj.tinderbox")
@@ -110,7 +111,7 @@ class SwampCaveDescentTest {
     @Test
     fun GameTestState.`the approach finishes before the direct descent`() =
         runGameTest(LumbridgeSwampLocs::class) {
-            val hole = placeMapLoc(HOLE, ENTRANCE)
+            val hole = placeRopedHole()
             val north = CoordGrid(3169, 3173)
             player.placeAt(north.translateZ(1))
             player.inv[0] = item("obj.tinderbox")
@@ -129,7 +130,7 @@ class SwampCaveDescentTest {
     @Test
     fun GameTestState.`a lit eternal fire removes darkness without an item`() =
         runGameTest(LumbridgeSwampLocs::class) {
-            val hole = placeMapLoc(HOLE, ENTRANCE)
+            val hole = placeRopedHole()
             player.placeAt(CoordGrid(3168, 3172))
             player.eternalLight = true
             player.inv[0] = item("obj.tinderbox")
@@ -138,6 +139,9 @@ class SwampCaveDescentTest {
             assertCaveView(0, null)
             assertTrue(player.enteredCaves)
         }
+
+    private fun GameTestScope.placeRopedHole() =
+        placeMapLoc(HOLE, ENTRANCE).also { player.entranceRoped = true }
 
     private fun GameTestScope.assertCaveView(darkness: Int, overlay: String?) {
         assertEquals(darkness, player.darkness)

@@ -1,8 +1,6 @@
 package org.rsmod.content.quest.area.varrock.demonslayer
 
 import dev.openrune.ServerCacheManager
-import dev.openrune.rscm.RSCM.asRSCM
-import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import org.rsmod.api.death.NpcAttackValidateHook
 import org.rsmod.api.death.NpcAttackValidateResult
@@ -287,7 +285,7 @@ constructor(
         session.banishing = true
         try {
             faceSquare(weakened.coords)
-            startDialogue { chatPlayer(quiz, "Now what was that incantation again?") }
+            startDialogue { chatPlayer(angry, "Now what was that incantation again?") }
             val expected = DemonSlayerQuest.INCANTATION_VARBITS.map { player.vars[it] }
             val chosen = mutableListOf<Int>()
             for (slot in expected.indices) {
@@ -390,7 +388,7 @@ constructor(
         val DENATH_ESCAPE = CoordGrid(3236, 3368, 0)
         val DELRITH_STAND = CoordGrid(3227, 3367, 0)
 
-        fun npcType(name: String) = checkNotNull(ServerCacheManager.getNpc(name.asRSCM(RSCMType.NPC)))
+        fun npcType(name: String) = checkNotNull(ServerCacheManager.getNpc(name))
     }
 }
 

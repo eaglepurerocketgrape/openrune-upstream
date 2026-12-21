@@ -50,8 +50,36 @@ class BoatRouteScript : PluginScript() {
             return
         }
         val route = if (open.size == 1) open.single() else choose(open) ?: return
+        if (actionDelay > mapClock) {
+            return
+        }
+        var fare = route.fare
+        if (fare > 0) {
+            if (worn.count("obj.ring_of_charos_unlocked") > 0) {
+                fare = 0
+            } else if (route.karamjaGlovesDiscount && hasKaramjaGloves()) {
+                fare /= 2
+            }
+        }
+        if (inv.count("obj.coins") < fare) {
+            mes("You do not have enough coins to pay passage, you need $fare.")
+            return
+        }
+        if (fare > 0) {
+            if (!invDel(inv, "obj.coins", fare, ignoreVirtualStorage = true).success) {
+                return
+            }
+            vars["varp.tracking_coins_lost"] += fare
+            mes("You pay the boarding charge of $fare coins.")
+        }
         ride(route.destination(), DEPART_MESSAGE)
     }
+
+    private fun ProtectedAccess.hasKaramjaGloves(): Boolean =
+        worn.count("obj.atjun_gloves_easy") > 0 ||
+            worn.count("obj.atjun_gloves_med") > 0 ||
+            worn.count("obj.atjun_gloves_hard") > 0 ||
+            worn.count("obj.atjun_gloves_elite") > 0
 
     private fun TeleportRouteRow.destination(): TeleportDestination =
         TeleportDestination(name, destination, wilderness = false, quests = listOfNotNull(quests))

@@ -10,6 +10,15 @@ touching.
 - First-time setup: `gradlew install`
 - Run the server: `gradlew run` (delegates to `:server:app:run`, main class
   `org.rsmod.server.app.GameServerKt`). Success prints "OpenRune Server Successfully initialized".
+- Stopping it: `gradlew run` forks the server as a grandchild of the Gradle daemon, so cancelling
+  the build (an IDE's Stop button) reaches it as `Process.destroy()` — `TerminateProcess` on
+  Windows. **No JVM shutdown hooks run**, so players are not saved and the embedded postmaster is
+  left orphaned holding `.data/postgres` until the next boot reuses it. Use a direct-JVM run
+  configuration (`Game Server (graceful stop)`, main class above, working dir = repo root) when
+  the orderly path matters; Stop then sends Ctrl+C and `GameBootstrap` stops services in order
+  before Central and PostgreSQL. A leftover postmaster is survivable — boot reuses it — but can be
+  cleared with `pg_ctl -D .data/postgres -m fast stop` (binaries under `%TEMP%/embedded-pg/PG-*/bin`);
+  a clean stop removes `postmaster.pid`.
 - Tests: JUnit 5, parallel by default. Run with `gradlew test` or per-module.
 - Cache tasks (or-cache module): `buildCache`, `freshCache`, `cleanCs2`,
   `mergePluginGamevals`, `dumpLocs`, `dumpSeqs`. Cache data comes from OpenRS2 `.data/`.
@@ -81,6 +90,41 @@ else. Reach for it last, not first:
 - Only use `AttributeKey`/attrs when the data can't be represented as a varbit/varp
   (e.g. complex objects, non-serializable runtime-only references) — not as a
   shortcut to avoid registering a varbit/varp.
+
+## Never hold a Player or Npc in a long-lived collection
+
+`private val applicants = mutableListOf<Player>()` on a `@Singleton` or `object` is
+a memory leak waiting for one missed removal. Nothing fails when it happens — the
+entity just stays alive after logout or despawn and the heap grows — which makes it
+one of the worst classes of bug to track down. Flag it in review; don't write it.
+
+Locals and parameters are fine (`val struck = HashSet<Player>()` inside a function).
+The rule is about fields that outlive a single call.
+
+Reach for these, in order:
+
+- **Key by `PlayerUid`**, not `Player` — `content/skills/slayer/.../SlayerSuperiorManager.kt`
+  (`mutableMapOf<PlayerUid, MutableSet<Npc>>()`). Resolve back to the entity when
+  you need it.
+- **`Collections.synchronizedMap(WeakHashMap())`** when you really need the entity as
+  the key — `content/interfaces/combat-tab/.../CombatTabScript.kt`.
+If a strong reference genuinely has to live for a few ticks, bound it at the point
+you create it:
+
+- `try { ... } finally { set.remove(player) }` —
+  `content/bosses/vardorvis/.../VardorvisInstance.kt`.
+- A `worldQueues.add(n) { ... }` registered in the same breath as the insert, so it
+  fires whatever happens — `content/bosses/vardorvis/.../VardorvisStrangle.kt`.
+- A tick loop that tests `player.isSlotAssigned` / `npc.isSlotAssigned` and drops the
+  entry itself — `content/bosses/doom-of-mokhaiotl/.../DoomAcid.kt`.
+
+A module-level `onPlayerLogout` hook that clears the map works, but it is the weakest
+option: it puts the cleanup far from the insert, so the next map added to that module
+silently misses it. Never rely on a cleanup path that only runs on the happy case —
+removing on success alone leaks every time entry is aborted or the player drops.
+
+`PlayerLogoutProcess.forceExitAreas()` does fire `onAreaExit` on logout, so sets
+populated from `onArea`/`onAreaExit` pairs are cleaned for you.
 
 ## Gamevals
 
@@ -370,11 +414,16 @@ Default to no comments; the code and its names should carry the meaning.
 
 ## Unit tests — where they earn their keep
 
-Write tests for two kinds of code, and verify everything else in a live client:
+Tests go where a break would be silent or expensive. The question is not whether code
+*can* be tested but whether a mistake in it would go unnoticed — if a bug shows up the
+moment you look at the thing in a client, or the compiler catches it, it does not need
+a test. These three are where that bar is met; verify everything else in a live client.
 
 - **Complex logic and maths**: combat formulas, accuracy/max-hit rolls, drop-rate
   and probability maths, XP curves, pathing/geometry, multi-branch state machines —
-  anything where an off-by-one or wrong rounding is silent in play.
+  anything where an off-by-one or wrong rounding is silent in play. Complex means the
+  maths itself carries the risk; a threshold, interval or flag comparison is not
+  complex however many branches it has.
 - **Anything that moves items** in or out of an inventory, bank, shop, trade,
   equipment slot or ground stack. Every such flow needs a test proving no item can
   be duplicated or lost. Cover the dupe paths:
@@ -384,10 +433,19 @@ Write tests for two kinds of code, and verify everything else in a live client:
     check and the take (dropped, banked, already consumed);
   - every item taken is accounted for: total count of each obj before and after
     matches what the action is meant to do.
+- **Edits to `engine/`**: the game loop, event bus, routing, coroutines, service
+  lifecycle and the collections every plugin sits on. A regression here is silent
+  and repo-wide, so changed behaviour needs a test pinning it.
 
 Skip tests for straight-line content wiring (dialogue, simple op handlers, NPC
 spawns, interface layout) and for config-matches-cache/wiki checks — the live
 client covers those.
+
+Keep the ones you do write proportionate. One test pinning the behaviour beats six
+walking variations of the same arithmetic, and a rule simple enough to read at a glance
+— a threshold, an interval, a flag, a constant lookup — is cheaper left untested than
+maintained forever. When a change sits on the edge, say so in a sentence and let the
+user decide instead of writing the test anyway.
 
 ## Testing changes in a live client
 

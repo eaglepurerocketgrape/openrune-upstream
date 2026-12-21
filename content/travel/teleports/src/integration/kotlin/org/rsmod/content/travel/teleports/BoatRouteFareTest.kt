@@ -58,25 +58,23 @@ class BoatRouteFareTest {
     }
 
     @Test
-    fun GameTestState.`the activated ring grants passage without coins but the ordinary ring does not`() {
-        for ((ring, coins, paid) in
-            listOf(
-                Triple("obj.ring_of_charos_unlocked", 0, 0),
-                Triple("obj.ring_of_charos", 29, null),
-                Triple("obj.ring_of_charos", 30, 30),
-            )) {
-            runGameTest(BoatRouteScript::class) {
-                prepare(PORT_SARIM, coins)
-                player.worn[Wearpos.Ring.slot] = InvObj(ring)
-                val before = player.inv.objs.toList()
-                sail("npc.captain_tobias", InteractionOp.Op4)
-                advance(ticks = 7)
-                assertEquals(if (paid == null) PORT_SARIM else PANDEMONIUM, player.coords)
-                assertEquals(coins - (paid ?: 0), player.inv.count("obj.coins"))
-                assertEquals(paid ?: 0, player.vars[COINS_LOST])
-                assertEquals(InvObj(ring), player.worn[Wearpos.Ring.slot])
-                if (paid == null || paid == 0) {
-                    assertEquals(before, player.inv.objs.toList())
+    fun GameTestState.`rings do not waive destination option fares`() {
+        for (ring in listOf("obj.ring_of_charos_unlocked", "obj.ring_of_charos")) {
+            for (coins in listOf(0, 29, 30)) {
+                runGameTest(BoatRouteScript::class) {
+                    prepare(PORT_SARIM, coins)
+                    player.worn[Wearpos.Ring.slot] = InvObj(ring)
+                    val before = player.inv.objs.toList()
+                    sail("npc.captain_tobias", InteractionOp.Op4)
+                    advance(ticks = 7)
+                    val paid = coins >= 30
+                    assertEquals(if (paid) PANDEMONIUM else PORT_SARIM, player.coords)
+                    assertEquals(if (paid) coins - 30 else coins, player.inv.count("obj.coins"))
+                    assertEquals(if (paid) 30 else 0, player.vars[COINS_LOST])
+                    assertEquals(InvObj(ring), player.worn[Wearpos.Ring.slot])
+                    if (!paid) {
+                        assertEquals(before, player.inv.objs.toList())
+                    }
                 }
             }
         }

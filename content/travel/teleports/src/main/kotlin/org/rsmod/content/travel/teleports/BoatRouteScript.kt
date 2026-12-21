@@ -54,14 +54,11 @@ class BoatRouteScript : PluginScript() {
             return
         }
         var fare = route.fare
-        if (fare > 0) {
-            if (worn.count("obj.ring_of_charos_unlocked") > 0) {
-                fare = 0
-            } else if (route.karamjaGlovesDiscount && hasKaramjaGloves()) {
-                fare /= 2
-            }
+        if (fare > 0 && route.karamjaGlovesDiscount && hasKaramjaGloves()) {
+            fare /= 2
         }
         if (inv.count("obj.coins") < fare) {
+            // UNVERIFIED: short-fare message for the right-click op (guess)
             mes("You do not have enough coins to pay passage, you need $fare.")
             return
         }

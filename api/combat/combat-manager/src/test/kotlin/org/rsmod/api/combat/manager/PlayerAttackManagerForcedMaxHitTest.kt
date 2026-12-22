@@ -39,6 +39,7 @@ class PlayerAttackManagerForcedMaxHitTest {
             mockk(relaxed = true),
             emptySet(),
             mockk(relaxed = true),
+            npcRepo = mockk(),
         )
 
     init {

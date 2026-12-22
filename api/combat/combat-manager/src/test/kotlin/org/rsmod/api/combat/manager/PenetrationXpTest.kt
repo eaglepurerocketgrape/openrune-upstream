@@ -95,6 +95,7 @@ class PenetrationXpTest {
                 playerInteractions = mockk(relaxed = true),
                 playerTInteractions = mockk(relaxed = true),
                 pvpPlayerHitHooks = emptySet(),
+                npcRepo = mockk(),
                 enchantedBolts = mockk(relaxed = true),
             )
 

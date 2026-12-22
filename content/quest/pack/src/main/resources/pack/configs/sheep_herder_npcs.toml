@@ -1,0 +1,23 @@
+[[npc]]
+isServerOnly = true
+id = "npc.herder_plaguesheep_1_enclosure"
+inherit = "npc.herder_plaguesheep_1_enclosure"
+wanderRange = 0
+
+[[npc]]
+isServerOnly = true
+id = "npc.herder_plaguesheep_2_enclosure"
+inherit = "npc.herder_plaguesheep_2_enclosure"
+wanderRange = 0
+
+[[npc]]
+isServerOnly = true
+id = "npc.herder_plaguesheep_3_enclosure"
+inherit = "npc.herder_plaguesheep_3_enclosure"
+wanderRange = 0
+
+[[npc]]
+isServerOnly = true
+id = "npc.herder_plaguesheep_4_enclosure"
+inherit = "npc.herder_plaguesheep_4_enclosure"
+wanderRange = 0

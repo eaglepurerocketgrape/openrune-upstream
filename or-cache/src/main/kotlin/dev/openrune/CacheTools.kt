@@ -75,6 +75,11 @@ import dev.openrune.tools.SlayerBossKeys
 import dev.openrune.tools.SlayerTargetMonsterLoader
 import dev.openrune.types.SlayerNpcData
 import java.io.File
+import java.nio.channels.FileChannel
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.Path
+import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.WRITE
 import kotlin.system.exitProcess
 
 private val logger = InlineLogger()
@@ -98,7 +103,7 @@ fun main(args: Array<String>) {
     val command = args.first().uppercase()
 
     if (command == "CLEAN_CS2") {
-        DirectoryConstants.cleanCs2()
+        withBuildLock { DirectoryConstants.cleanCs2() }
         return
     }
 
@@ -148,8 +153,9 @@ fun main(args: Array<String>) {
         return
     }
 
+    val type = TaskType.valueOf(command)
     registerCacheLiterals()
-    withBuildLock { downloadRev(TaskType.valueOf(command)) }
+    withBuildLock { downloadRev(type) }
 }
 
 private fun checkGamevals(args: Array<String>) {
@@ -200,21 +206,17 @@ private fun exportBaseGamevals() {
     File(output, "revision.txt").writeText("${revisionLabel()}\n")
 }
 
-/**
- * Cache builds must not overlap: two at once (e.g. the hot-reload watcher's and a manual one, or
- * one per worktree, which share the CS2 output folder) corrupt the pack state and delete each
- * other's generated sources. A machine-wide file lock makes a second build wait its turn.
- */
-private fun <T> withBuildLock(block: () -> T): T {
-    val lockFile = File(System.getProperty("java.io.tmpdir"), "openrune-buildcache.lock")
-    java.io.RandomAccessFile(lockFile, "rw").channel.use { channel ->
+private fun withBuildLock(block: () -> Unit) {
+    val lockFile = Path.of(System.getProperty("java.io.tmpdir"), "openrune-buildcache.lock")
+    // Leave the file in place so waiting and newly started processes lock the same file.
+    FileChannel.open(lockFile, CREATE, WRITE, NOFOLLOW_LINKS).use { channel ->
         val lock =
             channel.tryLock()
                 ?: run {
                     logger.info { "Another cache build is running; waiting for it to finish..." }
                     channel.lock()
                 }
-        return lock.use { block() }
+        lock.use { block() }
     }
 }
 

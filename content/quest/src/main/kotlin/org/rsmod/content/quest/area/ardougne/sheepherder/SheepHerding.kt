@@ -117,8 +117,7 @@ constructor(
             SheepColour.YELLOW -> CoordGrid(2596, 3359, 0)
         }
         val crossed = CoordGrid(HerdingRules.PEN_MIN_X, landing.z.coerceIn(3361, 3362), 0)
-        // UNVERIFIED: final step for the yellow sheep (other colours' jump sequence)
-        val arrived = landing.translate(-1, (crossed.z - landing.z).coerceIn(-1, 1))
+        val arrived = landing.translate(-1, if (colour == SheepColour.BLUE) 1 else 0)
         val afterCrossing = if (colour == SheepColour.BLUE) crossed.translateZ(1) else crossed
         val uid = npc.uid
 

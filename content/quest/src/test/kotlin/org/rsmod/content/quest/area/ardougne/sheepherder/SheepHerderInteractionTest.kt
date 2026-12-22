@@ -370,6 +370,20 @@ class SheepHerderInteractionTest {
         assertTrue(f.said("jumps over the gate and into the enclosure"))
     }
 
+    @Test fun `the yellow sheep steps west after clearing the gate`() {
+        val f = Fixture(STAGE_CLOTHED)
+        f.equip()
+        val sheep = f.spawnSheep(SheepColour.YELLOW, CoordGrid(2594, 3361, 0))
+        var finalStep: CoordGrid? = null
+        f.onDelay = { sheep.routeDestination.lastOrNull()?.let { finalStep = it } }
+
+        f.drive(sheep, Direction.EAST)
+
+        assertEquals(CoordGrid(2595, 3359, 0), finalStep)
+        assertEquals(SheepState.PENNED, f.sheep.state(f.player, SheepColour.YELLOW))
+        assertTrue(f.said("jumps over the gate and into the enclosure"))
+    }
+
     @Test fun `a penned colour can't be herded again and another sheep of it doesn't count`() {
         val f = Fixture(STAGE_CLOTHED)
         f.equip()

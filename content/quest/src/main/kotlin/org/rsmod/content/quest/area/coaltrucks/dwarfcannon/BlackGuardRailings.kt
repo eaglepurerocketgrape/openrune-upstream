@@ -97,12 +97,7 @@ class BlackGuardRailings @Inject constructor(private val dwarfCannon: DwarfCanno
 
     private suspend fun ProtectedAccess.inspectFixed() {
         arriveDelay()
-        if (dwarfCannon.allRailingsFixed(player) || dwarfCannon.isComplete(player)) {
-            startDialogue { chatPlayer(happy, "I've fixed all these railings now.") }
-        } else {
-            // UNVERIFIED: Inspecting an intact railing before repair (guess).
-            mes("This railing looks sturdy enough.")
-        }
+        startDialogue { chatPlayer(happy, "I think I've already fixed this one.") }
     }
 
     private suspend fun ProtectedAccess.hammerAt(index: Int) {

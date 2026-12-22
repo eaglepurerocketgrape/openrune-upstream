@@ -2305,6 +2305,7 @@ tradeable = false
 "param.defend_anim"="seq.human_stafforb_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -2330,6 +2331,7 @@ weaponCategory="BladedStaff"
 "param.defend_anim"="seq.human_stafforb_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -2356,6 +2358,7 @@ tradeable = false
 "param.defend_anim"="seq.human_stafforb_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -2381,6 +2384,7 @@ weaponCategory="BladedStaff"
 "param.defend_anim"="seq.human_stafforb_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 3
 
 
 [[item]]
@@ -2406,6 +2410,7 @@ weaponCategory="BladedStaff"
 "param.defend_anim"="seq.human_stafforb_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -7606,6 +7611,7 @@ tradeable = false
 "param.attack_sound_stance4"=2555
 "param.defend_anim"="seq.human_blunt_block"
 "param.attackrate"=5
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -7640,6 +7646,7 @@ tradeable = false
 "param.attack_sound_stance4"=2555
 "param.defend_anim"="seq.human_blunt_block"
 "param.attackrate"=5
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -9030,6 +9037,7 @@ weaponCategory="Staff"
 "param.defend_anim"="seq.human_staff_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -11710,6 +11718,7 @@ weaponCategory="Polestaff"
 "param.defend_anim"="seq.human_spear_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -11733,6 +11742,7 @@ weaponCategory="Polestaff"
 "param.defend_anim"="seq.human_spear_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -13734,6 +13744,7 @@ weaponCategory="Staff"
 "param.defend_anim"="seq.human_staff_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -13778,6 +13789,7 @@ weaponCategory="Staff"
 "param.defend_anim"="seq.human_staff_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -13960,6 +13972,7 @@ weaponCategory="Spiked"
 "param.attack_sound_stance4"=2508
 "param.defend_anim"="seq.human_blunt_block"
 "param.attackrate"=5
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -15251,6 +15264,7 @@ weaponCategory="Crossbow"
 "param.defend_anim"="seq.human_unarmedblock"
 "param.bas_walk_f"="seq.xbows_human_walk_f"
 "param.bas_walk_b"="seq.xbows_human_walk_b"
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -15322,6 +15336,7 @@ weaponCategory="TwoHandedSword"
 "param.defend_anim"="seq.dh_sword_update_defend"
 "param.bas_walk_f"="seq.dh_sword_update_walk"
 "param.bas_walk_b"="seq.dh_sword_update_walk"
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -15347,6 +15362,7 @@ weaponCategory="TwoHandedSword"
 "param.defend_anim"="seq.dh_sword_update_defend"
 "param.bas_walk_f"="seq.dh_sword_update_walk"
 "param.bas_walk_b"="seq.dh_sword_update_walk"
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -15372,6 +15388,7 @@ weaponCategory="TwoHandedSword"
 "param.defend_anim"="seq.dh_sword_update_defend"
 "param.bas_walk_f"="seq.dh_sword_update_walk"
 "param.bas_walk_b"="seq.dh_sword_update_walk"
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -15397,6 +15414,7 @@ weaponCategory="TwoHandedSword"
 "param.defend_anim"="seq.dh_sword_update_defend"
 "param.bas_walk_f"="seq.dh_sword_update_walk"
 "param.bas_walk_b"="seq.dh_sword_update_walk"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -15421,6 +15439,7 @@ weaponCategory="Spear"
 "param.defend_anim"="seq.human_zamorakspear_block"
 "param.bas_walk_f"="seq.human_zamorakspear_walk_f"
 "param.bas_walk_b"="seq.human_zamorakspear_walk_b"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -15445,6 +15464,7 @@ weaponCategory="TwoHandedSword"
 "param.defend_anim"="seq.dh_sword_update_defend"
 "param.bas_walk_f"="seq.dh_sword_update_walk"
 "param.bas_walk_b"="seq.dh_sword_update_walk"
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -15469,6 +15489,7 @@ weaponCategory="Spear"
 "param.defend_anim"="seq.human_stafforb_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -15711,6 +15732,7 @@ weaponCategory="Staff"
 "param.defend_anim"="seq.human_staff_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -15733,6 +15755,7 @@ weaponCategory="Staff"
 "param.defend_anim"="seq.human_staff_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -15755,6 +15778,7 @@ weaponCategory="Staff"
 "param.defend_anim"="seq.human_staff_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -16229,6 +16253,7 @@ tradeable = false
 "param.defend_anim"="seq.dh_sword_update_defend"
 "param.bas_walk_f"="seq.dh_sword_update_walk"
 "param.bas_walk_b"="seq.dh_sword_update_walk"
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -16321,6 +16346,7 @@ weaponCategory="BladedStaff"
 "param.defend_anim"="seq.human_stafforb_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -18954,6 +18980,7 @@ weaponCategory="Spiked"
 "param.defend_anim"="seq.wild_cave_chainmace_defend"
 "param.bas_walk_f"="seq.wild_cave_chainmace_walk"
 "param.bas_walk_b"="seq.wild_cave_chainmace_walk"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -18995,6 +19022,7 @@ weaponCategory="Bow"
 "param.attack_anim_stance4"="seq.human_bow"
 "param.attack_sound_stance4"=2693
 "param.defend_anim"="seq.human_unarmedblock"
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -19037,6 +19065,7 @@ weaponCategory="PoweredStaff"
 "param.defend_anim"="seq.human_stafforb_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -19478,6 +19507,7 @@ weaponCategory="Spear"
 "param.defend_anim"="seq.human_stafforb_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -19594,6 +19624,7 @@ tradeable = false
 "param.attack_sound_stance3"=2501
 "param.attack_anim_stance4"="seq.human_sword_slash"
 "param.attack_sound_stance4"=2500
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -19611,6 +19642,7 @@ tradeable = false
 "param.attack_sound_stance3"=2501
 "param.attack_anim_stance4"="seq.human_sword_slash"
 "param.attack_sound_stance4"=2500
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -21002,6 +21034,7 @@ weaponCategory="Spiked"
 "param.attack_anim_stance4"="seq.human_inquisitors_mace_crush"
 "param.attack_sound_stance4"=2508
 "param.defend_anim"="seq.human_blunt_block"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -21862,6 +21895,7 @@ tradeable = false
 "param.defend_anim"="seq.human_stafforb_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -21887,6 +21921,7 @@ tradeable = false
 "param.defend_anim"="seq.human_stafforb_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -21906,6 +21941,7 @@ tradeable = false
 "param.attack_sound_stance4"=2549
 "param.bas_readyanim"="seq.human_ds_ready"
 "param.defend_anim"="seq.human_sword_def"
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -21926,6 +21962,7 @@ tradeable = false
 "param.bas_readyanim"="seq.scythe_of_vitur_ready"
 "param.defend_anim"="seq.human_scythe_block"
 "param.attackrate"=5
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -21946,6 +21983,7 @@ tradeable = false
 "param.bas_readyanim"="seq.scythe_of_vitur_ready"
 "param.defend_anim"="seq.human_scythe_block"
 "param.attackrate"=5
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -22422,6 +22460,7 @@ weaponCategory="TwoHandedSword"
 "param.defend_anim"="seq.dh_sword_update_defend"
 "param.bas_walk_f"="seq.dh_sword_update_walk"
 "param.bas_walk_b"="seq.dh_sword_update_walk"
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -22460,6 +22499,7 @@ weaponCategory="Crossbow"
 "param.defend_anim"="seq.human_unarmedblock"
 "param.bas_walk_f"="seq.xbows_human_walk_f"
 "param.bas_walk_b"="seq.xbows_human_walk_b"
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -22948,6 +22988,7 @@ tradeable = false
 "param.defend_anim"="seq.human_unarmedblock"
 "param.bas_walk_f"="seq.human_weapon_bow_venator01_walk"
 "param.bas_walk_b"="seq.human_weapon_bow_venator01_walk"
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -22976,6 +23017,7 @@ weaponCategory="Bow"
 "param.defend_anim"="seq.human_unarmedblock"
 "param.bas_walk_f"="seq.human_weapon_bow_venator01_walk"
 "param.bas_walk_b"="seq.human_weapon_bow_venator01_walk"
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -22995,6 +23037,7 @@ weaponCategory="Bow"
 "param.attack_anim_stance4"="seq.human_bow"
 "param.attack_sound_stance4"=2693
 "param.defend_anim"="seq.human_unarmedblock"
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -23015,6 +23058,7 @@ tradeable = false
 "param.attack_anim_stance4"="seq.human_bow"
 "param.attack_sound_stance4"=2693
 "param.defend_anim"="seq.human_unarmedblock"
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -23036,6 +23080,7 @@ weaponCategory="Spiked"
 "param.defend_anim"="seq.wild_cave_chainmace_defend"
 "param.bas_walk_f"="seq.wild_cave_chainmace_walk"
 "param.bas_walk_b"="seq.wild_cave_chainmace_walk"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -23058,6 +23103,7 @@ tradeable = false
 "param.defend_anim"="seq.wild_cave_chainmace_defend"
 "param.bas_walk_f"="seq.wild_cave_chainmace_walk"
 "param.bas_walk_b"="seq.wild_cave_chainmace_walk"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -23080,6 +23126,7 @@ weaponCategory="PoweredStaff"
 "param.defend_anim"="seq.human_stafforb_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -23103,6 +23150,7 @@ tradeable = false
 "param.defend_anim"="seq.human_stafforb_block"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -24976,6 +25024,7 @@ inherit = "obj.rune_platebody_zamorak"
 [item.params]
 "param.equipment_sound"=2234
 "param.metallic_interference"=true
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -24983,6 +25032,7 @@ id = "obj.rune_platelegs_zamorak"
 inherit = "obj.rune_platelegs_zamorak"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -24990,6 +25040,7 @@ id = "obj.rune_full_helm_zamorak"
 inherit = "obj.rune_full_helm_zamorak"
 [item.params]
 "param.equipment_sound"=2240
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -24997,6 +25048,7 @@ id = "obj.rune_kiteshield_zamorak"
 inherit = "obj.rune_kiteshield_zamorak"
 [item.params]
 "param.equipment_sound"=2245
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -25005,6 +25057,7 @@ inherit = "obj.rune_platebody_saradomin"
 [item.params]
 "param.equipment_sound"=2234
 "param.metallic_interference"=true
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -25012,6 +25065,7 @@ id = "obj.rune_platelegs_saradomin"
 inherit = "obj.rune_platelegs_saradomin"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -25019,6 +25073,7 @@ id = "obj.rune_full_helm_saradomin"
 inherit = "obj.rune_full_helm_saradomin"
 [item.params]
 "param.equipment_sound"=2240
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -25026,6 +25081,7 @@ id = "obj.rune_kiteshield_saradomin"
 inherit = "obj.rune_kiteshield_saradomin"
 [item.params]
 "param.equipment_sound"=2245
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -25268,6 +25324,7 @@ id = "obj.rune_plateskirt_zamorak"
 inherit = "obj.rune_plateskirt_zamorak"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -25275,6 +25332,7 @@ id = "obj.rune_plateskirt_saradomin"
 inherit = "obj.rune_plateskirt_saradomin"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -26734,6 +26792,7 @@ inherit = "obj.mourning_mourner_gloves"
 tradeable = false
 [item.params]
 "param.equipment_sound"=2236
+"param.mourner_gear" = 1
 
 
 [[item]]
@@ -26742,6 +26801,7 @@ inherit = "obj.mourning_mourner_boots"
 tradeable = false
 [item.params]
 "param.equipment_sound"=2237
+"param.mourner_gear" = 1
 
 
 [[item]]
@@ -27733,6 +27793,7 @@ inherit = "obj.poh_helmet_saradomin_rune"
 tradeable = false
 [item.params]
 "param.equipment_sound"=2240
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -27757,6 +27818,7 @@ inherit = "obj.poh_helmet_zamorak_rune"
 tradeable = false
 [item.params]
 "param.equipment_sound"=2240
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -27989,6 +28051,7 @@ inherit = "obj.poh_shield_saradomin_rune"
 tradeable = false
 [item.params]
 "param.equipment_sound"=2245
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -28013,6 +28076,7 @@ inherit = "obj.poh_shield_zamorak_rune"
 tradeable = false
 [item.params]
 "param.equipment_sound"=2245
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -28939,6 +29003,7 @@ id = "obj.trail_zamorak_chest"
 inherit = "obj.trail_zamorak_chest"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -28946,6 +29011,7 @@ id = "obj.trail_zamorak_chaps"
 inherit = "obj.trail_zamorak_chaps"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -28953,6 +29019,7 @@ id = "obj.trail_zamorak_coif"
 inherit = "obj.trail_zamorak_coif"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -28981,6 +29048,7 @@ id = "obj.trail_saradomin_chest"
 inherit = "obj.trail_saradomin_chest"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -28988,6 +29056,7 @@ id = "obj.trail_saradomin_chaps"
 inherit = "obj.trail_saradomin_chaps"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -28995,6 +29064,7 @@ id = "obj.trail_saradomin_coif"
 inherit = "obj.trail_saradomin_coif"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -29423,6 +29493,7 @@ id = "obj.armadyl_helmet"
 inherit = "obj.armadyl_helmet"
 [item.params]
 "param.equipment_sound"=2240
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -29430,6 +29501,7 @@ id = "obj.armadyl_chestplate"
 inherit = "obj.armadyl_chestplate"
 [item.params]
 "param.equipment_sound"=2234
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -29437,6 +29509,7 @@ id = "obj.armadyl_skirt"
 inherit = "obj.armadyl_skirt"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -29444,6 +29517,7 @@ id = "obj.bandos_chestplate"
 inherit = "obj.bandos_chestplate"
 [item.params]
 "param.equipment_sound"=2234
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -29451,6 +29525,7 @@ id = "obj.bandos_skirt"
 inherit = "obj.bandos_skirt"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -29458,6 +29533,7 @@ id = "obj.bandos_boots"
 inherit = "obj.bandos_boots"
 [item.params]
 "param.equipment_sound"=2237
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -29930,6 +30006,7 @@ id = "obj.rune_platebody_ancient"
 inherit = "obj.rune_platebody_ancient"
 [item.params]
 "param.equipment_sound"=2234
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -29937,6 +30014,7 @@ id = "obj.rune_platelegs_ancient"
 inherit = "obj.rune_platelegs_ancient"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -29944,6 +30022,7 @@ id = "obj.rune_plateskirt_ancient"
 inherit = "obj.rune_plateskirt_ancient"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -29951,6 +30030,7 @@ id = "obj.rune_full_helm_ancient"
 inherit = "obj.rune_full_helm_ancient"
 [item.params]
 "param.equipment_sound"=2240
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -29958,6 +30038,7 @@ id = "obj.rune_kiteshield_ancient"
 inherit = "obj.rune_kiteshield_ancient"
 [item.params]
 "param.equipment_sound"=2245
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -29965,6 +30046,7 @@ id = "obj.rune_platebody_armadyl"
 inherit = "obj.rune_platebody_armadyl"
 [item.params]
 "param.equipment_sound"=2234
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -29972,6 +30054,7 @@ id = "obj.rune_platelegs_armadyl"
 inherit = "obj.rune_platelegs_armadyl"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -29979,6 +30062,7 @@ id = "obj.rune_plateskirt_armadyl"
 inherit = "obj.rune_plateskirt_armadyl"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -29986,6 +30070,7 @@ id = "obj.rune_full_helm_armadyl"
 inherit = "obj.rune_full_helm_armadyl"
 [item.params]
 "param.equipment_sound"=2240
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -29993,6 +30078,7 @@ id = "obj.rune_kiteshield_armadyl"
 inherit = "obj.rune_kiteshield_armadyl"
 [item.params]
 "param.equipment_sound"=2245
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -30000,6 +30086,7 @@ id = "obj.rune_platebody_bandos"
 inherit = "obj.rune_platebody_bandos"
 [item.params]
 "param.equipment_sound"=2234
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -30007,6 +30094,7 @@ id = "obj.rune_platelegs_bandos"
 inherit = "obj.rune_platelegs_bandos"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -30014,6 +30102,7 @@ id = "obj.rune_plateskirt_bandos"
 inherit = "obj.rune_plateskirt_bandos"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -30021,6 +30110,7 @@ id = "obj.rune_full_helm_bandos"
 inherit = "obj.rune_full_helm_bandos"
 [item.params]
 "param.equipment_sound"=2240
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -30028,6 +30118,7 @@ id = "obj.rune_kiteshield_bandos"
 inherit = "obj.rune_kiteshield_bandos"
 [item.params]
 "param.equipment_sound"=2245
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -30035,6 +30126,7 @@ id = "obj.trail_ancient_chest"
 inherit = "obj.trail_ancient_chest"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -30042,6 +30134,7 @@ id = "obj.trail_ancient_chaps"
 inherit = "obj.trail_ancient_chaps"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -30049,6 +30142,7 @@ id = "obj.trail_ancient_coif"
 inherit = "obj.trail_ancient_coif"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -30056,6 +30150,7 @@ id = "obj.trail_bandos_chest"
 inherit = "obj.trail_bandos_chest"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -30063,6 +30158,7 @@ id = "obj.trail_bandos_chaps"
 inherit = "obj.trail_bandos_chaps"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -30070,6 +30166,7 @@ id = "obj.trail_bandos_coif"
 inherit = "obj.trail_bandos_coif"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -30077,6 +30174,7 @@ id = "obj.trail_armadyl_chest"
 inherit = "obj.trail_armadyl_chest"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -30084,6 +30182,7 @@ id = "obj.trail_armadyl_chaps"
 inherit = "obj.trail_armadyl_chaps"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -30091,6 +30190,7 @@ id = "obj.trail_armadyl_coif"
 inherit = "obj.trail_armadyl_coif"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -30896,6 +30996,7 @@ id = "obj.blessed_boots_ancient"
 inherit = "obj.blessed_boots_ancient"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -30903,6 +31004,7 @@ id = "obj.blessed_boots_bandos"
 inherit = "obj.blessed_boots_bandos"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -30917,6 +31019,7 @@ id = "obj.blessed_boots_armadyl"
 inherit = "obj.blessed_boots_armadyl"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -30924,6 +31027,7 @@ id = "obj.blessed_boots_saradomin"
 inherit = "obj.blessed_boots_saradomin"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -30931,6 +31035,7 @@ id = "obj.blessed_boots_zamorak"
 inherit = "obj.blessed_boots_zamorak"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -31008,6 +31113,7 @@ id = "obj.robe_darkness_hands"
 inherit = "obj.robe_darkness_hands"
 [item.params]
 "param.equipment_sound"=2236
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -31015,6 +31121,7 @@ id = "obj.robe_darkness_feet"
 inherit = "obj.robe_darkness_feet"
 [item.params]
 "param.equipment_sound"=2237
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -31635,6 +31742,7 @@ id = "obj.guardian_boots"
 inherit = "obj.guardian_boots"
 [item.params]
 "param.equipment_sound"=2237
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -32435,6 +32543,7 @@ id = "obj.devout_boots"
 inherit = "obj.devout_boots"
 [item.params]
 "param.equipment_sound"=2237
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -32531,6 +32640,7 @@ id = "obj.blessed_dhide_shield_saradomin"
 inherit = "obj.blessed_dhide_shield_saradomin"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -32538,6 +32648,7 @@ id = "obj.blessed_dhide_shield_zamorak"
 inherit = "obj.blessed_dhide_shield_zamorak"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -32545,6 +32656,7 @@ id = "obj.blessed_dhide_shield_ancient"
 inherit = "obj.blessed_dhide_shield_ancient"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -32552,6 +32664,7 @@ id = "obj.blessed_dhide_shield_armadyl"
 inherit = "obj.blessed_dhide_shield_armadyl"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -32559,6 +32672,7 @@ id = "obj.blessed_dhide_shield_bandos"
 inherit = "obj.blessed_dhide_shield_bandos"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -33326,6 +33440,7 @@ id = "obj.inquisitors_helm"
 inherit = "obj.inquisitors_helm"
 [item.params]
 "param.equipment_sound"=2240
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -33333,6 +33448,7 @@ id = "obj.inquisitors_body"
 inherit = "obj.inquisitors_body"
 [item.params]
 "param.equipment_sound"=2234
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -33340,6 +33456,7 @@ id = "obj.inquisitors_skirt"
 inherit = "obj.inquisitors_skirt"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -33385,6 +33502,7 @@ weaponCategory="Blunt"
 tradeable = false
 [item.params]
 "param.equipment_sound"=2233
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -34049,6 +34167,7 @@ id = "obj.ancient_ceremonial_gloves"
 inherit = "obj.ancient_ceremonial_gloves"
 [item.params]
 "param.equipment_sound"=2236
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -34056,6 +34175,7 @@ id = "obj.ancient_ceremonial_boots"
 inherit = "obj.ancient_ceremonial_boots"
 [item.params]
 "param.equipment_sound"=2237
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -34063,6 +34183,7 @@ id = "obj.zaryte_vambraces"
 inherit = "obj.zaryte_vambraces"
 [item.params]
 "param.equipment_sound"=2241
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -34070,6 +34191,7 @@ id = "obj.torva_helm"
 inherit = "obj.torva_helm"
 [item.params]
 "param.equipment_sound"=2240
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -34077,6 +34199,7 @@ id = "obj.torva_chest"
 inherit = "obj.torva_chest"
 [item.params]
 "param.equipment_sound"=2234
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -34084,6 +34207,7 @@ id = "obj.torva_legs"
 inherit = "obj.torva_legs"
 [item.params]
 "param.equipment_sound"=2242
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -35490,6 +35614,7 @@ inherit = "obj.echo_boots"
 tradeable = false
 [item.params]
 "param.equipment_sound"=2237
+"param.godwars_faction" = 4
 
 
 [[item]]
@@ -48013,6 +48138,7 @@ inherit = "obj.wgs_dark_squall_hood"
 tradeable = false
 [item.params]
 "param.destroy_note_desc"="Silif in the White Knights' Castle might be able to give you another."
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -48021,6 +48147,7 @@ inherit = "obj.wgs_dark_squall_robe_top"
 tradeable = false
 [item.params]
 "param.destroy_note_desc"="Silif in the White Knights' Castle might be able to give you another."
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -48029,6 +48156,7 @@ inherit = "obj.wgs_dark_squall_robe_bottom"
 tradeable = false
 [item.params]
 "param.destroy_note_desc"="Silif in the White Knights' Castle might be able to give you another."
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -49588,6 +49716,7 @@ inherit = "obj.wild_cave_accursed_uncharged_recol"
 weaponCategory="Staff"
 [item.params]
 "param.attackrate"=5
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -49656,6 +49785,8 @@ tradeable = false
 id = "obj.mm_monkey_greegree_for_normal_monkey"
 inherit = "obj.mm_monkey_greegree_for_normal_monkey"
 tradeable = false
+[item.params]
+"param.greegree" = 1
 
 
 [[item]]
@@ -49875,6 +50006,8 @@ tradeable = false
 id = "obj.mm_monkey_greegree_for_normal_gorilla"
 inherit = "obj.mm_monkey_greegree_for_normal_gorilla"
 tradeable = false
+[item.params]
+"param.greegree" = 1
 
 
 [[item]]
@@ -50025,6 +50158,7 @@ inherit = "obj.wild_cave_sceptre_uncharged_recol"
 weaponCategory="Staff"
 [item.params]
 "param.attackrate"=5
+"param.godwars_faction" = 2
 
 
 [[item]]
@@ -50430,6 +50564,8 @@ id = "obj.ancient_sceptre_trouver"
 inherit = "obj.ancient_sceptre_trouver"
 weaponCategory="Staff"
 tradeable = false
+[item.params]
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -50765,6 +50901,8 @@ weaponCategory="Banner"
 id = "obj.mm_monkey_greegree_for_large_zombie_monkey"
 inherit = "obj.mm_monkey_greegree_for_large_zombie_monkey"
 tradeable = false
+[item.params]
+"param.greegree" = 1
 
 
 [[item]]
@@ -50884,6 +51022,7 @@ weaponCategory="TwoHandedSword"
 tradeable = false
 [item.params]
 "param.attackrate"=6
+"param.godwars_faction" = 8
 
 
 [[item]]
@@ -51086,6 +51225,8 @@ weaponCategory="Thrown"
 id = "obj.mm_monkey_greegree_for_ancient_monkey_skull"
 inherit = "obj.mm_monkey_greegree_for_ancient_monkey_skull"
 tradeable = false
+[item.params]
+"param.greegree" = 1
 
 
 [[item]]
@@ -51206,6 +51347,8 @@ id = "obj.ancient_sceptre"
 inherit = "obj.ancient_sceptre"
 weaponCategory="Staff"
 tradeable = false
+[item.params]
+"param.godwars_faction" = 16
 
 
 [[item]]
@@ -51382,6 +51525,8 @@ tradeable = false
 id = "obj.mm2_kruk_greegree"
 inherit = "obj.mm2_kruk_greegree"
 tradeable = false
+[item.params]
+"param.greegree" = 1
 
 
 [[item]]
@@ -51590,6 +51735,8 @@ inherit = "obj.amulet_mould"
 id = "obj.mm_monkey_greegree_for_medium_ninja_monkey"
 inherit = "obj.mm_monkey_greegree_for_medium_ninja_monkey"
 tradeable = false
+[item.params]
+"param.greegree" = 1
 
 
 [[item]]
@@ -51877,6 +52024,8 @@ weaponCategory="PoweredStaff"
 id = "obj.mm_monkey_greegree_for_small_ninja_monkey"
 inherit = "obj.mm_monkey_greegree_for_small_ninja_monkey"
 tradeable = false
+[item.params]
+"param.greegree" = 1
 
 
 [[item]]
@@ -52319,6 +52468,7 @@ id = "obj.justiciar_chestguard"
 inherit = "obj.justiciar_chestguard"
 [item.params]
 "param.metallic_interference"=true
+"param.godwars_faction" = 1
 
 
 [[item]]
@@ -52341,6 +52491,8 @@ tradeable = false
 id = "obj.mm_monkey_greegree_for_bearded_gorilla"
 inherit = "obj.mm_monkey_greegree_for_bearded_gorilla"
 tradeable = false
+[item.params]
+"param.greegree" = 1
 
 
 [[item]]
@@ -52532,6 +52684,8 @@ tradeable = false
 id = "obj.mm_monkey_greegree_for_small_zombie_monkey"
 inherit = "obj.mm_monkey_greegree_for_small_zombie_monkey"
 tradeable = false
+[item.params]
+"param.greegree" = 1
 
 
 [[item]]
@@ -52917,11 +53071,15 @@ contentGroup = "content.max_cape"
 id = "obj.skillcape_max_saradomin"
 inherit = "obj.skillcape_max_saradomin"
 contentGroup = "content.max_cape"
+[item.params]
+"param.godwars_faction" = 1
 
 [[item]]
 id = "obj.skillcape_max_zamorak"
 inherit = "obj.skillcape_max_zamorak"
 contentGroup = "content.max_cape"
+[item.params]
+"param.godwars_faction" = 2
 
 [[item]]
 id = "obj.skillcape_max_guthix"
@@ -52942,11 +53100,15 @@ contentGroup = "content.max_cape"
 id = "obj.skillcape_max_saradomin2"
 inherit = "obj.skillcape_max_saradomin2"
 contentGroup = "content.max_cape"
+[item.params]
+"param.godwars_faction" = 1
 
 [[item]]
 id = "obj.skillcape_max_zamorak2"
 inherit = "obj.skillcape_max_zamorak2"
 contentGroup = "content.max_cape"
+[item.params]
+"param.godwars_faction" = 2
 
 [[item]]
 id = "obj.skillcape_max_guthix2"
@@ -52967,11 +53129,15 @@ contentGroup = "content.max_cape"
 id = "obj.skillcape_max_saradomin2_trouver"
 inherit = "obj.skillcape_max_saradomin2_trouver"
 contentGroup = "content.max_cape"
+[item.params]
+"param.godwars_faction" = 1
 
 [[item]]
 id = "obj.skillcape_max_zamorak2_trouver"
 inherit = "obj.skillcape_max_zamorak2_trouver"
 contentGroup = "content.max_cape"
+[item.params]
+"param.godwars_faction" = 2
 
 [[item]]
 id = "obj.skillcape_max_guthix2_trouver"
@@ -53316,3 +53482,1038 @@ weaponCategory="PoweredStaff"
 "param.bas_walk_f"="seq.human_halberdwalk_f"
 "param.bas_walk_b"="seq.human_halberdwalk_b"
 
+
+[[item]]
+id = "obj.ancient_ceremonial_legs"
+inherit = "obj.ancient_ceremonial_legs"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.ancient_ceremonial_mask"
+inherit = "obj.ancient_ceremonial_mask"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.ancient_ceremonial_top"
+inherit = "obj.ancient_ceremonial_top"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.ancient_sceptre_trouver_broken"
+inherit = "obj.ancient_sceptre_trouver_broken"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.ancient_sceptre_trouver_mangled"
+inherit = "obj.ancient_sceptre_trouver_mangled"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.armadyl_halo"
+inherit = "obj.armadyl_halo"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 8
+
+[[item]]
+id = "obj.armadyl_halo_broken"
+inherit = "obj.armadyl_halo_broken"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 8
+
+[[item]]
+id = "obj.armadyl_halo_trouver"
+inherit = "obj.armadyl_halo_trouver"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 8
+
+[[item]]
+id = "obj.armadylbook_complete"
+inherit = "obj.armadylbook_complete"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 8
+
+[[item]]
+id = "obj.bandos_halo"
+inherit = "obj.bandos_halo"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 4
+
+[[item]]
+id = "obj.bandos_halo_broken"
+inherit = "obj.bandos_halo_broken"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 4
+
+[[item]]
+id = "obj.bandos_halo_trouver"
+inherit = "obj.bandos_halo_trouver"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 4
+
+[[item]]
+id = "obj.bandosbook_complete"
+inherit = "obj.bandosbook_complete"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 4
+
+[[item]]
+id = "obj.blessedsnake"
+inherit = "obj.blessedsnake"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.blessedstar"
+inherit = "obj.blessedstar"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.blessing_armadyl"
+inherit = "obj.blessing_armadyl"
+[item.params]
+"param.godwars_faction" = 8
+
+[[item]]
+id = "obj.blessing_bandos"
+inherit = "obj.blessing_bandos"
+[item.params]
+"param.godwars_faction" = 4
+
+[[item]]
+id = "obj.blessing_saradomin"
+inherit = "obj.blessing_saradomin"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.blessing_zamorak"
+inherit = "obj.blessing_zamorak"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.blessing_zaros"
+inherit = "obj.blessing_zaros"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.broken_torva_chest"
+inherit = "obj.broken_torva_chest"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.broken_torva_helm"
+inherit = "obj.broken_torva_helm"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.broken_torva_legs"
+inherit = "obj.broken_torva_legs"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.castlewars_saradomin_halo"
+inherit = "obj.castlewars_saradomin_halo"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.castlewars_saradomin_halo_broken"
+inherit = "obj.castlewars_saradomin_halo_broken"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.castlewars_saradomin_halo_trouver"
+inherit = "obj.castlewars_saradomin_halo_trouver"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.castlewars_zamorak_halo"
+inherit = "obj.castlewars_zamorak_halo"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.castlewars_zamorak_halo_broken"
+inherit = "obj.castlewars_zamorak_halo_broken"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.castlewars_zamorak_halo_trouver"
+inherit = "obj.castlewars_zamorak_halo_trouver"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.dagonhai_hat"
+inherit = "obj.dagonhai_hat"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.dagonhai_robe_bottom"
+inherit = "obj.dagonhai_robe_bottom"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.dagonhai_robe_top"
+inherit = "obj.dagonhai_robe_top"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.deadman_ma2_saradomin_cape"
+inherit = "obj.deadman_ma2_saradomin_cape"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.deadman_ma2_zamorak_cape"
+inherit = "obj.deadman_ma2_zamorak_cape"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.deadman_ma2_zaros_cape"
+inherit = "obj.deadman_ma2_zaros_cape"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.elderchaos_bottom"
+inherit = "obj.elderchaos_bottom"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.elderchaos_hood"
+inherit = "obj.elderchaos_hood"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.elderchaos_top"
+inherit = "obj.elderchaos_top"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.elite_black_full_helm"
+inherit = "obj.elite_black_full_helm"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.elite_black_platebody"
+inherit = "obj.elite_black_platebody"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.elite_black_platelegs"
+inherit = "obj.elite_black_platelegs"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.gasmask"
+inherit = "obj.gasmask"
+tradeable = false
+[item.params]
+"param.mourner_gear" = 1
+
+[[item]]
+id = "obj.hallowed_focus"
+inherit = "obj.hallowed_focus"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.hallowed_grapple"
+inherit = "obj.hallowed_grapple"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.hallowed_ring"
+inherit = "obj.hallowed_ring"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.hallowed_symbol"
+inherit = "obj.hallowed_symbol"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.holy_moleys"
+inherit = "obj.holy_moleys"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.holy_sandals"
+inherit = "obj.holy_sandals"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.holy_wraps"
+inherit = "obj.holy_wraps"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.ikov_pendantofarmardyl"
+inherit = "obj.ikov_pendantofarmardyl"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 8
+
+[[item]]
+id = "obj.justiciar_faceguard"
+inherit = "obj.justiciar_faceguard"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.justiciar_leg_guards"
+inherit = "obj.justiciar_leg_guards"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.ma2_saradomin_cape"
+inherit = "obj.ma2_saradomin_cape"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.ma2_saradomin_cape_broken"
+inherit = "obj.ma2_saradomin_cape_broken"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.ma2_saradomin_cape_trouver"
+inherit = "obj.ma2_saradomin_cape_trouver"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.ma2_zamorak_cape"
+inherit = "obj.ma2_zamorak_cape"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.ma2_zamorak_cape_broken"
+inherit = "obj.ma2_zamorak_cape_broken"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.ma2_zamorak_cape_trouver"
+inherit = "obj.ma2_zamorak_cape_trouver"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.ma2_zaros_cape"
+inherit = "obj.ma2_zaros_cape"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.ma2_zaros_cape_broken"
+inherit = "obj.ma2_zaros_cape_broken"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.ma2_zaros_cape_trouver"
+inherit = "obj.ma2_zaros_cape_trouver"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.monkrobebottom"
+inherit = "obj.monkrobebottom"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.monkrobetop"
+inherit = "obj.monkrobetop"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.mourning_mourner_cloak"
+inherit = "obj.mourning_mourner_cloak"
+tradeable = false
+[item.params]
+"param.mourner_gear" = 1
+
+[[item]]
+id = "obj.mourning_mourner_legs"
+inherit = "obj.mourning_mourner_legs"
+tradeable = false
+[item.params]
+"param.mourner_gear" = 1
+
+[[item]]
+id = "obj.mourning_mourner_top"
+inherit = "obj.mourning_mourner_top"
+tradeable = false
+[item.params]
+"param.mourner_gear" = 1
+
+[[item]]
+id = "obj.oathplate_chest"
+inherit = "obj.oathplate_chest"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.oathplate_helm"
+inherit = "obj.oathplate_helm"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.oathplate_legs"
+inherit = "obj.oathplate_legs"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.ring_of_endurance"
+inherit = "obj.ring_of_endurance"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.ring_of_endurance_nocharges"
+inherit = "obj.ring_of_endurance_nocharges"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.robe_darkness_head"
+inherit = "obj.robe_darkness_head"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.robe_darkness_legs"
+inherit = "obj.robe_darkness_legs"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.robe_darkness_top"
+inherit = "obj.robe_darkness_top"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.rondache"
+inherit = "obj.rondache"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.saradomin_cape"
+inherit = "obj.saradomin_cape"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.saradominbook_complete"
+inherit = "obj.saradominbook_complete"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.skillcape_max_hood_saradomin"
+inherit = "obj.skillcape_max_hood_saradomin"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.skillcape_max_hood_saradomin2"
+inherit = "obj.skillcape_max_hood_saradomin2"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.skillcape_max_hood_zamorak"
+inherit = "obj.skillcape_max_hood_zamorak"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.skillcape_max_hood_zamorak2"
+inherit = "obj.skillcape_max_hood_zamorak2"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.skillcape_max_hood_zaros"
+inherit = "obj.skillcape_max_hood_zaros"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.skillcape_max_saradomin2_broken"
+inherit = "obj.skillcape_max_saradomin2_broken"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.skillcape_max_zamorak2_broken"
+inherit = "obj.skillcape_max_zamorak2_broken"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.skillcape_max_zaros"
+inherit = "obj.skillcape_max_zaros"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.skillcape_max_zaros_broken"
+inherit = "obj.skillcape_max_zaros_broken"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.sunspear"
+inherit = "obj.sunspear"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.trail_ancient_cloak"
+inherit = "obj.trail_ancient_cloak"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.trail_ancient_mitre"
+inherit = "obj.trail_ancient_mitre"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.trail_ancient_robe_l"
+inherit = "obj.trail_ancient_robe_l"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.trail_ancient_robe_t"
+inherit = "obj.trail_ancient_robe_t"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.trail_ancient_scarf"
+inherit = "obj.trail_ancient_scarf"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.trail_ancient_vambraces"
+inherit = "obj.trail_ancient_vambraces"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.trail_armadyl_cloak"
+inherit = "obj.trail_armadyl_cloak"
+[item.params]
+"param.godwars_faction" = 8
+
+[[item]]
+id = "obj.trail_armadyl_mitre"
+inherit = "obj.trail_armadyl_mitre"
+[item.params]
+"param.godwars_faction" = 8
+
+[[item]]
+id = "obj.trail_armadyl_robe_l"
+inherit = "obj.trail_armadyl_robe_l"
+[item.params]
+"param.godwars_faction" = 8
+
+[[item]]
+id = "obj.trail_armadyl_robe_t"
+inherit = "obj.trail_armadyl_robe_t"
+[item.params]
+"param.godwars_faction" = 8
+
+[[item]]
+id = "obj.trail_armadyl_scarf"
+inherit = "obj.trail_armadyl_scarf"
+[item.params]
+"param.godwars_faction" = 8
+
+[[item]]
+id = "obj.trail_armadyl_vambraces"
+inherit = "obj.trail_armadyl_vambraces"
+[item.params]
+"param.godwars_faction" = 8
+
+[[item]]
+id = "obj.trail_bandos_cloak"
+inherit = "obj.trail_bandos_cloak"
+[item.params]
+"param.godwars_faction" = 4
+
+[[item]]
+id = "obj.trail_bandos_mitre"
+inherit = "obj.trail_bandos_mitre"
+[item.params]
+"param.godwars_faction" = 4
+
+[[item]]
+id = "obj.trail_bandos_robe_l"
+inherit = "obj.trail_bandos_robe_l"
+[item.params]
+"param.godwars_faction" = 4
+
+[[item]]
+id = "obj.trail_bandos_robe_t"
+inherit = "obj.trail_bandos_robe_t"
+[item.params]
+"param.godwars_faction" = 4
+
+[[item]]
+id = "obj.trail_bandos_scarf"
+inherit = "obj.trail_bandos_scarf"
+[item.params]
+"param.godwars_faction" = 4
+
+[[item]]
+id = "obj.trail_bandos_vambraces"
+inherit = "obj.trail_bandos_vambraces"
+[item.params]
+"param.godwars_faction" = 4
+
+[[item]]
+id = "obj.trail_saradomin_cloak"
+inherit = "obj.trail_saradomin_cloak"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.trail_saradomin_mitre"
+inherit = "obj.trail_saradomin_mitre"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.trail_saradomin_robe_l"
+inherit = "obj.trail_saradomin_robe_l"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.trail_saradomin_robe_t"
+inherit = "obj.trail_saradomin_robe_t"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.trail_saradomin_scarf"
+inherit = "obj.trail_saradomin_scarf"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.trail_saradomin_vambraces"
+inherit = "obj.trail_saradomin_vambraces"
+[item.params]
+"param.godwars_faction" = 1
+
+[[item]]
+id = "obj.trail_zamorak_cloak"
+inherit = "obj.trail_zamorak_cloak"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.trail_zamorak_mitre"
+inherit = "obj.trail_zamorak_mitre"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.trail_zamorak_robe_l"
+inherit = "obj.trail_zamorak_robe_l"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.trail_zamorak_robe_t"
+inherit = "obj.trail_zamorak_robe_t"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.trail_zamorak_scarf"
+inherit = "obj.trail_zamorak_scarf"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.trail_zamorak_vambraces"
+inherit = "obj.trail_zamorak_vambraces"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.virtus_legs"
+inherit = "obj.virtus_legs"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.virtus_mask"
+inherit = "obj.virtus_mask"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.virtus_top"
+inherit = "obj.virtus_top"
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.vyre_legs"
+inherit = "obj.vyre_legs"
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyre_shoes"
+inherit = "obj.vyre_shoes"
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyre_torso"
+inherit = "obj.vyre_torso"
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_legs"
+inherit = "obj.vyrelord_legs"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_legs_1"
+inherit = "obj.vyrelord_legs_1"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_legs_10"
+inherit = "obj.vyrelord_legs_10"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_legs_11"
+inherit = "obj.vyrelord_legs_11"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_legs_12"
+inherit = "obj.vyrelord_legs_12"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_legs_2"
+inherit = "obj.vyrelord_legs_2"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_legs_3"
+inherit = "obj.vyrelord_legs_3"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_legs_4"
+inherit = "obj.vyrelord_legs_4"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_legs_5"
+inherit = "obj.vyrelord_legs_5"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_legs_6"
+inherit = "obj.vyrelord_legs_6"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_legs_7"
+inherit = "obj.vyrelord_legs_7"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_legs_8"
+inherit = "obj.vyrelord_legs_8"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_legs_9"
+inherit = "obj.vyrelord_legs_9"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_shoes"
+inherit = "obj.vyrelord_shoes"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_torso"
+inherit = "obj.vyrelord_torso"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_torso_1"
+inherit = "obj.vyrelord_torso_1"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_torso_10"
+inherit = "obj.vyrelord_torso_10"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_torso_11"
+inherit = "obj.vyrelord_torso_11"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_torso_12"
+inherit = "obj.vyrelord_torso_12"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_torso_2"
+inherit = "obj.vyrelord_torso_2"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_torso_3"
+inherit = "obj.vyrelord_torso_3"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_torso_4"
+inherit = "obj.vyrelord_torso_4"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_torso_5"
+inherit = "obj.vyrelord_torso_5"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_torso_6"
+inherit = "obj.vyrelord_torso_6"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_torso_7"
+inherit = "obj.vyrelord_torso_7"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_torso_8"
+inherit = "obj.vyrelord_torso_8"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.vyrelord_torso_9"
+inherit = "obj.vyrelord_torso_9"
+tradeable = false
+[item.params]
+"param.vyre_noble" = 1
+
+[[item]]
+id = "obj.zamorak_cape"
+inherit = "obj.zamorak_cape"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.zamorakbook_complete"
+inherit = "obj.zamorakbook_complete"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.zamrobebottom"
+inherit = "obj.zamrobebottom"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.zamrobetop"
+inherit = "obj.zamrobetop"
+[item.params]
+"param.godwars_faction" = 2
+
+[[item]]
+id = "obj.zaros_halo"
+inherit = "obj.zaros_halo"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.zaros_halo_broken"
+inherit = "obj.zaros_halo_broken"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.zaros_halo_trouver"
+inherit = "obj.zaros_halo_trouver"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 16
+
+[[item]]
+id = "obj.zarosbook_complete"
+inherit = "obj.zarosbook_complete"
+tradeable = false
+[item.params]
+"param.godwars_faction" = 16

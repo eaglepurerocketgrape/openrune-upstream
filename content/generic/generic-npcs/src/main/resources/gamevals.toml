@@ -11,3 +11,24 @@ aggression_tolerance_older_centre = 64497
 
 [gamevals.varobj]
 bottomless_milk_type = 64400
+
+[gamevals.param]
+godwars_faction = 64400
+aggro_faction = 64401
+aggro_if_goditem = 64402
+aggro_unless_greegree = 64403
+aggro_unless_vyre_gear = 64404
+aggro_unless_mourner_gear = 64405
+aggro_if_weapon = 64406
+aggro_if_armed = 64407
+aggro_unless_obj = 64408
+aggro_unless_quest = 64409
+greegree = 64410
+vyre_noble = 64411
+mourner_gear = 64412
+aggro_call_help = 64413
+aggro_call_help_text = 64414
+
+[gamevals.hunt]
+persistent_aggressive_melee = 64400
+persistent_aggressive_ranged = 64401

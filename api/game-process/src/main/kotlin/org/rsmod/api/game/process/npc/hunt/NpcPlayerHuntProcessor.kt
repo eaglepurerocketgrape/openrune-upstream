@@ -2,13 +2,16 @@ package org.rsmod.api.game.process.npc.hunt
 
 import dev.openrune.ServerCacheManager
 import dev.openrune.types.HuntModeType
+import dev.openrune.types.NpcMode
 import dev.openrune.types.hunt.HuntCheckNotTooStrong
 import dev.openrune.types.hunt.HuntType
 import jakarta.inject.Inject
 import org.rsmod.api.config.constants
 import org.rsmod.api.hunt.Hunt
+import org.rsmod.api.npc.aggression.AggressionGate
 import org.rsmod.api.npc.aggression.AggressionTolerance
 import org.rsmod.api.npc.isValidTarget
+import org.rsmod.api.player.isValidTarget
 import org.rsmod.api.random.CoreRandom
 import org.rsmod.api.random.GameRandom
 import org.rsmod.game.MapClock
@@ -24,7 +27,10 @@ constructor(
     private val mapClock: MapClock,
     private val hunt: Hunt,
     private val tolerance: AggressionTolerance,
+    aggressionGates: Set<AggressionGate>,
 ) {
+    private val aggressionGates = aggressionGates.toTypedArray()
+
     public fun process(npc: Npc) {
         if (!npc.isValidTarget() || npc.isDelayed) {
             return
@@ -60,9 +66,10 @@ constructor(
         var target = PlayerUid.NULL
         var count = 0
 
+        // UNVERIFIED: Per-NPC hunt, attack and chase ranges in the NPC overlay (estimates).
         val players = hunt.findPlayers(coords, huntRange, mode.checkVis)
         for (player in players) {
-            if (player.isInvisible) {
+            if (!canHunt(player)) {
                 continue
             }
 
@@ -171,8 +178,14 @@ constructor(
                 }
             }
 
+            if (mode.findNewMode != NpcMode.PlayerEscape &&
+                aggressionGates.any { !it.permitsAggression(this, player) }
+            ) {
+                continue
+            }
+
             count++
-            if (random.of(minInclusive = 0, maxInclusive = count) == 0) {
+            if (random.of(count) == 0) {
                 target = player.uid
             }
         }
@@ -187,10 +200,7 @@ constructor(
         return false
     }
 
-    // TODO(combat): Wilderness indicator.
-    private fun Player.isInWilderness(): Boolean {
-        return false
-    }
+    private fun Player.isInWilderness(): Boolean = vars["varbit.inside_wilderness"] == 1
 
     // Hunt can be quite expensive if not careful. We are assuming that using a possibly delayed
     // multiway indicator will not have any inaccuracies in emulation. If it does, we can change
@@ -199,3 +209,7 @@ constructor(
         return vars["varbit.multiway_indicator"] == 1
     }
 }
+
+internal fun Npc.canHunt(player: Player): Boolean =
+    level == player.level && player.isValidTarget() &&
+        spawnCoords.chebyshevDistance(player.coords) <= type.maxRange + type.attackRange

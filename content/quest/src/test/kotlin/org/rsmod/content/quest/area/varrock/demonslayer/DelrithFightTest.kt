@@ -100,6 +100,7 @@ class DelrithFightTest {
         assertEquals(1, f.player.vars[CUTSCENE_STATUS])
         f.assertTabs(open = false)
         assertEquals(4, f.npcs.count())
+        assertTrue(f.npcs.none { it.huntRange > 0 && it.huntMode != null })
         f.client.messages.clear()
         f.player.clearPendingAction(f.events)
         f.assertAborted(region)

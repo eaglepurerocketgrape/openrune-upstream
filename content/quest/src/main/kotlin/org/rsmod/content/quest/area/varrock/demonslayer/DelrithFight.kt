@@ -255,6 +255,8 @@ constructor(
 
     private fun spawn(session: Session, type: String, coords: CoordGrid): Npc {
         val npc = Npc(type, coords)
+        // The scene decides when these actors attack, even when their world spawns hunt.
+        npc.setHunt(0)
         npcRepo.add(npc, SCENE_TICKS)
         npc.noneMode()
         session.npcs += npc

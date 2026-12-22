@@ -42,6 +42,8 @@ import org.rsmod.api.net.rsprot.handlers.MoveGameClickHandler
 import org.rsmod.api.net.rsprot.handlers.OpLocHandler
 import org.rsmod.api.net.rsprot.handlers.OpNpcHandler
 import org.rsmod.api.net.rsprot.handlers.ResumePCountDialogHandler
+import org.rsmod.api.npc.aggression.AggressionGate
+import org.rsmod.api.npc.aggression.ConditionalAggression
 import org.rsmod.api.npc.apPlayer2
 import org.rsmod.api.npc.hit.NpcDamageContributor
 import org.rsmod.api.npc.hit.NpcHitpointsFloorHook
@@ -911,6 +913,8 @@ constructor(
 
             Multibinder.newSetBinder(binder(), NpcDamageContributor::class.java)
             Multibinder.newSetBinder(binder(), NpcHitpointsFloorHook::class.java)
+            Multibinder.newSetBinder(binder(), AggressionGate::class.java)
+                .addBinding().to(ConditionalAggression::class.java)
             Multibinder.newSetBinder(binder(), PlayerInvUpdateHook::class.java)
             Multibinder.newSetBinder(binder(), PlayerPostTickHook::class.java)
             Multibinder.newSetBinder(binder(), PlayerGroundItemDropHook::class.java)

@@ -2,7 +2,9 @@ package org.rsmod.content.quest.area.ardougne.tribaltotem
 
 import jakarta.inject.Inject
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.repo.loc.LocRepository
+import org.rsmod.api.script.onIfClose
 import org.rsmod.api.script.onIfModalButton
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.content.quest.util.swingThrough
@@ -32,6 +34,9 @@ class HandelmortDoor @Inject constructor(private val locRepo: LocRepository) : P
         }
         onIfModalButton("component.tribal_door:tribalenter") { enter() }
         onIfModalButton("component.tribal_door:close") { ifCloseSub(INTERFACE) }
+        onIfClose(INTERFACE) {
+            if (player.vars[BUSY] != 0) VarPlayerIntMapSetter.set(player, BUSY, 0)
+        }
     }
 
     private suspend fun ProtectedAccess.openLock() {
@@ -40,6 +45,8 @@ class HandelmortDoor @Inject constructor(private val locRepo: LocRepository) : P
             if (player.vars[dial.varbit] == 0) vars[dial.varbit] = 1
         }
         ifOpenMainModal(INTERFACE)
+        delay(1)
+        if (player.ui.containsModal(INTERFACE)) vars[BUSY] = 1
     }
 
     private fun ProtectedAccess.turn(dial: Dial, step: Int) {
@@ -57,14 +64,16 @@ class HandelmortDoor @Inject constructor(private val locRepo: LocRepository) : P
             return
         }
         vars[UNLOCKED] = 1
-        ifCloseSub(INTERFACE)
         mes("The combination seems correct!")
+        vars[BUSY] = 0
+        ifCloseSub(INTERFACE)
     }
 
     private class Dial(val varbit: String, val left: String, val right: String)
 
     private companion object {
         const val INTERFACE = "interface.tribal_door"
+        const val BUSY = "varbit.busy"
         const val UNLOCKED = "varbit.tribal_totem_door_unlocked"
         const val OPEN_LEAF = "loc.inactiveposhdoor"
         const val CODE = "KURT"

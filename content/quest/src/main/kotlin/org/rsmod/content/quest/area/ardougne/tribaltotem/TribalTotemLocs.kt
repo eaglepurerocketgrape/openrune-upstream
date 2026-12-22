@@ -127,11 +127,24 @@ constructor(private val tribalTotem: TribalTotemQuest, private val locRepo: LocR
     }
 
     private suspend fun ProtectedAccess.openChest(chest: BoundLocInfo) {
-        arriveDelay()
         if (!locRepo.findLoc(chest.coords, CLOSED_CHEST)) return
-        soundSynth("synth.chest_open")
         player.spam("You open the chest.")
-        locRepo.change(chest, OPEN_CHEST, CHEST_TICKS)
+        val walkedUp = player.hasMovedPreviousCycle
+        if (walkedUp) {
+            arriveDelay()
+            if (!locRepo.findLoc(chest.coords, CLOSED_CHEST)) return
+            vars[BUSY] = 1
+        }
+        try {
+            anim("seq.human_openchest")
+            soundSynth("synth.chest_open")
+            delay(1)
+        } finally {
+            if (walkedUp) vars[BUSY] = 0
+        }
+        if (locRepo.findLoc(chest.coords, CLOSED_CHEST)) {
+            locRepo.change(chest, OPEN_CHEST, CHEST_TICKS)
+        }
     }
 
     private suspend fun ProtectedAccess.closeChest(chest: BoundLocInfo) {
@@ -156,12 +169,18 @@ constructor(private val tribalTotem: TribalTotemQuest, private val locRepo: LocR
             mes("You don't have enough inventory space.")
             return
         }
+        anim("seq.human_closechest")
         soundSynth("synth.chest_close")
         delay(1)
         if (locRepo.findLoc(chest.coords, OPEN_CHEST)) {
             locRepo.change(chest, CLOSED_CHEST, CHEST_TICKS)
         }
-        objbox(TOTEM, "Inside the chest you find the tribal totem.")
+        vars[BUSY] = 1
+        try {
+            objbox(TOTEM, "Inside the chest you find the tribal totem.")
+        } finally {
+            vars[BUSY] = 0
+        }
     }
 
     private companion object {
@@ -170,6 +189,7 @@ constructor(private val tribalTotem: TribalTotemQuest, private val locRepo: LocR
         const val STAIRS = "loc.totemtrapstairs"
         const val CLOSED_CHEST = "loc.totemshutchest"
         const val OPEN_CHEST = "loc.totemopenchest"
+        const val BUSY = "varbit.busy"
 
         // UNVERIFIED: Chest auto-close duration (existing chest convention).
         const val CHEST_TICKS = 100

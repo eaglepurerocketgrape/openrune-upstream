@@ -472,10 +472,12 @@ class TribalTotemInteractionTest {
         f.loc(Combo, ComboCoords, shape = LocShape.WallStraight)
         f.finish()
         assertEquals(listOf(1, 1, 1, 1), f.dials())
+        assertEquals(1, f.player.vars["varbit.busy"])
 
         f.press("component.tribal_door:tribalenter")
         assertTrue(f.output().contains("This combination is incorrect."), f.output())
         assertTrue(f.player.ui.containsModal("interface.tribal_door"))
+        assertEquals(1, f.player.vars["varbit.busy"])
 
         f.dial("a", 10)
         f.dial("b", -6)
@@ -489,6 +491,7 @@ class TribalTotemInteractionTest {
         f.press("component.tribal_door:tribalenter")
         assertTrue(f.output().contains("The combination seems correct!"), f.output())
         assertFalse(f.player.ui.containsModal("interface.tribal_door"))
+        assertEquals(0, f.player.vars["varbit.busy"])
     }
 
     @Test
@@ -522,6 +525,7 @@ class TribalTotemInteractionTest {
         f.loc(Combo, ComboCoords, shape = LocShape.WallStraight)
         f.finish()
         f.press("component.tribal_door:close")
+        assertEquals(0, f.player.vars["varbit.busy"])
         f.loc(Combo, ComboCoords, shape = LocShape.WallStraight)
         f.finish()
         assertTrue(f.player.ui.containsModal("interface.tribal_door"))
@@ -650,6 +654,7 @@ class TribalTotemInteractionTest {
         val f = Fixture(MANSION_ENTERED)
         f.place(ShutChest, ChestCoords, LocShape.CentrepieceStraight, LocAngle.South)
         f.loc(ShutChest, ChestCoords)
+        assertTrue(f.locs.findLoc(ChestCoords, ShutChest))
         f.finish()
         val open = "loc.totemopenchest".asRSCM(RSCMType.LOC)
         assertTrue(f.locs.findAll(ChestCoords).any { it.id == open })

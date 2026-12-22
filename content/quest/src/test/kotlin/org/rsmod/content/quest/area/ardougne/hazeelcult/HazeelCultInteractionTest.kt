@@ -68,6 +68,7 @@ import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
+import org.rsmod.game.entity.player.SessionStateEvent
 import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.InvVirtualStorageHolder
@@ -940,6 +941,28 @@ class HazeelCultInteractionTest {
     }
 
     @Test
+    fun `logging into an interrupted ritual restores position, roofs and area sounds`() {
+        val f = Fixture(7)
+        val returnTile = CoordGrid(2606, 9672, 0)
+        f.player.hazeelSceneReturn = returnTile.packed
+        f.player.hazeelGivenScroll = true
+        VarPlayerIntMapSetter.set(f.player, "varbit.option_hide_rooftops_override", 1)
+        VarPlayerIntMapSetter.set(f.player, "varp.option_areasounds_override", 25)
+        VarPlayerIntMapSetter.set(f.player, "varp.areasounds_override", 1)
+
+        f.prepareLogin()
+
+        assertEquals(returnTile, f.player.coords)
+        assertEquals(0, f.player.hazeelSceneReturn)
+        assertEquals(0, f.player.vars["varbit.option_hide_rooftops_override"])
+        assertEquals(0, f.player.vars["varp.option_areasounds_override"])
+        assertEquals(0, f.player.vars["varp.areasounds_override"])
+        assertEquals(7, f.stage())
+        assertTrue(f.player.hazeelGivenScroll)
+        assertFalse(f.player.hazeelRevived)
+    }
+
+    @Test
     fun `interrupting the final fade preserves Accept Aid and the completed revival`() {
         val f = Fixture(7)
         f.player.hazeelGivenScroll = true
@@ -1201,6 +1224,7 @@ class HazeelCultInteractionTest {
             val scripts = ScriptContext(events, CheatCommandMap(), EngineQueueCache())
             with(quest) { scripts.startup() }
             val scenes = HazeelCultScenes(RegionRepository(regions), npcs, locs)
+            with(scenes) { scripts.startup() }
             val household = HazeelCultHousehold(quest, scenes)
             with(household) { scripts.startup() }
             with(HazeelCultCult(quest, aiInteractions, scenes)) { scripts.startup() }
@@ -1212,6 +1236,10 @@ class HazeelCultInteractionTest {
             for (level in 0..2) {
                 collision.allocateIfAbsent(x, z, level)
             }
+        }
+
+        fun prepareLogin() {
+            events.publish(SessionStateEvent.PrepareLogin(player))
         }
 
         fun stage() = quest.quest.getQuestStage(player)

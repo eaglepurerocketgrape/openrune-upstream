@@ -6,6 +6,7 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.api.repo.region.RegionRepository
@@ -39,6 +40,7 @@ class HazeelCultScenes @Inject constructor(
             if (returnTile != 0) {
                 player.coords = CoordGrid(returnTile)
                 player.hazeelSceneReturn = 0
+                setSceneVars(player, roofs = 0, volume = 0)
             }
         }
         onPlayerLogout { leases.remove(player)?.let(regions::unprotect) }
@@ -175,10 +177,14 @@ class HazeelCultScenes @Inject constructor(
     }
 
     private fun ProtectedAccess.setSceneOverrides(roofs: Int, volume: Int) {
-        vars["varbit.option_hide_rooftops_override"] = roofs
-        vars["varp.option_areasounds_override"] = volume
-        vars["varp.areasounds_override"] = if (volume == 0) 0 else 1
+        setSceneVars(player, roofs, volume)
         runClientScript("clientscript.settings_apply_remove_roof".asRSCM(RSCMType.CLIENTSCRIPT))
+    }
+
+    private fun setSceneVars(player: Player, roofs: Int, volume: Int) {
+        VarPlayerIntMapSetter.set(player, "varbit.option_hide_rooftops_override", roofs)
+        VarPlayerIntMapSetter.set(player, "varp.option_areasounds_override", volume)
+        VarPlayerIntMapSetter.set(player, "varp.areasounds_override", if (volume == 0) 0 else 1)
     }
 
     private inner class SceneActors(private val tiles: SceneRegion) {

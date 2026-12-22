@@ -56,6 +56,14 @@ constructor(
             delay(1)
             telejump(HouseLadderLanding)
         }
+        onOpLoc1(MansionStairsUp) {
+            arriveDelay()
+            telejump(MansionUpperLanding)
+        }
+        onOpLoc1(MansionStairsDown) {
+            arriveDelay()
+            telejump(MansionGroundLanding)
+        }
 
         onOpLoc1(Range) { inspectRange() }
         onOpLocU(Range, Poison) { pourPoison() }
@@ -354,6 +362,8 @@ constructor(
         const val CaveEntrance = "loc.hazeelcultcave"
         const val BasementLadderDown = "loc.carnillean_ladder_down"
         const val BasementLadderUp = "loc.carnillean_ladder_up"
+        const val MansionStairsUp = "loc.carnillean_stairs"
+        const val MansionStairsDown = "loc.carnillean_stairstop"
         const val Range = "loc.carnilleanrange"
         const val Crate = "loc.carnilleancrate"
         const val Wall = "loc.carnilleanbookcase"
@@ -376,5 +386,7 @@ constructor(
 
         val Basement = CoordGrid(2544, 9695, 0)
         val HouseLadderLanding = CoordGrid(2570, 3268, 0)
+        val MansionUpperLanding = CoordGrid(2568, 3267, 1)
+        val MansionGroundLanding = CoordGrid(2568, 3271, 0)
     }
 }

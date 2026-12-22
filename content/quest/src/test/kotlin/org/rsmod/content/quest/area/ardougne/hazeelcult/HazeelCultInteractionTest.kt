@@ -374,6 +374,20 @@ class HazeelCultInteractionTest {
     }
 
     @Test
+    fun `the mansion stairs land in the hall on both floors`() {
+        val f = Fixture(7)
+        val downstairs = CoordGrid(2568, 3271, 0)
+        val upstairs = CoordGrid(2568, 3267, 1)
+        f.player.coords = downstairs
+        f.loc("loc.carnillean_stairs", CoordGrid(2568, 3268, 0))
+        f.finish()
+        assertEquals(upstairs, f.player.coords)
+        f.loc("loc.carnillean_stairstop", CoordGrid(2568, 3268, 1))
+        f.finish()
+        assertEquals(downstairs, f.player.coords)
+    }
+
+    @Test
     fun `the raft will not move with no valve set correctly`() {
         val f = Fixture(5)
         f.player.hazeelSewerChat = true

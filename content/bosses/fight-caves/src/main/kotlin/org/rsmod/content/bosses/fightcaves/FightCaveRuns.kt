@@ -377,7 +377,7 @@ constructor(
         run.nextHealCycle[healer] = now + HEALER_HEAL_INTERVAL
         if (healer !in run.distractedHealers) healer.faceNpc(jad)
         healer.anim(HEAL_SEQ)
-        jad.spotanim(HEAL_SPOTANIM, height = 64)
+        jad.spotanim(HEAL_SPOTANIM, height = 256)
         run.player.soundSynth(HEAL_SOUND)
         jad.hitpoints = (jad.hitpoints + HEALER_HEAL_AMOUNT).coerceAtMost(jad.baseHitpointsLvl)
         if (jad.hitpoints >= jad.baseHitpointsLvl) run.healersSummoned = false

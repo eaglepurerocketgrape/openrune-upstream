@@ -173,7 +173,7 @@ object BossCombat {
         deps: BossDeps,
         onCombatTick: (suspend StandardNpcAccess.(Player) -> Unit)?,
     ) {
-        if (deps.encounterRegistry.of(npc).spec.ambient) return
+        if (!npc.isAliveInWorld() || deps.encounterRegistry.of(npc).spec.ambient) return
         onCombatTick?.invoke(this, target)
         tickEncounter(npc, this, target, deps)
     }
@@ -197,6 +197,7 @@ object BossCombat {
     }
 
     private fun tickEncounter(npc: Npc, access: StandardNpcAccess?, target: Player?, deps: BossDeps) {
+        if (!npc.isAliveInWorld()) return
         val encounter = deps.encounterRegistry.of(npc)
         val spec = encounter.spec
         if (encounter.currentPhase == null) return

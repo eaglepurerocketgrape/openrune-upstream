@@ -455,12 +455,12 @@ private fun Player.strongQueueImpactHit(
     modifier: PlayerHitModifier,
 ) {
     val deferred = DeferredPlayerHit(builder, modifier)
-    strongQueue("queue.impact_hit", delay, deferred)
+    strongQueue("queue.impact_hit", delay.coerceAtLeast(1), deferred)
 }
 
 private fun Player.queueImpactHit(delay: Int, builder: HitBuilder, modifier: PlayerHitModifier) {
     val deferred = DeferredPlayerHit(builder, modifier)
-    queue("queue.impact_hit", delay, deferred)
+    queue("queue.impact_hit", delay.coerceAtLeast(1), deferred)
 }
 
 /* Internal functions. */

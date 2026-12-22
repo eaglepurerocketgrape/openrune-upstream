@@ -53,7 +53,9 @@ constructor(
     }
 
     private fun Npc.revealProcess() {
-        reveal.process(this)
+        if (isSlotAssigned) {
+            reveal.process(this)
+        }
     }
 
     private fun Npc.processHunt() {

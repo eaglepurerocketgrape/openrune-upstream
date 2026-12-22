@@ -3,11 +3,13 @@ package dev.openrune.codec.osrs.impl
 import dev.openrune.definition.type.NpcType
 import dev.openrune.definition.type.ObjectType
 import dev.openrune.gamevals.GameValProvider
+import dev.openrune.tools.parseExamines
 import dev.openrune.types.NpcServerType
 import dev.openrune.types.ObjectServerType
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 
@@ -40,6 +42,25 @@ class ServerExamineCodecTest {
         assertAll(
             { assertEquals(expected, npc.examine, "NPC examine") },
             { assertEquals(expected, loc.desc, "Location examine") },
+        )
+    }
+
+    @Test
+    fun `CSV examine preserves commas and unescapes quotes`() {
+        val rows = """
+            1278,A commonly found tree.
+            891,"I don't know much about art, but I like this."
+
+            48550,"Not to be confused with one of those ""strangled"" plants."
+        """.trimIndent()
+
+        assertEquals(
+            mapOf(
+                1278 to "A commonly found tree.",
+                891 to "I don't know much about art, but I like this.",
+                48550 to "Not to be confused with one of those \"strangled\" plants.",
+            ),
+            parseExamines(rows.lineSequence()),
         )
     }
 

@@ -166,7 +166,7 @@ constructor(
     private fun rejectPendingRequests() {
         while (true) {
             val request = pendingRequests.poll() ?: break
-            request.callback(AccountLoadResponse.Err.ShutdownInProgress)
+            deliverResponse(request, AccountLoadResponse.Err.ShutdownInProgress)
         }
     }
 
@@ -194,8 +194,8 @@ constructor(
         if (response == null) {
             logger.warn { "Account load timed out for: '${request.accountName}'" }
         }
-        request.callback(response ?: AccountLoadResponse.Err.Timeout)
         pendingBatch[index] = null
+        deliverResponse(request, response ?: AccountLoadResponse.Err.Timeout)
     }
 
     private suspend fun handleRequest(request: AccountLoadRequest): AccountLoadResponse {
@@ -332,7 +332,17 @@ constructor(
 
     private fun rejectPendingBatch() {
         for (request in pendingBatch) {
-            request?.callback?.invoke(AccountLoadResponse.Err.InternalServiceError)
+            if (request != null) {
+                deliverResponse(request, AccountLoadResponse.Err.InternalServiceError)
+            }
+        }
+    }
+
+    private fun deliverResponse(request: AccountLoadRequest, response: AccountLoadResponse) {
+        try {
+            request.callback(response)
+        } catch (e: Exception) {
+            logger.error(e) { "Error delivering account load response." }
         }
     }
 

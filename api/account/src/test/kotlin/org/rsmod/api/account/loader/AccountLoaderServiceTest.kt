@@ -15,7 +15,7 @@ import org.rsmod.game.world.WorldType
 
 class AccountLoaderServiceTest {
     @Test
-    fun `batch failure rejects only requests without completed callbacks`() = runBlocking {
+    fun `batch failure notifies pending requests once even when callbacks throw`() = runBlocking {
         val createFailure = AccountLoadResponse.Err.Exception(IllegalStateException("create failed"))
         val database = mockk<GameDatabase>()
         coEvery { database.withTransaction<String?>(any()) } returns null
@@ -31,6 +31,7 @@ class AccountLoaderServiceTest {
         service.queue(
             AccountLoadRequest.WorldTypeSwitch(AccountLoadAuth.UnknownDevice, "read", WorldType.MAIN) {
                 responses.getOrPut("read", ::mutableListOf).add(it)
+                error("Callback failed after receiving the read result")
             }
         )
         for (account in listOf("completed-write", "failed-write", "pending-write")) {
@@ -42,6 +43,9 @@ class AccountLoaderServiceTest {
                     WorldType.MAIN,
                 ) {
                     responses.getOrPut(account, ::mutableListOf).add(it)
+                    if (account == "failed-write") {
+                        error("Callback failed after receiving the rejection")
+                    }
                 }
             )
         }
@@ -52,5 +56,26 @@ class AccountLoaderServiceTest {
         assertEquals(listOf(createFailure), responses["completed-write"])
         assertEquals(listOf(AccountLoadResponse.Err.InternalServiceError), responses["failed-write"])
         assertEquals(listOf(AccountLoadResponse.Err.InternalServiceError), responses["pending-write"])
+    }
+
+    @Test
+    fun `shutdown notifies later requests when an earlier callback throws`() = runBlocking {
+        val service = AccountLoaderService(mockk(), mockk(), emptySet(), mockk())
+        val responses = mutableListOf<AccountLoadResponse>()
+        service.queue(
+            AccountLoadRequest.WorldTypeSwitch(AccountLoadAuth.UnknownDevice, "first", WorldType.MAIN) {
+                responses.add(it)
+                error("Callback failed after receiving the shutdown rejection")
+            }
+        )
+        service.queue(
+            AccountLoadRequest.WorldTypeSwitch(AccountLoadAuth.UnknownDevice, "second", WorldType.MAIN) {
+                responses.add(it)
+            }
+        )
+
+        service.shutdown()
+
+        assertEquals(List(2) { AccountLoadResponse.Err.ShutdownInProgress }, responses)
     }
 }

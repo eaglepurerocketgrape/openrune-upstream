@@ -4,6 +4,7 @@ import com.github.michaelbull.logging.InlineLogger
 import dev.or2.central.account.AccountData
 import dev.or2.central.account.Rights
 import java.time.LocalDateTime
+import net.rsprot.protocol.api.Session
 import net.rsprot.protocol.api.login.GameLoginResponseHandler
 import net.rsprot.protocol.loginprot.incoming.util.AuthenticationType
 import net.rsprot.protocol.loginprot.incoming.util.LoginBlock
@@ -144,7 +145,7 @@ class AccountLoadResponseHook(
             val storedSecret = twoFactor.twoFactorSecret
             if (storedSecret == null) {
                 writeErrorResponse(LoginResponse.InvalidAuthenticatorCode)
-                logger.error { "Two-factor enabled without a stored secret: ${response.account}" }
+                logger.error { "Two-factor enabled without a stored secret: accountId=${response.account.accountId}" }
                 return
             }
 
@@ -177,7 +178,7 @@ class AccountLoadResponseHook(
         if (inconsistentSessionTimestamps) {
             logger.error {
                 "Character last_login set but last_logout null (invalid row) — login aborted: " +
-                    response.account
+                    "accountId=${response.account.accountId}"
             }
             writeErrorResponse(LoginResponse.InvalidSave)
             return
@@ -267,7 +268,7 @@ class AccountLoadResponseHook(
             accountRegistry.queueLogin(player, response, ::safeHandleGameLogin)
         } catch (e: Exception) {
             writeErrorResponse(LoginResponse.ConnectFail)
-            logger.error(e) { "Could not queue login for account: ${response.account}" }
+            logger.error(e) { "Could not queue login: accountId=${response.account.accountId}" }
         }
     }
 
@@ -343,15 +344,18 @@ class AccountLoadResponseHook(
         }
     }
 
-    // Since logins are processed on the game thread, we isolate player-specific failures to prevent
-    // them from affecting the server. Exceptions are caught, logged, and a generic failure response
-    // is sent to the player's channel.
     private fun safeHandleGameLogin(player: Player, loadResponse: AccountLoadResponse.Ok) {
         val startedAt = System.nanoTime()
+        var acceptedSession: Session<Player>? = null
         try {
-            handleGameLogin(player, loadResponse)
+            handleGameLogin(player, loadResponse) { acceptedSession = it }
         } catch (e: Exception) {
-            writeErrorResponse(LoginResponse.ConnectFail)
+            val session = acceptedSession
+            if (session == null) {
+                writeErrorResponse(LoginResponse.ConnectFail)
+            } else {
+                session.requestClose()
+            }
             logger.error(e) { "Error handling login for player: $player" }
         } finally {
             val elapsedMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt)
@@ -371,7 +375,11 @@ class AccountLoadResponseHook(
         }
     }
 
-    private fun handleGameLogin(player: Player, loadResponse: AccountLoadResponse.Ok) {
+    private inline fun handleGameLogin(
+        player: Player,
+        loadResponse: AccountLoadResponse.Ok,
+        onAccepted: (Session<Player>) -> Unit,
+    ) {
 
         if (playerRegistry.isOnline(player.userId)) {
             writeErrorResponse(LoginResponse.Duplicate)
@@ -427,6 +435,7 @@ class AccountLoadResponseHook(
         val response = player.createLoginResponse(slotId, loadResponse.auth)
         val responseStart = System.nanoTime()
         val session = channelResponses.writeSuccessfulResponse(response, loginBlock)
+        onAccepted(session)
         val responseMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - responseStart)
 
         val disconnectionHook =

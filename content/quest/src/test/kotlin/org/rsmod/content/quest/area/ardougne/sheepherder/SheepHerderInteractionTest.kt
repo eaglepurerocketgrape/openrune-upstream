@@ -18,6 +18,7 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import kotlin.random.Random
+import net.rsprot.protocol.game.outgoing.interfaces.IfSetText
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -465,7 +466,7 @@ class SheepHerderInteractionTest {
         f.pen(SheepColour.RED)
         val pen = f.spawnPenSheep(SheepColour.RED)
         f.feed(pen, SheepColour.RED)
-        assertTrue(f.said("It happily eats it"))
+        assertTrue(f.showed("You feed some poisoned sheep-food to the sheep.<br>It happily eats it."))
         assertTrue(f.said("collapses dead onto the floor"))
         assertEquals(SheepState.BONES, f.sheep.state(f.player, SheepColour.RED))
         assertEquals(1, f.groundBones(SheepColour.RED))
@@ -997,6 +998,8 @@ class SheepHerderInteractionTest {
                 coroutine.advance()
             }
         }
+
+        fun showed(text: String) = client.messages.any { it is IfSetText && it.text == text }
 
         fun output() = client.messages.joinToString("\n").replace("<br>", " ")
     }

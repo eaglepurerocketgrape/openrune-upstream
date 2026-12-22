@@ -87,7 +87,7 @@ constructor(
             return
         }
         if (!canFeed(npc, colour, slot)) return
-        mesbox("You feed some poisoned sheep-food to the sheep. It happily eats it.")
+        mesbox("You feed some poisoned sheep-food to the sheep.<br>It happily eats it.")
         ifCloseChat()
         if (!canFeed(npc, colour, slot)) return
         player.npcAnimSpecific(npc, sheepDeath)

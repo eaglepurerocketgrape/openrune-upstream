@@ -19,9 +19,9 @@ import org.rsmod.api.script.onOpHeldU
 import org.rsmod.content.quest.manager.ItemRewardDisplay
 import org.rsmod.content.quest.manager.QuestRequirements
 import org.rsmod.content.quest.manager.QuestScript
-import org.rsmod.content.quest.manager.chooseLampSkill
 import org.rsmod.content.quest.manager.rewards
 import org.rsmod.content.quest.manager.startQuestPrompt
+import org.rsmod.content.quest.manager.withLampSkill
 import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.InvObj
 import org.rsmod.map.CoordGrid
@@ -921,16 +921,19 @@ class ClientOfKourend @Inject constructor(private val objRepo: ObjRepository) :
 
     private suspend fun ProtectedAccess.rubLamp(slot: Int) {
         if (stage(player) !in CompleteStage until CompleteStage + LampCount) return
-        val stat = chooseLampSkill("Choose the stat you wish to be advanced!") ?: return
-        val progress = stage(player)
-        if (progress !in CompleteStage until CompleteStage + LampCount) return
-        if (invDel(inv, Lamp, slot = slot).failure) return
-        VarPlayerIntMapSetter.set(player, PROGRESS, progress + 1)
-        val gained = "%,d".format(Locale.US, statAdvance(stat, LampXp))
-        val skill = checkNotNull(ServerCacheManager.getStats(stat)).displayName.replaceFirstChar { it.uppercase() }
-        soundSynth("synth.found_gem")
-        startDialogue {
-            mesbox("<col=0000ff>Your wish has been granted!</col><br>You have been awarded $gained $skill experience!")
+        withLampSkill("Choose the stat you wish to be advanced!") { stat ->
+            val progress = stage(player)
+            if (progress !in CompleteStage until CompleteStage + LampCount) return@withLampSkill
+            if (invDel(inv, Lamp, slot = slot).failure) return@withLampSkill
+            VarPlayerIntMapSetter.set(player, PROGRESS, progress + 1)
+            val gained = "%,d".format(Locale.US, statAdvance(stat, LampXp))
+            val skill = checkNotNull(ServerCacheManager.getStats(stat)).displayName
+                .replaceFirstChar { it.uppercase() }
+            soundSynth("synth.found_gem")
+            mesbox(
+                "<col=0000ff>Your wish has been granted!</col><br>" +
+                    "You have been awarded $gained $skill experience!"
+            )
         }
     }
 

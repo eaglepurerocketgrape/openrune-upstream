@@ -17395,3 +17395,37 @@ id = "npc.pmoon_boss_winter_storm"
 inherit = "npc.pmoon_boss_winter_storm"
 moveRestrict = "NoClip"
 defaultMode = "None"
+
+[[npc]]
+id = "npc.piscarilius_generalstore_keeper"
+inherit = "npc.piscarilius_generalstore_keeper"
+[npc.params]
+"param.shop_sell_percentage" = 1100
+"param.shop_change_percentage" = 10
+
+[[npc]]
+id = "npc.arceuus_generalstore"
+inherit = "npc.arceuus_generalstore"
+[npc.params]
+"param.shop_sell_percentage" = 1400
+"param.shop_change_percentage" = 10
+
+[[npc]]
+id = "npc.lovakengj_generalstore"
+inherit = "npc.lovakengj_generalstore"
+[npc.params]
+"param.shop_sell_percentage" = 1100
+"param.shop_change_percentage" = 10
+
+[[npc]]
+id = "npc.shayzien_generalstore"
+inherit = "npc.shayzien_generalstore"
+[npc.params]
+"param.shop_change_percentage" = 3
+
+[[npc]]
+id = "npc.hosidius_generalstore"
+inherit = "npc.hosidius_generalstore"
+[npc.params]
+"param.shop_sell_percentage" = 1250
+"param.shop_change_percentage" = 10

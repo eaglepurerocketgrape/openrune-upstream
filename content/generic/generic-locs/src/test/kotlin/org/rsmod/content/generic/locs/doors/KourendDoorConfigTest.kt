@@ -85,9 +85,9 @@ class KourendDoorConfigTest {
                 "loc.archeuus_door_double_right_blue", "loc.archeuus_door_double_right_green",
                 "loc.archeuus_door_double_right_red", "loc.archeuus_door_double_right_turquoise",
             )),
-            Triple(Kind.Left, false, listOf("loc.wallkit_shayzien_door01_double_r")),
+            Triple(Kind.Left, false, listOf("loc.wallkit_shayzien_door01_double_r", MIRRORED_SINGLE)),
             Triple(Kind.Right, false, listOf("loc.wallkit_shayzien_door01_double_l")),
-            Triple(Kind.Single, false, listOf("loc.wallkit_shayzien_door01_l", "loc.wallkit_shayzien_door01_r")),
+            Triple(Kind.Single, false, listOf("loc.wallkit_shayzien_door01_l")),
             Triple(Kind.LeftGate, false, listOf("loc.fai_varrock_gate_l")),
             Triple(Kind.RightGate, false, listOf("loc.fai_varrock_gate_r")),
         )
@@ -119,6 +119,18 @@ class KourendDoorConfigTest {
         var checked = 0
         val missing = buildList {
             for ((type, coords, shape, angle) in spawns) {
+                if (type.gameval == OPEN_MIRRORED_SINGLE) {
+                    add("${type.gameval} at $coords: single door starts open")
+                    continue
+                }
+                if (type.gameval == MIRRORED_SINGLE) {
+                    val partner = DoorTranslations.translateClose(coords, shape, angle)
+                    if (shape != LocShape.WallStraight) add("${type.gameval} at $coords: expected a straight wall")
+                    if (byCoords[partner].orEmpty().any {
+                        it.shape == shape && it.type.contentGroup == Kind.Right.closedId
+                    }) add("${type.gameval} at $coords: unexpected right partner at $partner")
+                    continue
+                }
                 val (partner, group) = when (type.contentGroup) {
                     Kind.Left.closedId -> DoorTranslations.translateClose(coords, shape, angle) to Kind.Right
                     Kind.Right.closedId -> DoorTranslations.translateCloseOpposite(coords, shape, angle) to Kind.Left
@@ -127,8 +139,13 @@ class KourendDoorConfigTest {
                     else -> continue
                 }
                 checked++
-                if (byCoords[partner].orEmpty().none {
-                    it.shape == shape && it.angle == angle && it.type.contentGroup == group.closedId
+                val candidates = byCoords[partner].orEmpty()
+                if (group == Kind.Left && candidates.any {
+                    it.shape == shape && it.type.gameval == MIRRORED_SINGLE
+                }) add("${type.gameval} at $coords: single door at $partner would swing as its partner")
+                if (candidates.none {
+                    it.shape == shape && it.angle == angle && it.type.contentGroup == group.closedId &&
+                        it.type.gameval != MIRRORED_SINGLE
                 }) add("${type.gameval} at $coords: no ${group.name} partner at $partner")
             }
         }
@@ -145,6 +162,9 @@ class KourendDoorConfigTest {
     }
 
     private companion object {
+        const val MIRRORED_SINGLE = "loc.wallkit_shayzien_door01_r"
+        const val OPEN_MIRRORED_SINGLE = "loc.wallkit_shayzien_door01_r_open"
+
         val SKIPPED = mapOf(
             "loc.kore2_hos_door_inactive" to "locked door with no open stage",
             "loc.hos_grape_odddoor" to "occupied outhouse with no open stage",

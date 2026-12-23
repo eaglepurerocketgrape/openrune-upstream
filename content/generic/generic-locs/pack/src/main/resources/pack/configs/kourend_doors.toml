@@ -9,6 +9,7 @@ contentGroup = "content.closed_left_door"
 "param.opensound" = "synth.nicedoor_open"
 "param.double_door_open_sound_radius" = 1
 
+# UNVERIFIED: manual close sound (shared door default)
 [[object]]
 id = "loc.archeuus_door_double_left_turquoise_open"
 inherit = "loc.archeuus_door_double_left_turquoise_open"
@@ -29,6 +30,7 @@ contentGroup = "content.closed_right_door"
 "param.opensound" = "synth.nicedoor_open"
 "param.double_door_open_sound_radius" = 1
 
+# UNVERIFIED: manual close sound (shared door default)
 [[object]]
 id = "loc.archeuus_door_double_right_turquoise_open"
 inherit = "loc.archeuus_door_double_right_turquoise_open"
@@ -49,6 +51,7 @@ contentGroup = "content.closed_left_door"
 "param.opensound" = "synth.nicedoor_open"
 "param.double_door_open_sound_radius" = 1
 
+# UNVERIFIED: manual close sound (shared door default)
 [[object]]
 id = "loc.archeuus_door_double_left_green_open"
 inherit = "loc.archeuus_door_double_left_green_open"
@@ -69,6 +72,7 @@ contentGroup = "content.closed_right_door"
 "param.opensound" = "synth.nicedoor_open"
 "param.double_door_open_sound_radius" = 1
 
+# UNVERIFIED: manual close sound (shared door default)
 [[object]]
 id = "loc.archeuus_door_double_right_green_open"
 inherit = "loc.archeuus_door_double_right_green_open"
@@ -90,7 +94,7 @@ contentGroup = "content.closed_left_door"
 "param.opensound" = "synth.nicedoor_open"
 "param.double_door_open_sound_radius" = 1
 
-# UNVERIFIED: red door swing and sound (matching cache models)
+# UNVERIFIED: red door swing (matching cache models); manual close sound (shared door default)
 [[object]]
 id = "loc.archeuus_door_double_left_red_open"
 inherit = "loc.archeuus_door_double_left_red_open"
@@ -112,7 +116,7 @@ contentGroup = "content.closed_right_door"
 "param.opensound" = "synth.nicedoor_open"
 "param.double_door_open_sound_radius" = 1
 
-# UNVERIFIED: red door swing and sound (matching cache models)
+# UNVERIFIED: red door swing (matching cache models); manual close sound (shared door default)
 [[object]]
 id = "loc.archeuus_door_double_right_red_open"
 inherit = "loc.archeuus_door_double_right_red_open"
@@ -133,6 +137,7 @@ contentGroup = "content.closed_left_door"
 "param.opensound" = "synth.nicedoor_open"
 "param.double_door_open_sound_radius" = 1
 
+# UNVERIFIED: manual close sound (shared door default)
 [[object]]
 id = "loc.archeuus_door_double_left_blue_open"
 inherit = "loc.archeuus_door_double_left_blue_open"
@@ -153,6 +158,7 @@ contentGroup = "content.closed_right_door"
 "param.opensound" = "synth.nicedoor_open"
 "param.double_door_open_sound_radius" = 1
 
+# UNVERIFIED: manual close sound (shared door default)
 [[object]]
 id = "loc.archeuus_door_double_right_blue_open"
 inherit = "loc.archeuus_door_double_right_blue_open"
@@ -178,20 +184,20 @@ contentGroup = "content.opened_single_door"
 [object.params]
 "param.next_loc_stage" = "loc.wallkit_shayzien_door01_l"
 
-# UNVERIFIED: right single door swing (cache map placement)
+# UNVERIFIED: right single door swing (mirrored cache model)
 [[object]]
 id = "loc.wallkit_shayzien_door01_r"
 inherit = "loc.wallkit_shayzien_door01_r"
-contentGroup = "content.closed_single_door"
+contentGroup = "content.closed_left_door"
 
 [object.params]
 "param.next_loc_stage" = "loc.wallkit_shayzien_door01_r_open"
 
-# UNVERIFIED: right single door swing (cache map placement)
+# UNVERIFIED: right single door swing (mirrored cache model)
 [[object]]
 id = "loc.wallkit_shayzien_door01_r_open"
 inherit = "loc.wallkit_shayzien_door01_r_open"
-contentGroup = "content.opened_single_door"
+contentGroup = "content.opened_left_door"
 
 [object.params]
 "param.next_loc_stage" = "loc.wallkit_shayzien_door01_r"

@@ -58,6 +58,27 @@ class DoubleDoorScriptTest {
             assertFalse(locExists(openRight))
         }
 
+    @Test
+    fun GameTestState.`mirrored single door swings on its hinge and closes on its original tile`() =
+        runGameTest(DoubleDoorScript::class, DoorScript::class) {
+            val door = placeMapLoc(LEFT_TILE, "loc.wallkit_shayzien_door01_r", LocShape.WallStraight, LocAngle.North)
+            player.teleport(LEFT_TILE)
+            advance(1)
+            player.opLoc1(door)
+            advanceUntil({ !locExists(door) }, timeoutTicks = 10)
+
+            val opened = at(RIGHT_TILE, "loc.wallkit_shayzien_door01_r_open")
+            assertEquals(LocAngle.West, opened.angle)
+            player.opLoc1(opened)
+            advanceUntil({ locExists(door) }, timeoutTicks = 10)
+
+            assertEquals(door, at(LEFT_TILE, "loc.wallkit_shayzien_door01_r"))
+            assertFalse(locExists(opened))
+            advance(500)
+            assertEquals(door, at(LEFT_TILE, "loc.wallkit_shayzien_door01_r"))
+            assertFalse(locExists(opened))
+        }
+
     private fun GameTestScope.at(coords: CoordGrid, name: String): BoundLocInfo {
         val type = checkNotNull(ServerCacheManager.getObject(name))
         val loc = findLocs(coords).single { it.coords == coords && it.id == type.id }

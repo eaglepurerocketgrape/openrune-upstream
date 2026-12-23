@@ -64,6 +64,8 @@ class AccountLoadResponseHook(
 
     private var inflightCentralAuth: InflightCentralAuth? = null
 
+    private var refused = false
+
     internal fun kickoffInflightCentralAuth(
         accountName: String,
         loginCharacterId: Int?,
@@ -88,12 +90,15 @@ class AccountLoadResponseHook(
     )
 
     override fun invoke(response: AccountLoadResponse) {
+        var setupFailed = false
         try {
             handleLoadResponse(response)
+        } catch (e: Exception) {
+            setupFailed = true
+            writeErrorResponse(LoginResponse.LoginServerLoadError)
+            throw e
         } finally {
-            // Ok responses continue on the game thread; secrets and pending state are cleared there
-            // or via writeErrorResponse on early failures.
-            if (response !is AccountLoadResponse.Ok) {
+            if (response !is AccountLoadResponse.Ok || setupFailed) {
                 clearLoginSecrets()
                 pendingCentralSessionToken?.fill(0)
                 pendingCentralSessionToken = null
@@ -354,6 +359,8 @@ class AccountLoadResponseHook(
             if (session == null) {
                 writeErrorResponse(LoginResponse.ConnectFail)
             } else {
+                // requestClose clears the hook without marking the player for logout.
+                player.clientDisconnected.set(true)
                 session.requestClose()
             }
             logger.error(e) { "Error handling login for player: $player" }
@@ -515,6 +522,10 @@ class AccountLoadResponseHook(
     }
 
     internal fun writeErrorResponse(response: LoginResponse) {
+        if (refused) {
+            return
+        }
+        refused = true
         clearLoginSecrets()
         channelResponses.writeRefusedLogin(logger, loginBlock.username, response)
     }

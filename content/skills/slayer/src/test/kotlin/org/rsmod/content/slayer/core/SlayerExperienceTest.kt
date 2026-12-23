@@ -29,6 +29,11 @@ class SlayerExperienceTest {
     }
 
     @Test
+    fun `a Hydra kill awards 1320 Slayer XP at one times XP`() {
+        assertEquals(13_200, awardFineXp(npc("npc.hydraboss_finaldeath")))
+    }
+
+    @Test
     fun `fractional override is preserved in the awarded XP`() {
         assertEquals(85, awardFineXp(withExperience(npc("npc.cow"), 85)))
     }

@@ -355,8 +355,8 @@ object InstanceSettingsTable {
 
         row("dbrow.instance_alchemical_hydra") {
             column(KEY, "alchemical_hydra")
-            columnCoord(EXIT_COORD, CoordGrid(1354, 10259, 0))
-            columnCoord(ENTER_COORD, CoordGrid(1356, 10259, 0))
+            columnCoord(EXIT_COORD, CoordGrid(1351, 10250, 0))
+            columnCoord(ENTER_COORD, CoordGrid(1351, 10250, 0))
             column(FEE, 0)
             column(MAX_PLAYERS, 1)
             column(TIME_LIMIT_MINUTES, 0)
@@ -367,7 +367,7 @@ object InstanceSettingsTable {
             column(TEAM_SIZE, 1)
             column(LOOT_MULTIPLIER, "x1.0")
             column(DESCRIPTION, "The Alchemical Hydra's private lair beneath Mount Karuulm.")
-            columnRSCM(ENTER_OBJECT, "loc.karuulm_hydra_room_door")
+            columnRSCM(ENTER_OBJECT, "loc.karuulm_hydra_room_entrance_climb")
         }
 
         row("dbrow.instance_mad_angel") {

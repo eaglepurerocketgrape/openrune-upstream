@@ -2697,6 +2697,7 @@ inherit = "npc.hydraboss_finaldeath"
 "param.elemental_weakness_type"=2
 "param.elemental_weakness_percent"=50
 "param.killcount_varp"="varp.total_hydraboss_kills"
+"param.slayer_experience"=13200
 
 [[npc]]
 id = "npc.hydraboss_p1_transition"

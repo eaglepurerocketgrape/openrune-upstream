@@ -7,13 +7,17 @@ import dev.openrune.map.GameMapDecoder
 import dev.openrune.map.loc.MapLocListDecoder
 import dev.openrune.map.tile.MapTileDecoder
 import dev.openrune.map.util.InlineByteBuf
-import dev.openrune.rscm.RSCM
+import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import dev.openrune.types.SlayerTaskKey
 import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
+import org.rsmod.game.entity.Player
 import org.rsmod.game.loc.LocEntity
 import org.rsmod.game.loc.LocZoneKey
 import org.rsmod.map.CoordGrid
@@ -25,15 +29,15 @@ import org.rsmod.routefinder.flag.CollisionFlag
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class HydraLairMapTest {
     private val collision = CollisionFlagMap()
-    private val locs = mutableMapOf<String, MutableList<CoordGrid>>()
+    private val locs = mutableMapOf<Int, MutableList<CoordGrid>>()
     private lateinit var cache: AutoCloseable
 
     private val landings =
-        listOf(HydraLair.OUTSIDE, HydraLair.INSIDE, HydraLair.CLIMB_NORTH, HydraLair.CLIMB_SOUTH) + HydraLair.CORNERS
+        listOf(HydraLair.INSIDE, HydraLair.CLIMB_NORTH, HydraLair.CLIMB_SOUTH) + HydraLair.CORNERS
 
     @BeforeAll
     fun loadMaps() {
-        val manager = ServerCacheManager.init(240)
+        val manager = ServerCacheManager.init(243)
         cache = AutoCloseable { manager.close() }
         for (square in landings.map { MapSquareKey(it.x shr 6, it.z shr 6) }.distinct()) {
             val group = (square.x shl 8) or square.z
@@ -49,8 +53,7 @@ class HydraLairMapTest {
                 val base = ZoneKey(packed).toCoords()
                 for (entry in zone.build().byte2IntEntrySet()) {
                     val key = LocZoneKey(entry.byteKey)
-                    val name = RSCM.getReverseMapping(RSCMType.LOC, LocEntity(entry.intValue).id)
-                    locs.getOrPut(name) { mutableListOf() } += base.translate(key.x, key.z)
+                    locs.getOrPut(LocEntity(entry.intValue).id) { mutableListOf() } += base.translate(key.x, key.z)
                 }
             }
         }
@@ -64,7 +67,7 @@ class HydraLairMapTest {
     @Test
     fun `door, climb and corner tiles are walkable`() {
         for (tile in landings) assertTrue(walkable(tile), "$tile is not walkable")
-        assertNear("loc.karuulm_hydra_room_door", HydraLair.OUTSIDE)
+        assertNear("loc.karuulm_hydra_room_door", HydraLair.INSIDE.translateX(-2))
         assertNear("loc.karuulm_hydra_room_door", HydraLair.INSIDE)
         assertNear("loc.karuulm_hydra_room_entrance_climb", HydraLair.CLIMB_NORTH)
         assertNear("loc.karuulm_hydra_room_entrance_climb", HydraLair.CLIMB_SOUTH)
@@ -81,13 +84,30 @@ class HydraLairMapTest {
     @Test
     fun `each vent matches its coloured vent loc`() {
         for (vent in HydraVent.entries) {
-            val loc = "loc.karuulm_hydra_room_floor_vent_middle_${vent.name.lowercase()}"
-            assertTrue(vent.tile in locs[loc].orEmpty(), "No $loc at ${vent.tile}")
+            assertTrue(vent.tile in locs[vent.loc.asRSCM(RSCMType.LOC)].orEmpty(), "No ${vent.loc} at ${vent.tile}")
         }
     }
 
+    @Test
+    fun `the lair accepts either Hydra assignment but requires kills remaining`() {
+        val hydra = checkNotNull(ServerCacheManager.getNpc(HydraPhase.Serpentine.npc))
+        val player = Player()
+        VarPlayerIntMapSetter.set(player, "varp.slayer_count", 1)
+        VarPlayerIntMapSetter.set(player, "varp.slayer_target", 113)
+        assertTrue(hasHydraTask(player, hydra))
+
+        VarPlayerIntMapSetter.set(player, "varp.slayer_target", SlayerTaskKey.BOSS_TASK_ID)
+        VarPlayerIntMapSetter.set(player, "varbit.slayer_target_bossid", 23)
+        assertFalse(hasHydraTask(player, hydra))
+        VarPlayerIntMapSetter.set(player, "varbit.slayer_target_bossid", 24)
+        assertTrue(hasHydraTask(player, hydra))
+
+        VarPlayerIntMapSetter.set(player, "varp.slayer_count", 0)
+        assertFalse(hasHydraTask(player, hydra))
+    }
+
     private fun assertNear(loc: String, tile: CoordGrid) {
-        val placed = locs[loc].orEmpty()
+        val placed = locs[loc.asRSCM(RSCMType.LOC)].orEmpty()
         assertTrue(placed.any { it.level == tile.level && it.chebyshevDistance(tile) <= 2 }, "$loc is not next to $tile")
     }
 

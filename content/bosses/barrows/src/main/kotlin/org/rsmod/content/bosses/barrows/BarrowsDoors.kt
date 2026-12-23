@@ -6,10 +6,10 @@ import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.rsmod.api.repo.loc.LocRepository
+import org.rsmod.api.repo.loc.swingTimedDoorLeaf
 import org.rsmod.game.loc.BoundLocInfo
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocInfo
-import org.rsmod.map.CoordGrid
 
 @Singleton
 class BarrowsDoors @Inject constructor(private val locRepo: LocRepository) {
@@ -25,10 +25,7 @@ class BarrowsDoors @Inject constructor(private val locRepo: LocRepository) {
         for (leaf in leaves) {
             val right = ServerCacheManager.getObject(leaf.id)?.internalName?.endsWith("_r") == true
             val swungType = if (right) "loc.barrows_door_inactive_r" else "loc.barrows_door_inactive_l"
-            val swungAngle = leaf.angle.turn(if (right) 1 else 3)
-            locRepo.del(leaf, OPEN_TICKS)
-            locRepo.add(leaf.coords, "loc.inviswall", OPEN_TICKS, leaf.angle, leaf.shape)
-            locRepo.add(leaf.coords.acrossEdge(leaf.angle), swungType, OPEN_TICKS, swungAngle, leaf.shape)
+            locRepo.swingTimedDoorLeaf(leaf, swungType, rotations = if (right) 1 else 3, duration = OPEN_TICKS)
         }
     }
 
@@ -41,14 +38,6 @@ class BarrowsDoors @Inject constructor(private val locRepo: LocRepository) {
             .mapNotNull { locRepo.findExact(it, clicked.shape) }
             .firstOrNull { it.id in doorIds && it.angle == clicked.angle }
     }
-
-    private fun CoordGrid.acrossEdge(angle: LocAngle): CoordGrid =
-        when (angle) {
-            LocAngle.West -> translate(-1, 0)
-            LocAngle.North -> translate(0, 1)
-            LocAngle.East -> translate(1, 0)
-            LocAngle.South -> translate(0, -1)
-        }
 
     private companion object {
         const val OPEN_TICKS = 3

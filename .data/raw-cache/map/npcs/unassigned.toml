@@ -7087,10 +7087,6 @@ npc = "npc.hydra"
 coords = "0_20_160_49_27"
 
 [[spawn]]
-npc = "npc.hydraboss"
-coords = "0_21_160_20_25"
-
-[[spawn]]
 npc = "npc.ice_spider"
 coords = "0_42_153_20_50"
 

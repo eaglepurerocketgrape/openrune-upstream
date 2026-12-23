@@ -1,8 +1,11 @@
 package org.rsmod.content.slayer.core
 
 import dev.openrune.ServerCacheManager
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
 import dev.openrune.types.NpcServerType
 import dev.openrune.types.SlayerTaskKey
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
@@ -11,7 +14,11 @@ import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.rsmod.api.config.SlayerTaskCredit
+import org.rsmod.api.death.NpcAttackValidateResult
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.table.slayer.SlayerMastersRow
+import org.rsmod.content.slayer.requirements.validateSireTask
+import org.rsmod.game.entity.Player
 
 @Execution(ExecutionMode.SAME_THREAD)
 @ResourceLock("ServerCacheManager")
@@ -57,7 +64,41 @@ class SlayerTaskCreditTest {
         assertFalse(MAGGOT_KING_BOSS_ID in offered(KONAR))
     }
 
+    @Test
+    fun `the Sire admits only an active non-wilderness demon or Sire task`() {
+        val player = Player()
+        val denied = NpcAttackValidateResult.Deny("The Sire takes no interest in you.")
+        fun set(key: String, value: Int) = VarPlayerIntMapSetter.set(player, key, value)
+
+        assertEquals(denied, validateSireTask(player))
+        set("varp.slayer_count", 1)
+        set("varbit.slayer_master", DURADEL)
+        set("varp.slayer_target", ABYSSAL_DEMONS)
+        assertEquals(NpcAttackValidateResult.Pass, validateSireTask(player))
+
+        set("varbit.slayer_master", KRYSTILIA)
+        assertEquals(denied, validateSireTask(player))
+
+        set("varbit.slayer_master", KONAR)
+        set("varp.slayer_area", "area.catacombs_of_kourend".asRSCM(RSCMType.AREA))
+        assertEquals(denied, validateSireTask(player))
+        set("varp.slayer_area", "area.abyss".asRSCM(RSCMType.AREA))
+        assertEquals(NpcAttackValidateResult.Pass, validateSireTask(player))
+
+        set("varp.slayer_area", 0)
+        set("varp.slayer_target", SlayerBossTasks.BOSS_TASK_ID)
+        set("varbit.slayer_target_bossid", VORKATH_BOSS_ID)
+        assertEquals(denied, validateSireTask(player))
+        set("varbit.slayer_target_bossid", ABYSSAL_SIRE_BOSS_ID)
+        assertEquals(NpcAttackValidateResult.Pass, validateSireTask(player))
+
+        set("varp.slayer_count", 0)
+        assertEquals(denied, validateSireTask(player))
+    }
+
     companion object {
+        private const val ABYSSAL_DEMONS = 42
+        private const val ABYSSAL_SIRE_BOSS_ID = 21
         private const val SPIDERS = 4
         private const val ZOMBIES = 10
         private const val ARAXYTES = 124

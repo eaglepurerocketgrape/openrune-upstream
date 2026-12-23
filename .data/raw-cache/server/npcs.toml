@@ -1686,6 +1686,7 @@ inherit = "npc.abyssalsire_sire_apocalypse"
 [npc.params]
 "param.demon"=1
 "param.killcount_varp"="varp.total_abyssalsire_kills"
+"param.slayer_experience"=4780
 
 [[npc]]
 id = "npc.abyssalsire_sire_panicking"

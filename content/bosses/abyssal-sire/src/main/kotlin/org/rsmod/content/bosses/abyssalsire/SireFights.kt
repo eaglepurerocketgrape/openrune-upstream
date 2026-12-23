@@ -17,15 +17,17 @@ import org.rsmod.api.combat.commons.player.finishNpcHit
 import org.rsmod.api.combat.commons.types.MeleeAttackType
 import org.rsmod.api.npc.apPlayer2
 import org.rsmod.api.npc.interact.AiPlayerInteractions
+import org.rsmod.api.player.hit.processor.InstantPlayerHitProcessor
+import org.rsmod.api.player.hit.takeInstantHit
 import org.rsmod.api.player.isValidTarget
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.stat.statAdvance
 import org.rsmod.api.route.RouteFactory
 import org.rsmod.api.route.walkTo
 import org.rsmod.game.entity.Npc
-import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.util.PathingEntityCommon
+import org.rsmod.game.hit.Hit
 import org.rsmod.game.hit.HitType
 import org.rsmod.map.CoordGrid
 import org.rsmod.routefinder.flag.CollisionFlag
@@ -53,11 +55,17 @@ class SireFights
 @Inject
 constructor(
     private val deps: BossDeps,
-    private val npcList: NpcList,
     private val routeFactory: RouteFactory,
     private val aiPlayerInteractions: AiPlayerInteractions,
+    private val instantHits: InstantPlayerHitProcessor,
 ) {
     private val fights: MutableMap<Npc, SireFight> = IdentityHashMap()
+    private val sireSleeping = SIRE_SLEEPING.asRSCM(RSCMType.NPC)
+    private val lung = LUNG.asRSCM(RSCMType.NPC)
+    private val lungDying = LUNG_DYING.asRSCM(RSCMType.NPC)
+    private val spawn = npcType(SPAWN)
+    private val spawnDying = SPAWN_DYING.asRSCM(RSCMType.NPC)
+    private val scionDying = SCION_DYING.asRSCM(RSCMType.NPC)
 
     private val now: Int
         get() = deps.mapClock.cycle
@@ -66,27 +74,48 @@ constructor(
 
     fun fightIn(chamber: SireChamber): SireFight? = fights.values.firstOrNull { it.chamber == chamber }
 
-    fun fightFor(player: Player): SireFight? = fights.values.firstOrNull { it.hero === player }
+    fun fightForTarget(npc: Npc): SireFight? =
+        if (npc.type.id == lung) SireChamber.containing(npc.coords)?.let(::fightIn) else fightOf(npc)
 
-    fun allFights(): Collection<SireFight> = fights.values
+    private fun activeHero(fight: SireFight): Player? =
+        fight.heroUid.resolve(deps.playerList)?.takeIf { it.isValidTarget() && fight.chamber.contains(it.coords) }
 
-    fun heroStillFighting(fight: SireFight): Boolean =
-        fight.hero.isValidTarget() &&
-            fight.chamber.contains(fight.hero.coords) &&
-            now - fight.heroLastHitSire < SireAttackHook.CLAIM_TICKS
+    fun canClaim(fight: SireFight, player: Player): Boolean =
+        fight.stage != SireStage.Dying && (
+            player.uuid == fight.heroUuid ||
+                activeHero(fight) == null ||
+                now - fight.heroLastHitSire >= SireAttackHook.CLAIM_TICKS
+        )
 
-    /**
-     * Makes [attacker] the fight's hero when it is the same account (relogged) or the current hero
-     * has stopped fighting; returns whether [attacker] is now the hero.
-     */
+    @OptIn(InternalApi::class)
     private fun claim(fight: SireFight, attacker: Player): Boolean {
-        if (attacker === fight.hero) return true
-        if (!sameAccount(attacker, fight.hero) && heroStillFighting(fight)) return false
-        fight.hero = attacker
+        if (!attacker.isValidTarget() || !fight.chamber.contains(attacker.coords)) return false
+        if (!canClaim(fight, attacker)) return false
+        val uuid = checkNotNull(attacker.uuid)
+        if (uuid != fight.heroUuid) {
+            fight.sire.clearHeroPoints()
+            fight.heroUuid = uuid
+            for (minion in fight.minions.keys) minion.clearInteraction()
+        }
+        fight.heroUid = attacker.uid
         return true
     }
 
-    private fun sameAccount(a: Player, b: Player): Boolean = a.uuid != null && a.uuid == b.uuid
+    fun hitpointsFloor(npc: Npc, hit: Hit): Int {
+        if (npc.type.id == spawn.id && (npc.visType.id == spawnDying || npc.visType.id == scionDying)) {
+            return npc.hitpoints
+        }
+        val fight = fightForTarget(npc)
+        if (fight == null) {
+            return if (npc.type.id == lung || npc.type.id == sireSleeping) npc.hitpoints else 0
+        }
+        if (fight.stage == SireStage.Dying || npc.visType.id == lungDying) return npc.hitpoints
+        val hero = activeHero(fight) ?: return npc.hitpoints
+        val attacker = if (hit.isFromPlayer) hit.resolvePlayerSource(deps.playerList) else null
+        if (attacker !== hero) return npc.hitpoints
+        if (npc === fight.sire && fight.stage != SireStage.Apocalypse) return 1
+        return 0
+    }
 
     /* Hits on the Sire */
 
@@ -96,15 +125,17 @@ constructor(
      * phase 1 damage only feeds the disorientation counter.
      */
     fun modifySireHit(sire: Npc, attacker: Player?, type: HitType, damage: Int, shadowStun: Boolean): Int {
+        if (attacker == null || !attacker.isValidTarget()) return 0
         var fight = fights[sire]
         if (fight == null) {
-            if (attacker == null || type == HitType.Melee) return 0
-            fight = wake(sire, attacker)
+            if (type != HitType.Ranged && type != HitType.Magic) return 0
+            val chamber = SireChamber.byThrone(sire.spawnCoords) ?: return 0
+            if (!chamber.contains(attacker.coords)) return 0
+            fight = wake(sire, chamber, attacker)
         }
-        if (attacker != null && claim(fight, attacker)) {
-            fight.heroLastActive = now
-            fight.heroLastHitSire = now
-        }
+        if (!claim(fight, attacker)) return 0
+        fight.heroLastActive = now
+        fight.heroLastHitSire = now
         return when (fight.stage) {
             SireStage.Waking,
             SireStage.Lungs -> {
@@ -143,14 +174,12 @@ constructor(
 
     /* Phase 1 */
 
-    private fun wake(sire: Npc, hero: Player): SireFight {
-        val chamber = SireChamber.byThrone(sire.spawnCoords) ?: SireChamber.containing(sire.coords)!!
+    private fun wake(sire: Npc, chamber: SireChamber, hero: Player): SireFight {
         val fight = SireFight(sire, chamber, hero, now)
         fights[sire] = fight
         fight.lungs += chamberNpcs(chamber.lungs, LUNG)
         fight.tentacles += chamberNpcs(chamber.tentacles, null)
         sire.movementLocked = true
-        sire.anim(SIRE_WAKE_SEQ)
         for (tentacle in fight.tentacles) {
             val reversed = tentacle.type.isType(TENTACLE_NORTH)
             transform(tentacle, TENTACLE_ACTIVE, keepHitpoints = false)
@@ -198,27 +227,37 @@ constructor(
      * Hits on a respiratory system land in full only while its chamber's tentacles are stunned, and
      * then never for less than half the attacker's max hit.
      */
-    fun modifyLungHit(lung: Npc, attacker: Player?, type: HitType, halberd: Boolean, damage: Int): Int {
-        if (attacker == null) return damage
+    fun modifyLungHit(
+        lung: Npc,
+        attacker: Player?,
+        type: HitType,
+        halberd: Boolean,
+        damage: Int,
+        demonbane: Boolean = false,
+    ): Int {
+        if (attacker == null || !lung.visType.isType(LUNG) || damage <= 0) return 0
         if (type == HitType.Melee && !halberd) return 0
-        val fight = SireChamber.containing(lung.coords)?.let(::fightIn)
-        if (fight != null && claim(fight, attacker)) fight.heroLastActive = now
-        if (fight != null && fight.tentaclesStunned(now)) {
-            return if (damage > 0) maxOf(damage, attacker.vars[MAX_HIT_VARP] / 2) else 0
+        val fight = fightForTarget(lung) ?: return 0
+        if (!claim(fight, attacker)) return 0
+        fight.heroLastActive = now
+        fight.heroLastHitSire = now
+        if (fight.tentaclesStunned(now)) {
+            if (demonbane) return lung.baseHitpointsLvl
+            return maxOf(damage, attacker.vars[MAX_HIT_VARP] / 2)
         }
         return minOf(damage, deps.random.of(0, PROTECTED_LUNG_MAX_HIT))
     }
 
     /** A respiratory system has died: it stays as a silent vent until the chamber resets. */
     fun lungDied(lung: Npc) {
+        if (!lung.visType.isType(LUNG)) return
+        val fight = fightForTarget(lung) ?: return
+        val hero = activeHero(fight)
+        val killer = lung.killingHit?.takeIf { it.isFromPlayer }?.resolvePlayerSource(deps.playerList)
         transform(lung, LUNG_DYING, keepHitpoints = false)
         lung.hideAllOps()
         lung.anim(LUNG_DEATH_SEQ)
-        val fight = SireChamber.containing(lung.coords)?.let(::fightIn) ?: return
-        if (fight.lungXpGiven < fight.lungs.size) {
-            fight.lungXpGiven++
-            fight.hero.statAdvance(SLAYER, LUNG_SLAYER_XP)
-        }
+        if (hero != null && hero === killer) hero.statAdvance(SLAYER, LUNG_SLAYER_XP)
         if (fight.stage == SireStage.Lungs && deadLungs(fight) >= fight.lungs.size) startWalkToMelee(fight)
     }
 
@@ -260,7 +299,7 @@ constructor(
             transform(tentacle, TENTACLE_ACTIVE, keepHitpoints = false)
             tentacle.anim(TENTACLE_WAKE_SEQ)
         }
-        repeat(PANIC_SPAWNS) { spawnMinion(fight, randomSpawnTile(fight)) }
+        repeat(PANIC_SPAWNS) { randomSpawnTile(fight)?.let { spawnMinion(fight, it) } }
         fight.nextAttack = now + ATTACK_TICKS
         if (fight.sire.hitpoints < APOCALYPSE_HITPOINTS) startApocalypse(fight)
     }
@@ -302,19 +341,19 @@ constructor(
         val sire = fight.sire
         transform(sire, SIRE_APOCALYPSE)
         sire.anim(SIRE_APOCALYPSE_SEQ)
-        val hero = fight.hero
-        if (hero.isValidTarget() && fight.chamber.contains(hero.coords)) {
+        val hero = activeHero(fight)
+        if (hero != null) {
             PathingEntityCommon.telejump(hero, deps.collision, fight.chamber.rowTwo)
         }
         fight.nextAttack = now + EXPLOSION_DELAY + ATTACK_TICKS
         deps.worldQueues.add(EXPLOSION_DELAY) {
-            if (fights[sire] !== fight || fight.stage != SireStage.Apocalypse) return@add
+            if (fights[sire] !== fight || fight.stage != SireStage.Apocalypse || sire.hitpoints == 0) return@add
             for (player in chamberPlayers(fight)) {
                 if (footprintDistance(sire, player.coords) <= EXPLOSION_REACH) {
                     player.finishNpcHit(sire, 1, HitType.Typeless, deps.random.of(0, EXPLOSION_MAX_HIT), deps.playerHitModifier)
                 }
             }
-            repeat(EXPLOSION_SPAWNS) { spawnMinion(fight, randomSpawnTile(fight)) }
+            repeat(EXPLOSION_SPAWNS) { randomSpawnTile(fight)?.let { spawnMinion(fight, it) } }
         }
     }
 
@@ -322,7 +361,11 @@ constructor(
 
     private fun tick(fight: SireFight) {
         deps.worldQueues.add(1) {
-            if (fights[fight.sire] !== fight || !fight.sire.isSlotAssigned) return@add
+            if (fights[fight.sire] !== fight) return@add
+            if (!fight.sire.isSlotAssigned) {
+                reset(fight)
+                return@add
+            }
             step(fight)
             if (fights[fight.sire] === fight) tick(fight)
         }
@@ -330,18 +373,15 @@ constructor(
 
     fun step(fight: SireFight) {
         val time = now
-        if (!fight.hero.isValidTarget()) {
-            deps.playerList
-                .firstOrNull { it !== fight.hero && sameAccount(it, fight.hero) && it.isValidTarget() }
-                ?.let { fight.hero = it }
-        }
-        val hero = fight.hero
+        if (fight.stage == SireStage.Dying) return
+        val hero = activeHero(fight) ?: deps.playerList.firstOrNull {
+            it.uuid == fight.heroUuid && it.isValidTarget() && fight.chamber.contains(it.coords)
+        }?.also { fight.heroUid = it.uid }
         // An npc idle off its spawn tile for 500 cycles is teleported home; the Sire stands still for
         // whole phases, and only a reset or its death may send it back to the throne.
         fight.sire.wanderIdleCycles = 0
-        val heroPresent = hero.isValidTarget() && fight.chamber.contains(hero.coords)
-        if (heroPresent) fight.heroLastActive = time
-        if (!heroPresent && time - fight.heroLastActive >= HERO_LOST_TICKS) {
+        if (hero != null) fight.heroLastActive = time
+        if (hero == null && time - fight.heroLastActive >= HERO_LOST_TICKS) {
             reset(fight)
             return
         }
@@ -368,7 +408,7 @@ constructor(
         tickPools(fight, time)
         tickMinions(fight, time)
 
-        if (heroPresent && time >= fight.nextAttack) attack(fight, hero, time)
+        if (hero != null && time >= fight.nextAttack) attack(fight, hero, time)
     }
 
     private fun trackWalk(fight: SireFight, time: Int) {
@@ -391,7 +431,7 @@ constructor(
                 if (fight.aliveMinions() >= MINION_CAP || deps.random.randomBoolean()) {
                     miasma(fight, hero, SIRE_MIASMA_SEQ)
                 } else {
-                    launchSpawn(fight, hero, SIRE_SPAWN_SEQ)
+                    launchSpawn(fight, SIRE_SPAWN_SEQ)
                 }
                 fight.nextAttack = time + ATTACK_TICKS
             }
@@ -405,7 +445,7 @@ constructor(
                             if (capped) {
                                 miasma(fight, hero, SIRE_MIASMA_TWO_SEQ)
                             } else {
-                                launchSpawn(fight, hero, SIRE_SPAWN_TWO_SEQ)
+                                launchSpawn(fight, SIRE_SPAWN_TWO_SEQ)
                             }
                         2, 3 -> miasma(fight, hero, SIRE_MIASMA_TWO_SEQ)
                         else -> portalBlast(fight, hero)
@@ -422,7 +462,7 @@ constructor(
                     miasma(fight, hero, null)
                     fight.poolsSinceExplosion++
                 }
-                if (fight.aliveMinions() < MINION_CAP) spawnMinion(fight, randomSpawnTile(fight))
+                if (fight.aliveMinions() < MINION_CAP) randomSpawnTile(fight)?.let { spawnMinion(fight, it) }
                 fight.nextAttack = time + ATTACK_TICKS
             }
             else -> Unit
@@ -446,7 +486,7 @@ constructor(
         if (seq != null) fight.sire.anim(seq)
         val centre = hero.coords
         deps.worldQueues.add(MIASMA_DELAY) {
-            if (fights[fight.sire] !== fight) return@add
+            if (fights[fight.sire] !== fight || fight.stage == SireStage.Dying) return@add
             fight.pools[centre] = now + MIASMA_DURATION
             deps.worldRepo.spotanimMap(SpotanimType(MIASMA_SPOTANIM.asRSCM(RSCMType.SPOTANIM)), centre)
         }
@@ -462,6 +502,7 @@ constructor(
             }
             if (time <= expires - MIASMA_DURATION) continue
             for (player in players) {
+                if (!player.isValidTarget()) continue
                 val distance = player.coords.chebyshevDistance(centre)
                 val damage =
                     when {
@@ -470,16 +511,16 @@ constructor(
                         distance == 1 -> deps.random.of(MIASMA_EDGE_MIN, MIASMA_EDGE_MAX)
                         else -> continue
                     }
-                player.finishNpcHit(fight.sire, 0, HitType.Typeless, damage, deps.playerHitModifier)
-                CombatEffects.poison(player, MIASMA_POISON)
+                player.takeInstantHit(HitType.Typeless, damage, instantHits, modifier = deps.playerHitModifier)
+                if (player.isValidTarget()) CombatEffects.poison(player, MIASMA_POISON)
             }
         }
     }
 
-    private fun launchSpawn(fight: SireFight, hero: Player, seq: String) {
+    private fun launchSpawn(fight: SireFight, seq: String) {
         val sire = fight.sire
+        val tile = randomSpawnTile(fight) ?: return
         sire.anim(seq)
-        val tile = randomSpawnTile(fight)
         deps.bossProjectile(
             spotanim = SPAWN_PROJECTILE.asRSCM(RSCMType.SPOTANIM),
             src = footprintCentre(sire),
@@ -490,7 +531,9 @@ constructor(
             travel = SPAWN_PROJECTILE_TRAVEL,
             curve = SPAWN_PROJECTILE_CURVE,
         )
-        deps.worldQueues.add(SPAWN_LAND_TICKS) { if (fights[sire] === fight) spawnMinion(fight, tile) }
+        deps.worldQueues.add(SPAWN_LAND_TICKS) {
+            if (fights[sire] === fight && fight.stage != SireStage.Dying) spawnMinion(fight, tile)
+        }
     }
 
     /**
@@ -527,12 +570,13 @@ constructor(
     /* Minions */
 
     fun spawnMinion(fight: SireFight, tile: CoordGrid) {
-        val type = npcType(SPAWN) ?: return
-        val spawn = Npc(type, tile)
-        deps.npcRepo.add(spawn, Int.MAX_VALUE)
-        spawn.respawns = false
-        fight.minions[spawn] = SireMinion(now)
-        engage(spawn, fight.hero)
+        val hero = activeHero(fight) ?: return
+        if (fight.stage == SireStage.Dying || fight.sire.hitpoints == 0 || fight.aliveMinions() >= MINION_CAP) return
+        val minion = Npc(spawn, tile)
+        deps.npcRepo.add(minion, Int.MAX_VALUE)
+        minion.respawns = false
+        fight.minions[minion] = SireMinion(now)
+        engage(minion, hero)
     }
 
     private fun engage(minion: Npc, hero: Player) {
@@ -548,6 +592,7 @@ constructor(
 
     private fun tickMinions(fight: SireFight, time: Int) {
         if (fight.minions.isEmpty()) return
+        val hero = activeHero(fight)
         val iterator = fight.minions.entries.iterator()
         while (iterator.hasNext()) {
             val (minion, state) = iterator.next()
@@ -555,7 +600,7 @@ constructor(
                 iterator.remove()
                 continue
             }
-            if (canReachHero(fight, minion)) state.lastInReach = time
+            if (hero != null && canReachHero(hero, minion)) state.lastInReach = time
             if (deps.random.of(1, MINION_STYLE_SWITCH_CHANCE) == 1) switchStyle(minion)
             if (time - state.lastInReach > MINION_IDLE_TICKS) {
                 iterator.remove()
@@ -563,27 +608,21 @@ constructor(
                 continue
             }
             if (minion.visType.isType(SPAWN) && time - state.spawnedAt >= SPAWN_GROWTH_TICKS) {
-                grow(fight, minion)
-            } else if (minion.interaction == null && fight.chamber.contains(fight.hero.coords)) {
-                engage(minion, fight.hero)
+                grow(minion)
             }
+            if (minion.interaction == null && hero != null) engage(minion, hero)
         }
     }
 
-    private fun grow(fight: SireFight, spawn: Npc) {
+    private fun grow(spawn: Npc) {
+        spawn.clearInteraction()
         transform(spawn, SCION, keepHitpoints = false)
         spawn.anim(SCION_GROW_SEQ)
-        engage(spawn, fight.hero)
     }
 
-    /** Within ranged reach, and inside the leash beyond which an npc drops its target. */
-    private fun canReachHero(fight: SireFight, minion: Npc): Boolean {
-        val hero = fight.hero
-        return hero.isValidTarget() &&
-            fight.chamber.contains(hero.coords) &&
-            footprintDistance(minion, hero.coords) <= MINION_RANGED_REACH &&
+    private fun canReachHero(hero: Player, minion: Npc): Boolean =
+        footprintDistance(minion, hero.coords) <= MINION_RANGED_REACH &&
             minion.spawnCoords.chebyshevDistance(hero.coords) <= minion.type.maxRange + minion.type.attackRange
-    }
 
     /** Kills every minion with its dying form, as they do when the Sire falls. */
     fun killMinions(fight: SireFight) {
@@ -605,14 +644,18 @@ constructor(
 
     /** The Sire is dying: its minions die with it and its pools stop burning. */
     fun onSireDeath(sire: Npc): SireFight? {
-        val fight = fights[sire] ?: return null
+        val fight = fights[sire]?.takeUnless { it.stage == SireStage.Dying } ?: return null
         fight.stage = SireStage.Dying
         fight.pools.clear()
         killMinions(fight)
         return fight
     }
 
-    /** Puts the chamber back as it was: revived respiratory systems, sleeping tentacles. */
+    fun canReward(fight: SireFight): Boolean {
+        val hero = activeHero(fight) ?: return false
+        return fights[fight.sire] === fight && fight.sire.findHero(deps.playerList) === hero
+    }
+
     fun releaseChamber(fight: SireFight) {
         fights.remove(fight.sire)
         fight.pools.clear()
@@ -631,18 +674,19 @@ constructor(
 
     /* Helpers */
 
-    private fun chamberNpcs(tiles: List<CoordGrid>, type: String?): List<Npc> {
-        val wanted = tiles.toSet()
-        return npcList.filterNotNull().filter {
-            it.isSlotAssigned && it.spawnCoords in wanted && (type == null || it.type.isType(type))
+    private fun chamberNpcs(tiles: List<CoordGrid>, type: String?): List<Npc> =
+        tiles.map { tile ->
+            deps.npcRepo.findAll(tile).single {
+                it.spawnCoords == tile &&
+                    if (type == null) TENTACLE_SLEEPING.any(it.type::isType) else it.type.isType(type)
+            }
         }
-    }
 
     private fun chamberPlayers(fight: SireFight): List<Player> =
         deps.playerList.filter { it.isValidTarget() && fight.chamber.contains(it.coords) }
 
     /** An open tile in front of the Sire, or in front of the alcove while it is still enthroned. */
-    private fun randomSpawnTile(fight: SireFight): CoordGrid {
+    private fun randomSpawnTile(fight: SireFight): CoordGrid? {
         val candidates =
             if (fight.stage == SireStage.Lungs || fight.stage == SireStage.Waking) {
                 fight.chamber.alcoveFront
@@ -650,13 +694,12 @@ constructor(
                 spawnArea(fight.sire.coords)
             }
         val open = candidates.filter { (deps.collision[it.x, it.z, it.level] and SPAWN_BLOCKING_FLAGS) == 0 }
-        val tiles = open.ifEmpty { candidates }
-        return tiles[deps.random.of(0, tiles.size - 1)]
+        return open.takeUnless { it.isEmpty() }?.let { it[deps.random.of(0, it.lastIndex)] }
     }
 
     @OptIn(InternalApi::class)
     private fun transform(npc: Npc, form: String, keepHitpoints: Boolean = true) {
-        val type = npcType(form) ?: return
+        val type = npcType(form)
         val hitpoints = npc.hitpoints
         val baseHitpoints = npc.baseHitpointsLvl
         npc.transmog(type, Int.MAX_VALUE)
@@ -668,7 +711,7 @@ constructor(
         npc.assignUid()
     }
 
-    private fun npcType(name: String): NpcServerType? = ServerCacheManager.getNpc(name.asRSCM(RSCMType.NPC))
+    private fun npcType(name: String): NpcServerType = checkNotNull(ServerCacheManager.getNpc(name)) { name }
 
     private enum class MeleeAttack(val seq: String, val style: MeleeAttackType, val maxHit: Int, val prayedMaxHit: Int) {
         Swipe("seq.sire_right_hook", MeleeAttackType.Slash, SINGLE_MAX_HIT, SINGLE_PRAYED_MAX_HIT),
@@ -720,6 +763,8 @@ constructor(
         const val EXPLOSION_DELAY = 2
         const val PORTAL_BLAST_MAX_HIT = 60
         const val TENTACLE_MAX_HIT = 30
+
+        // UNVERIFIED: maximum unprotected damage for the single melee attacks (estimate).
         const val SINGLE_MAX_HIT = 32
         const val DOUBLE_MAX_HIT = 66
         const val SINGLE_PRAYED_MAX_HIT = 6
@@ -736,35 +781,50 @@ constructor(
         private const val MAX_HIT_VARP = "varp.com_maxhit"
         private const val FULL_PENETRATION = 100
         private const val CHAMBER_TENTACLE_SIZE = SireChamber.TENTACLE_SIZE
+
+        // UNVERIFIED: initial delay and cadence for the ranged, tentacle and miasma attacks (port).
         private const val FIRST_ATTACK_DELAY = 4
         private const val ATTACK_TICKS = 6
         private const val MELEE_ATTACK_TICKS = 7
         private const val TENTACLE_ATTACK_TICKS = 4
         private const val LUNG_REGEN_TICKS = 8
+
+        // UNVERIFIED: timing of the scripted placement when there is no walking route (port).
         private const val WALK_TIMEOUT_TICKS = 30
         private const val WALK_STUCK_TICKS = 3
         private const val PANIC_SPAWNS = 4
+
+        // UNVERIFIED: minion counts and cap before the final phase (port).
         private const val EXPLOSION_SPAWNS = 6
         private const val EXPLOSION_POOLS = 3
+
+        // UNVERIFIED: portal blast delay and reach (port).
         private const val PORTAL_BLAST_DELAY = 3
         private const val PORTAL_BLAST_REACH = 1
+
+        // UNVERIFIED: miasma tell and graphic refresh timing (port).
         private const val MIASMA_DELAY = 2
         private const val MIASMA_REFRESH_TICKS = 2
         private const val SPAWN_SCATTER = 3
         private const val SPAWN_BLOCKING_FLAGS = CollisionFlag.BLOCK_WALK or CollisionFlag.LOC
+
+        // UNVERIFIED: spawn projectile timing and geometry (port).
         private const val SPAWN_LAND_TICKS = 2
         private const val SPAWN_PROJECTILE_START_HEIGHT = 120
         private const val SPAWN_PROJECTILE_DELAY = 20
         private const val SPAWN_PROJECTILE_TRAVEL = 40
         private const val SPAWN_PROJECTILE_CURVE = 30
         const val MINION_RANGED_REACH = 7
+
+        // UNVERIFIED: reach and style-change frequency for living minions (port).
         private const val MINION_STYLE_SWITCH_CHANCE = 20
+
+        // UNVERIFIED: how long dying minion forms are visible (port).
         private const val MINION_DEATH_TICKS = 3
         private const val CHAMBER_RESPAWN_TICKS = 1
 
         private const val MIASMA_SPOTANIM = "spotanim.abyssal_miasma_spotanim"
         private const val SPAWN_PROJECTILE = "spotanim.abyssal_spawn_projanim"
-        private const val SIRE_WAKE_SEQ = "seq.sire_waking"
         private const val SIRE_MIASMA_SEQ = "seq.sire_attack_miasma"
         private const val SIRE_MIASMA_TWO_SEQ = "seq.sire_attack_miasma_two"
         private const val SIRE_SPAWN_SEQ = "seq.sire_attack_spawns"
@@ -781,6 +841,8 @@ constructor(
         private const val SCION_GROW_SEQ = "seq.abyssal_scion_spawn"
         private const val SPAWN_DEATH_SEQ = "seq.abyssal_spawn_death"
         private const val SCION_DEATH_SEQ = "seq.abyssal_scion_death"
+
+        // UNVERIFIED: portal blast message (port).
         private const val PORTAL_BLAST_MESSAGE = "The Sire pulls you towards it!"
 
         /** The tiles just in front of a Sire standing at [sire], where its spawns land. */

@@ -21,6 +21,15 @@ class SlayerLevelGateTest {
     }
 
     @Test
+    fun `the Sire and its lungs require 85 Slayer`() {
+        for (symbol in listOf("npc.abyssalsire_sire_stasis_sleeping", "npc.abyssalsire_lung")) {
+            val level = checkNotNull(required(symbol))
+            assertEquals(NpcAttackValidateResult.Deny(SlayerLevelGate.MESSAGE), SlayerLevelGate.verdict(84, level))
+            assertEquals(NpcAttackValidateResult.Pass, SlayerLevelGate.verdict(85, level))
+        }
+    }
+
+    @Test
     fun `an npc level override beats its task`() {
         assertEquals(60, required("npc.basilisk_knight"))
     }

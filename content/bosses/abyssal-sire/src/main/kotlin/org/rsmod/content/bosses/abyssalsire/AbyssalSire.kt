@@ -8,8 +8,10 @@ import org.rsmod.api.bosses.dsl.*
 import org.rsmod.api.bosses.runtime.BossCombat
 import org.rsmod.api.bosses.runtime.BossDeps
 import org.rsmod.api.bosses.runtime.BossPluginScript
+import org.rsmod.api.bosses.runtime.runAbility
 import org.rsmod.api.bosses.spec.BossSpec
 import org.rsmod.api.bosses.spec.Condition
+import org.rsmod.api.combat.commons.DemonbaneChecks
 import org.rsmod.api.death.NpcDeath
 import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onModifyNpcHit
@@ -40,13 +42,11 @@ constructor(
 
     override val spec: BossSpec =
         boss(*SIRE_FORMS.toTypedArray()) {
-            stats(attackRate = IDLE_ATTACK_RATE)
-            ability("idle", external(IDLE_EXT))
+            ability(WAKE_ABILITY) { anim("seq.sire_waking") }
             phase("fight", lockMovement = true) {}
         }
 
     override fun ScriptContext.startup() {
-        deps.extensionRegistry.register(IDLE_EXT) { _, _, _, _ -> }
         BossCombat.register(
             this,
             spec,
@@ -55,7 +55,9 @@ constructor(
                 val attacker = if (hit.isFromPlayer) hit.sourceUid?.let { PlayerUid(it).resolve(deps.playerList) } else null
                 val shadow = hit.secondaryType()?.let { SHADOW_STUN_CHANCES[it.internalName] }
                 val stuns = shadow != null && deps.random.of(1, 100) <= shadow
+                val asleep = fights.fightOf(npc) == null
                 hit.damage = fights.modifySireHit(npc, attacker, hit.type, hit.damage, stuns)
+                if (asleep && attacker != null && fights.fightOf(npc) != null) deps.runAbility(npc, attacker, WAKE_ABILITY)
             },
             onHit = { fights.afterSireHit(npc) },
         )
@@ -63,21 +65,28 @@ constructor(
         val lungType = npcType(LUNG)
         onModifyNpcHit(lungType) {
             val attacker = if (hit.isFromPlayer) hit.sourceUid?.let { PlayerUid(it).resolve(deps.playerList) } else null
-            val halberd = hit.righthandType()?.isCategoryType(HALBERD) == true
-            hit.damage = fights.modifyLungHit(npc, attacker, hit.type, halberd, hit.damage)
+            val weapon = hit.righthandType()
+            val halberd = weapon?.isCategoryType(HALBERD) == true
+            val demonbane = DemonbaneChecks.isDemonbane(hit.type, weapon, hit.secondaryType())
+            hit.damage = fights.modifyLungHit(npc, attacker, hit.type, halberd, hit.damage, demonbane)
         }
         onNpcQueue(lungType, "queue.death") { fights.lungDied(npc) }
 
         for (form in SIRE_FORMS) {
             onNpcQueue(npcType(form), "queue.death") {
-                val fight = fights.onSireDeath(npc)
-                noneMode()
-                hideAllOps()
-                anim(SIRE_DEATH_SEQ)
-                delay(SIRE_DEATH_TICKS)
-                npcDeath.spawnDrops(this, SireFights.footprintCentre(npc))
-                fight?.let(fights::releaseChamber)
-                deps.npcRepo.despawn(npc, RESPAWN_TICKS)
+                val fight = fights.onSireDeath(npc) ?: return@onNpcQueue
+                try {
+                    noneMode()
+                    hideAllOps()
+                    anim(SIRE_DEATH_SEQ)
+                    delay(SIRE_DEATH_TICKS)
+                    if (fights.canReward(fight)) npcDeath.spawnDrops(this, SireFights.footprintCentre(npc))
+                } finally {
+                    if (fights.fightOf(npc) === fight) {
+                        fights.releaseChamber(fight)
+                        if (npc.isSlotAssigned) deps.npcRepo.despawn(npc, RESPAWN_TICKS)
+                    }
+                }
             }
         }
 
@@ -93,10 +102,11 @@ constructor(
     private fun npcType(name: String) = ServerCacheManager.getNpc(name.asRSCM(RSCMType.NPC)) ?: error("Missing npc type: $name")
 
     private companion object {
-        const val IDLE_EXT = "sire.idle"
-        const val IDLE_ATTACK_RATE = 4
+        const val WAKE_ABILITY = "wake"
         const val HALBERD = "category.halberd"
         const val SIRE_DEATH_SEQ = "seq.sire_death"
+
+        // UNVERIFIED: death sequence length before loot (port timing).
         const val SIRE_DEATH_TICKS = 6
         const val RESPAWN_TICKS = 1
 

@@ -1,6 +1,7 @@
 package org.rsmod.content.slayer.core
 
 import dev.openrune.rscm.RSCM
+import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.table.slayer.SlayerAreaRow
@@ -56,16 +57,20 @@ object KonarSlayerAreas {
         npc: Npc,
         areaChecker: AreaChecker
     ): Boolean {
-        if (player.vars["varbit.slayer_master"] != 8) {
-            return true
-        }
-
-        val areaId = player.vars["varp.slayer_area"]
-        if (areaId == 0) {
-            return true
-        }
+        val areaId = assignedArea(player)
+        if (areaId == 0) return true
+        if (npc.type.isType("npc.abyssalsire_sire_stasis_sleeping")) return isSireArea(areaId)
 
         val areaName = RSCM.getReverseMapping(RSCMType.AREA, areaId)
         return areaChecker.inArea(areaName, npc.coords)
     }
+
+    internal fun matchesSireTaskArea(player: Player): Boolean = isSireArea(assignedArea(player))
+
+    private fun isSireArea(areaId: Int): Boolean = areaId == 0 || areaId == ABYSS_AREA
+
+    private fun assignedArea(player: Player): Int =
+        if (player.vars["varbit.slayer_master"] == 8) player.vars["varp.slayer_area"] else 0
+
+    private val ABYSS_AREA = "area.abyss".asRSCM(RSCMType.AREA)
 }

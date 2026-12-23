@@ -3,6 +3,7 @@ package org.rsmod.content.bosses.abyssalsire
 import java.util.IdentityHashMap
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.player.PlayerUid
 import org.rsmod.map.CoordGrid
 
 enum class SireStage {
@@ -17,7 +18,9 @@ enum class SireStage {
 }
 
 /** One player's fight against one Sire. Cycle fields are map clock cycles. */
-class SireFight(val sire: Npc, val chamber: SireChamber, var hero: Player, now: Int) {
+class SireFight(val sire: Npc, val chamber: SireChamber, hero: Player, now: Int) {
+    var heroUid: PlayerUid = hero.uid
+    var heroUuid: Long = checkNotNull(hero.uuid)
     var stage: SireStage = SireStage.Waking
     var stageStartedAt: Int = now
 
@@ -31,7 +34,6 @@ class SireFight(val sire: Npc, val chamber: SireChamber, var hero: Player, now: 
     var heroLastActive: Int = now
     var heroLastHitSire: Int = now
     var poolsSinceExplosion: Int = 0
-    var lungXpGiven: Int = 0
     var walkDeadline: Int = -1
     var walkLastCoords: CoordGrid? = null
     var walkStillTicks: Int = 0

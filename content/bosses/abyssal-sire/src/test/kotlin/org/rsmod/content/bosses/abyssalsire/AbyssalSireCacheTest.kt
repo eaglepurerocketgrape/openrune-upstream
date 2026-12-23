@@ -9,6 +9,8 @@ import dev.openrune.map.tile.MapTileDecoder
 import dev.openrune.map.util.InlineByteBuf
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import java.nio.file.Files
+import java.nio.file.Path
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -190,7 +192,7 @@ class AbyssalSireCacheTest {
             }
 
         @JvmStatic @BeforeAll fun load() {
-            cache = ServerCacheManager.init(240)
+            cache = ServerCacheManager.init(testCacheRevision())
             for ((sx, sz) in SQUARES) {
                 val group = (sx shl 8) or sz
                 val tileData = checkNotNull(cache.data(MAPS, group, 0)) { "map $sx,$sz" }
@@ -210,3 +212,11 @@ class AbyssalSireCacheTest {
         }
     }
 }
+
+internal fun testCacheRevision(): Int =
+    Files.readAllLines(Path.of("game.yml"))
+        .first { it.startsWith("revision:") }
+        .substringAfter(':')
+        .trim()
+        .substringBefore('.')
+        .toInt()

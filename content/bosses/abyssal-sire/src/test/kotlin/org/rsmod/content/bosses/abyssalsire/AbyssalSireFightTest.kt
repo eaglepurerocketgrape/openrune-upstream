@@ -26,6 +26,8 @@ import org.rsmod.api.game.process.npc.mode.NpcWanderModeProcessor
 import org.rsmod.api.game.process.world.WorldQueueListProcess
 import org.rsmod.api.npc.interact.AiPlayerInteractions
 import org.rsmod.api.player.hit.modifier.NoopPlayerHitModifier
+import org.rsmod.api.player.hit.processor.DamageOnlyPlayerHitProcessor
+import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.random.DefaultGameRandom
 import org.rsmod.api.registry.npc.NpcRegistry
 import org.rsmod.api.registry.zone.ZoneUpdateMap
@@ -43,7 +45,9 @@ import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
+import org.rsmod.game.hit.Hit
 import org.rsmod.game.hit.HitType
+import org.rsmod.game.hit.Hitmark
 import org.rsmod.game.inv.Inventory
 import org.rsmod.game.queue.WorldQueueList
 import org.rsmod.game.seq.EntitySeq
@@ -126,6 +130,12 @@ class AbyssalSireFightTest {
         f.hero.vars.backing["varp.com_maxhit".asRSCM(RSCMType.VARP)] = 60
         assertEquals(30, f.fights.modifyLungHit(lung, f.hero, HitType.Ranged, false, 5), "at least half the max hit")
         assertEquals(0, f.fights.modifyLungHit(lung, f.hero, HitType.Ranged, false, 0), "misses still miss")
+        lung.hitpoints--
+        assertEquals(
+            lung.baseHitpointsLvl,
+            f.fights.modifyLungHit(lung, f.hero, HitType.Ranged, false, 1, demonbane = true),
+            "a lung that regenerates while the projectile is in flight still dies",
+        )
     }
 
     @Test fun `killing the four systems sends the Sire out to fight in melee`() {
@@ -136,6 +146,8 @@ class AbyssalSireFightTest {
         assertEquals(SireStage.WalkingToMelee, fight.stage)
         assertTrue(f.lungs.all { it.visType.isType(SireFights.LUNG_DYING) })
         assertEquals(200, f.hero.statMap.getXP("stat.slayer"), "50 Slayer xp for each of the first four systems")
+        f.fights.lungDied(f.lungs.first())
+        assertEquals(200, f.hero.statMap.getXP("stat.slayer"), "the same lung does not award Slayer XP again")
         f.tick(4)
         assertEquals(SireStage.Melee, fight.stage)
         assertEquals(SireChamber.NorthWest.meleeSpot, f.sire.coords)
@@ -256,13 +268,21 @@ class AbyssalSireFightTest {
         f.hero.coords = front.first()
         repeat(SireFights.MINION_CAP) { f.fights.spawnMinion(fight, front[it % front.size]) }
         fight.nextAttack = f.now
-        var poured = false
-        repeat(SireFights.SPAWN_GROWTH_TICKS * 2) {
+        repeat(3) { f.tick(1) }
+        assertEquals(99, f.hero.hitpoints, "the pool does not damage on appearance")
+        assertEquals(SireFights.MINION_CAP, fight.aliveMinions())
+        assertTrue(f.hero.coords in fight.pools, "it pours miasma instead")
+
+        val escaped = f.newPlayer(2, f.hero.coords.translateX(2))
+        f.tick(1)
+        assertTrue(f.hero.hitpoints < 99, "the pool damages its centre on the next tick")
+        assertEquals(99, escaped.hitpoints, "two tiles from the pool takes no damage")
+
+        repeat(SireFights.SPAWN_GROWTH_TICKS * 2 - 4) {
+            f.hero.coords = front.first { tile -> fight.pools.keys.none { it.chebyshevDistance(tile) <= 1 } }
             f.tick(1)
             assertEquals(SireFights.MINION_CAP, fight.aliveMinions())
-            poured = poured || fight.pools.isNotEmpty()
         }
-        assertTrue(poured, "it pours miasma instead")
     }
 
     @Test fun `in phase 2 the Sire stops throwing spawns at 15 minions`() {
@@ -273,7 +293,9 @@ class AbyssalSireFightTest {
         fight.nextAttack = f.now
         var poured = false
         repeat(SireFights.SPAWN_GROWTH_TICKS * 2) {
-            f.hero.coords = stand
+            f.hero.coords = (-4..4).map(stand::translateX).first { tile ->
+                fight.pools.keys.none { it.chebyshevDistance(tile) <= 1 }
+            }
             f.tick(1)
             assertEquals(SireFights.MINION_CAP, fight.aliveMinions())
             poured = poured || fight.pools.isNotEmpty()
@@ -332,25 +354,15 @@ class AbyssalSireFightTest {
         assertNull(f.fight())
     }
 
-    @Test fun `only an 85 Slayer player on an abyssal demon task may fight it, one at a time`() {
+    @Test fun `a second player cannot attack the Sire or its lungs until the claim expires`() {
         val f = Fixture()
-        val hook = SireAttackHook(f.fights, f.deps)
-        f.hero.statMap.setBaseLevel("stat.slayer", 84)
-        assertEquals(NpcAttackValidateResult.Deny(SireAttackHook.SLAYER_LEVEL_MESSAGE), hook.validate(f.hero, f.sire))
-        f.hero.statMap.setBaseLevel("stat.slayer", 85)
-        f.hero.vars.backing["varp.slayer_target".asRSCM(RSCMType.VARP)] = 0
-        assertEquals(NpcAttackValidateResult.Deny(SireAttackHook.OFF_TASK_MESSAGE), hook.validate(f.hero, f.sire))
-        val demons = checkNotNull(ServerCacheManager.getNpc(SIRE_SLEEPING.asRSCM(RSCMType.NPC))!!.paramOrNull(org.rsmod.api.config.refs.BaseParams.slayer_task_id))
-        f.hero.vars.backing["varp.slayer_target".asRSCM(RSCMType.VARP)] = demons
-        assertEquals(NpcAttackValidateResult.Pass, hook.validate(f.hero, f.sire))
-        assertEquals(NpcAttackValidateResult.Pass, hook.validate(f.hero, f.lungs.first()))
-
+        val hook = SireAttackHook(f.fights)
         f.wake()
-        val other = f.newPlayer(2, SireChamber.NorthWest.rowThree.translateX(2))
-        other.statMap.setBaseLevel("stat.slayer", 99)
-        other.vars.backing["varp.slayer_target".asRSCM(RSCMType.VARP)] = demons
-        assertEquals(NpcAttackValidateResult.Deny(SireAttackHook.BUSY_MESSAGE), hook.validate(other, f.sire))
-        f.tick(SireAttackHook.CLAIM_TICKS + 1)
+        val other = f.newPlayer(2, f.chamber.rowThree.translateX(2))
+        val busy = NpcAttackValidateResult.Deny(SireAttackHook.BUSY_MESSAGE)
+        assertEquals(busy, hook.validate(other, f.sire))
+        assertEquals(busy, hook.validate(other, f.lungs.first()))
+        f.tick(SireAttackHook.CLAIM_TICKS)
         assertEquals(NpcAttackValidateResult.Pass, hook.validate(other, f.sire))
     }
 
@@ -361,7 +373,7 @@ class AbyssalSireFightTest {
         val relogged = f.newPlayer(2, f.hero.coords)
         relogged.uuid = f.hero.uuid
         f.tick(1)
-        assertSame(relogged, fight.hero)
+        assertEquals(relogged.uid, fight.heroUid)
         assertSame(fight, f.fight())
     }
 
@@ -370,14 +382,50 @@ class AbyssalSireFightTest {
         val fight = checkNotNull(f.fight())
         val other = f.newPlayer(2, f.chamber.rowThree.translateX(2))
         f.hit(HitType.Ranged, 0)
-        f.fights.modifySireHit(f.sire, other, HitType.Ranged, 1, false)
-        assertSame(f.hero, fight.hero)
+        assertEquals(0, f.fights.modifySireHit(f.sire, other, HitType.Ranged, 1, false))
+        assertEquals(f.hero.uid, fight.heroUid)
 
         f.hero.coords = CoordGrid(3039, 4800)
         f.fights.modifySireHit(f.sire, other, HitType.Ranged, 1, false)
-        assertSame(other, fight.hero)
+        assertEquals(other.uid, fight.heroUid)
         f.tick(SireFights.HERO_LOST_TICKS - 1)
         assertSame(fight, f.fight())
+    }
+
+    @Test fun `a departed claimant cannot take the next claimant's kill credit`() {
+        val f = f2()
+        val other = f.newPlayer(2, f.chamber.rowThree)
+        f.sire.recordDamage(f.hero, 200)
+        f.hero.coords = CoordGrid(3039, 4800)
+
+        assertEquals(1, f.fights.modifySireHit(f.sire, other, HitType.Ranged, 1, false))
+        f.sire.recordDamage(other, 1)
+        val dying = checkNotNull(f.fights.onSireDeath(f.sire))
+        assertTrue(f.fights.canReward(dying))
+        assertNull(f.fights.onSireDeath(f.sire))
+
+        other.statMap.setCurrentLevel("stat.hitpoints", 0)
+        assertFalse(f.fights.canReward(dying))
+    }
+
+    @Test fun `resetting one Sire does not reset the other chamber`() {
+        val f = Fixture()
+        val otherChamber = SireChamber.SouthWest
+        val otherSire = f.add(SIRE_SLEEPING, otherChamber.throne)
+        for (tile in otherChamber.lungs) f.add(LUNG, tile)
+        for (tile in otherChamber.tentacles) f.add(SireFights.TENTACLE_SLEEPING.first(), tile)
+        val other = f.newPlayer(2, otherChamber.rowThree)
+
+        f.wake()
+        f.fights.modifySireHit(otherSire, other, HitType.Ranged, 1, false)
+        val otherFight = checkNotNull(f.fights.fightOf(otherSire))
+        otherFight.nextAttack = Int.MAX_VALUE
+        f.hero.coords = CoordGrid(3039, 4800)
+        f.tick(SireFights.HERO_LOST_TICKS + 1)
+
+        assertNull(f.fight())
+        assertSame(otherFight, f.fights.fightOf(otherSire))
+        assertEquals(other.uid, otherFight.heroUid)
     }
 
     /** A fight already in phase 2, attacks held off. */
@@ -405,7 +453,12 @@ class AbyssalSireFightTest {
                 DefaultGameRandom(Random(17)), WorldRepository(ZoneUpdateMap()), npcRepo, unused(), players, clock, queues,
                 collision, EncounterRegistry(clock), BossExtensionRegistry(), unused(), unused(), NoopPlayerHitModifier,
             )
-        val fights = SireFights(deps, npcs, RouteFactory(collision), AiPlayerInteractions(events, players))
+        val fights = SireFights(
+            deps,
+            RouteFactory(collision),
+            AiPlayerInteractions(events, players),
+            DamageOnlyPlayerHitProcessor(events, npcs, players),
+        )
 
         val chamber = SireChamber.NorthWest
         val sire: Npc
@@ -425,7 +478,7 @@ class AbyssalSireFightTest {
             hero = newPlayer(1, chamber.rowThree)
         }
 
-        private fun add(type: String, at: CoordGrid): Npc {
+        fun add(type: String, at: CoordGrid): Npc {
             val npc = Npc(checkNotNull(ServerCacheManager.getNpc(type.asRSCM(RSCMType.NPC))), at)
             npcRepo.add(npc, Int.MAX_VALUE)
             return npc
@@ -465,7 +518,9 @@ class AbyssalSireFightTest {
 
         fun killLungs() {
             for (lung in lungs) {
+                val hitmark = Hitmark.fromPlayerSource(0, 0, null, lung.hitpoints, 0, hero.slotId)
                 lung.hitpoints = 0
+                lung.killingHit = Hit(HitType.Ranged, hitmark, hero.uid.packed, null, null)
                 fights.lungDied(lung)
             }
         }
@@ -487,7 +542,7 @@ class AbyssalSireFightTest {
         }
 
         @JvmStatic @BeforeAll fun cache() {
-            ServerCacheManager.init(240).close()
+            ServerCacheManager.init(testCacheRevision()).close()
         }
 
         @JvmStatic @AfterAll fun done() {}

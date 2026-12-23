@@ -1,16 +1,20 @@
 package org.rsmod.content.slayer.requirements
 
+import dev.openrune.ServerCacheManager
 import jakarta.inject.Inject
 import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.config.SlayerTaskCredit
 import org.rsmod.api.death.NpcAttackValidateHook
 import org.rsmod.api.death.NpcAttackValidateResult
+import org.rsmod.content.slayer.core.KonarSlayerAreas
+import org.rsmod.content.slayer.core.SlayerTaskManager
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 
 internal class SlayerTaskLockAttackHook @Inject constructor(private val areas: AreaChecker) :
     NpcAttackValidateHook {
     override fun validate(player: Player, npc: Npc): NpcAttackValidateResult {
+        if (npc.type.isType(SIRE) || npc.type.isType(SIRE_LUNG)) return validateSireTask(player)
         if (!areas.inArea(KRAKEN_COVE, npc.coords)) return NpcAttackValidateResult.Pass
         if (TENTACLE_MARKER in npc.visType.internalName) return NpcAttackValidateResult.Pass
         if (SlayerTaskCredit.counts(npc.visType, SlayerTaskCredit.taskKey(player))) {
@@ -34,3 +38,18 @@ internal class SlayerTaskLockAttackHook @Inject constructor(private val areas: A
         const val FIEND_MESSAGE = "Oi, I'm Lieve, and I say leave it!"
     }
 }
+
+private const val SIRE = "npc.abyssalsire_sire_stasis_sleeping"
+private const val SIRE_LUNG = "npc.abyssalsire_lung"
+private val SIRE_TYPE = checkNotNull(ServerCacheManager.getNpc(SIRE))
+
+internal fun validateSireTask(player: Player): NpcAttackValidateResult =
+    if (player.vars["varp.slayer_count"] > 0 &&
+        !SlayerTaskManager.isOnWildernessSlayerTask(player) &&
+        SlayerTaskCredit.counts(SIRE_TYPE, SlayerTaskCredit.taskKey(player)) &&
+        KonarSlayerAreas.matchesSireTaskArea(player)
+    ) {
+        NpcAttackValidateResult.Pass
+    } else {
+        NpcAttackValidateResult.Deny("The Sire takes no interest in you.")
+    }

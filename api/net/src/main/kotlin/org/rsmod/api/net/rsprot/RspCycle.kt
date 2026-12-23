@@ -159,7 +159,7 @@ class RspCycle(
             knownBuildArea = buildArea
             knownRegionUid = regionUid
             cachedRegionZoneProvider = null
-            session.queue(rebuild)
+            client.write(rebuild)
             return
         }
 

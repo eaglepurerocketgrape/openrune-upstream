@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.api.parallel.ResourceLock
+import org.rsmod.api.config.refs.params
 import org.rsmod.api.npc.aggression.ConditionalAggression
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
@@ -97,6 +98,15 @@ class ConditionalAggressionTest {
         assertEquals(NpcMode.PlayerEscape, retreat.findNewMode)
         assertTrue(retreat.findKeepHunting)
         assertEquals(null, warrior.huntMode)
+    }
+
+    @Test
+    fun `only the relevant world spawns receive hunt profiles`() {
+        assertEquals(null, Npc("npc.gb_mossgiant", here).huntMode)
+        assertEquals(null, Npc("npc.kalphite_worker", here).huntMode)
+        val gorilla = Npc("npc.mm2_demon_gorilla_2_magic", here)
+        assertEquals("hunt.persistent_aggressive_ranged".asRSCM(), gorilla.huntMode)
+        assertEquals("quest_monkeymadness2", gorilla.type.paramOrNull(params.aggro_unless_quest))
     }
 
     private fun player() = Player().apply { worn = Inventory.create("inv.worn") }

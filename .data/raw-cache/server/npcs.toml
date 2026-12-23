@@ -4815,7 +4815,11 @@ wanderRange = 0
 [[npc]]
 id = "npc.mm2_demon_gorilla_1_melee"
 inherit = "npc.mm2_demon_gorilla_1_melee"
+huntRange = 8
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_ranged"
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=35
@@ -4826,7 +4830,11 @@ inherit = "npc.mm2_demon_gorilla_1_melee"
 [[npc]]
 id = "npc.mm2_demon_gorilla_1_ranged"
 inherit = "npc.mm2_demon_gorilla_1_ranged"
+huntRange = 8
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_ranged"
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=35
@@ -4837,7 +4845,11 @@ inherit = "npc.mm2_demon_gorilla_1_ranged"
 [[npc]]
 id = "npc.mm2_demon_gorilla_1_magic"
 inherit = "npc.mm2_demon_gorilla_1_magic"
+huntRange = 8
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_ranged"
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=35
@@ -4848,7 +4860,11 @@ inherit = "npc.mm2_demon_gorilla_1_magic"
 [[npc]]
 id = "npc.mm2_demon_gorilla_2_melee"
 inherit = "npc.mm2_demon_gorilla_2_melee"
+huntRange = 8
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_ranged"
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=35
@@ -4859,7 +4875,11 @@ inherit = "npc.mm2_demon_gorilla_2_melee"
 [[npc]]
 id = "npc.mm2_demon_gorilla_2_ranged"
 inherit = "npc.mm2_demon_gorilla_2_ranged"
+huntRange = 8
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_ranged"
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=35
@@ -4870,7 +4890,11 @@ inherit = "npc.mm2_demon_gorilla_2_ranged"
 [[npc]]
 id = "npc.mm2_demon_gorilla_2_magic"
 inherit = "npc.mm2_demon_gorilla_2_magic"
+huntRange = 8
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_ranged"
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=35
@@ -8498,9 +8522,6 @@ inherit = "npc.ghast_vis"
 [[npc]]
 id = "npc.kalphite_worker"
 inherit = "npc.kalphite_worker"
-huntRange = 5
-maxRange = 15
-huntMode = "hunt.constant_melee"
 [npc.params]
 "param.elemental_weakness_type"=3
 "param.elemental_weakness_percent"=40
@@ -14961,10 +14982,6 @@ inherit = "npc.galvek_earth_dead"
 [[npc]]
 id = "npc.gb_mossgiant"
 inherit = "npc.gb_mossgiant"
-huntRange = 8
-maxRange = 15
-attackRange = 10
-huntMode = "hunt.constant_ranged"
 [npc.params]
 "param.elemental_weakness_type"=3
 "param.elemental_weakness_percent"=50

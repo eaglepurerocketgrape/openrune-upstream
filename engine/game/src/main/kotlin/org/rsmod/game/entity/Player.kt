@@ -449,9 +449,15 @@ public class Player(
         queueList.add(queue, QueueCategory.Soft, cycles, args)
     }
 
-    public fun queue(queue: String, cycles: Int, args: Any? = null) {
+    public fun queue(
+        queue: String,
+        cycles: Int,
+        args: Any? = null,
+        startNextCycle: Boolean = false,
+    ) {
         require(cycles > 0) { "`cycles` must be greater than 0. (cycles=$cycles)" }
-        queueList.add(queue, QueueCategory.Normal, cycles, args)
+        val processedCycle = if (startNextCycle) currentMapClock else -1
+        queueList.add(queue, QueueCategory.Normal, cycles, args, processedCycle)
     }
 
     public fun strongQueue(queue: String, cycles: Int, args: Any? = null) {

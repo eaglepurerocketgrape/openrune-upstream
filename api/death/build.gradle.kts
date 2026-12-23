@@ -14,7 +14,7 @@ dependencies {
     implementation(projects.api.mechanics.burn)
     implementation(projects.api.mechanics.toxins)
     implementation(projects.api.npc)
-    implementation(projects.api.player)
+    api(projects.api.player)
     implementation(projects.api.playerOutput)
     implementation(projects.api.repo)
     implementation(projects.api.route)

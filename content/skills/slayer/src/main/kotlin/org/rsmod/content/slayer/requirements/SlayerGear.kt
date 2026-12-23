@@ -75,7 +75,7 @@ internal object SlayerGear {
 internal class SlayerGearAttackHook @Inject constructor() : NpcAttackOverrideHook {
     override fun override(npc: Npc, target: Player): NpcAttackOverride? {
         val gear = SlayerRules.gear(npc) ?: return null
-        val protected = SlayerGear.isProtected(target.worn.objs, gear)
+        val protected = SlayerRules.isProtected(target, gear)
         val engagementStart = gear.firstHitOnly == true && beginsEngagement(npc, target)
         if (!protected) {
             for ((stat, amount) in SlayerGear.drainAmounts(gear) { target.stat(it) }) {

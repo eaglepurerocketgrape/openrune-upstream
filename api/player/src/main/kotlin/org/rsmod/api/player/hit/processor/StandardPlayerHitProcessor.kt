@@ -19,9 +19,11 @@ import org.rsmod.api.player.stat.baseHitpointsLvl
 import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.torso
 import org.rsmod.api.random.GameRandom
+import org.rsmod.game.entity.Player
 import org.rsmod.game.headbar.Headbar
 import org.rsmod.game.hit.Hit
 import org.rsmod.game.hit.HitType
+import org.rsmod.game.type.getOrNull
 
 public object StandardPlayerHitProcessor : QueuedPlayerHitProcessor {
     private val hitSoundsBodyA =
@@ -96,16 +98,21 @@ public object StandardPlayerHitProcessor : QueuedPlayerHitProcessor {
     }
 
     private fun ProtectedAccess.playDefendSound(hit: Hit, random: GameRandom) {
-        val lefthandType = player.lefthand?.let(::ocType)
-        val torsoType = player.torso?.let(::ocType)
-        val bodyType = player.appearance.bodyType
-
-        val defendSound = resolveDefendSound(lefthandType, torsoType, hit.damage, bodyType, random)
+        val defendSound = defendSound(player, hit.damage, random)
         soundSynth(defendSound, delay = 20)
 
         val playerSource = if (hit.isFromPlayer) findHitPlayerSource(hit) else null
         playerSource?.soundSynth(defendSound)
     }
+
+    public fun defendSound(player: Player, damage: Int, random: GameRandom): SynthType =
+        resolveDefendSound(
+            getOrNull(player.lefthand),
+            getOrNull(player.torso),
+            damage,
+            player.appearance.bodyType,
+            random,
+        )
 
     private fun resolveDefendSound(
         lefthand: ItemServerType?,

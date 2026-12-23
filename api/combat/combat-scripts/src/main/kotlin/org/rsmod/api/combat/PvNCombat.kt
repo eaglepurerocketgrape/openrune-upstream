@@ -308,11 +308,11 @@ constructor(
         mes("Your staff fails to respond.")
     }
 
-    private fun ProtectedAccess.canAttack(npc: Npc): Boolean {
+    private suspend fun ProtectedAccess.canAttack(npc: Npc): Boolean {
         for (hook in attackValidateHooks) {
             when (val result = hook.validate(player, npc)) {
                 is NpcAttackValidateResult.Deny -> {
-                    mes(result.message)
+                    result.send(this)
                     return false
                 }
                 NpcAttackValidateResult.BypassSingleWayPvnRestriction,

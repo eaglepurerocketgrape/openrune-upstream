@@ -28,6 +28,7 @@ dependencies {
     testImplementation(projects.api.invStorage)
     testImplementation(libs.rsprot.api)
 
+    integrationImplementation(projects.api.death)
     integrationImplementation(projects.api.generated)
     integrationImplementation(projects.engine.game)
 }

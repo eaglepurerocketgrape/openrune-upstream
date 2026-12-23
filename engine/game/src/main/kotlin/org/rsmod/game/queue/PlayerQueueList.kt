@@ -26,8 +26,9 @@ public class PlayerQueueList {
         category: QueueCategory,
         remainingCycles: Int,
         args: Any? = null,
+        processedCycle: Int = -1,
     ) {
-        val queue = Queue(type.asRSCM(RSCMType.QUEUE), category.id, remainingCycles, args)
+        val queue = Queue(type.asRSCM(RSCMType.QUEUE), category.id, remainingCycles, args, processedCycle)
         val node = Node(queue, prev = last)
         add(node)
 

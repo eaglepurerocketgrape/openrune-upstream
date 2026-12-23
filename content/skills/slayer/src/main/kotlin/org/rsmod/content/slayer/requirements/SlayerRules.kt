@@ -7,6 +7,7 @@ import org.rsmod.api.table.slayer.SlayerFinishersRow
 import org.rsmod.api.table.slayer.SlayerGearRow
 import org.rsmod.api.table.slayer.SlayerWeaponRulesRow
 import org.rsmod.game.entity.Npc
+import org.rsmod.game.entity.Player
 
 object SlayerRules {
     private val gear = index(SlayerGearRow.all(), { it.tasks }, { it.variant })
@@ -21,6 +22,9 @@ object SlayerRules {
     fun weaponRule(npc: Npc): SlayerWeaponRulesRow? = find(weaponRules, npc)
 
     fun gear(type: NpcServerType): SlayerGearRow? = find(gear, type)
+
+    fun isProtected(player: Player, gear: SlayerGearRow): Boolean =
+        SlayerGear.isProtected(player.worn.objs, gear)
 
     fun finisher(type: NpcServerType): SlayerFinishersRow? = find(finishers, type)
 

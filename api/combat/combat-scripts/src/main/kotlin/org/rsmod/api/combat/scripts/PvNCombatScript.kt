@@ -111,17 +111,20 @@ constructor(
         combat.attack(this, target, attack)
     }
 
-    private fun ProtectedAccess.canAttack(npc: Npc): Boolean =
+    private suspend fun ProtectedAccess.canAttack(npc: Npc): Boolean =
         checkAttack(npc) == AttackCheck.Allowed
 
-    private fun ProtectedAccess.checkAttack(npc: Npc): AttackCheck {
+    private suspend fun ProtectedAccess.checkAttack(npc: Npc): AttackCheck {
         var bypassSingleWayPvn = false
         for (hook in attackValidateHooks) {
             when (val result = hook.validate(player, npc)) {
                 is NpcAttackValidateResult.Deny -> {
-                    mes(result.message)
-                    return if (hook.stopsApproach) AttackCheck.DeniedStopApproach
-                    else AttackCheck.Denied
+                    result.send(this)
+                    return if (hook.stopsApproach || result.dialogue != null) {
+                        AttackCheck.DeniedStopApproach
+                    } else {
+                        AttackCheck.Denied
+                    }
                 }
                 NpcAttackValidateResult.BypassSingleWayPvnRestriction -> bypassSingleWayPvn = true
                 NpcAttackValidateResult.Pass -> Unit

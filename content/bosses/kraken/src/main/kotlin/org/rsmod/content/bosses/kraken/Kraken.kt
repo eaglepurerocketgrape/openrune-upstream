@@ -125,12 +125,12 @@ class Kraken @Inject constructor(
         }
     }
 
-    private fun ProtectedAccess.throwExplosive(pool: Npc) {
+    private suspend fun ProtectedAccess.throwExplosive(pool: Npc) {
         if (!whirlpools.isSubmerged(pool)) return
         for (hook in attackValidateHooks) {
             val result = hook.validate(player, pool)
             if (result is NpcAttackValidateResult.Deny) {
-                mes(result.message)
+                result.send(this)
                 return
             }
         }

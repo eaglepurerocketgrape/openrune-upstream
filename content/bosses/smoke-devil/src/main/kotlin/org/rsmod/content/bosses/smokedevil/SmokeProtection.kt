@@ -1,17 +1,20 @@
 package org.rsmod.content.bosses.smokedevil
 
-import dev.openrune.rscm.RSCM
+import dev.openrune.ServerCacheManager
+import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
 import org.rsmod.api.player.hat
+import org.rsmod.content.slayer.requirements.SlayerRules
 import org.rsmod.game.entity.Player
 
-internal object SmokeProtection {
-    private val MASKS = setOf("obj.slayer_facemask", "obj.gasmask")
-    private val HELM_PREFIXES = listOf("obj.slayer_helm", "obj.sw_slayer_helm")
+@Singleton
+class SmokeProtection @Inject constructor() {
+    private val maskId = "obj.gasmask".asRSCM(RSCMType.OBJ)
+    private val gear =
+        requireNotNull(SlayerRules.gear(requireNotNull(ServerCacheManager.getNpc("npc.smoke_devil"))))
 
-    fun isProtected(player: Player): Boolean {
-        val hat = player.hat ?: return false
-        val name = runCatching { RSCM.getReverseMapping(RSCMType.OBJ, hat.id) }.getOrNull() ?: return false
-        return name in MASKS || HELM_PREFIXES.any(name::startsWith)
-    }
+    fun isProtected(player: Player): Boolean =
+        player.hat?.id == maskId || SlayerRules.isProtected(player, gear)
 }

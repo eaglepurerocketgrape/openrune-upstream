@@ -2,11 +2,14 @@ package org.rsmod.content.skills.runecrafting.action
 
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
+import net.rsprot.protocol.game.outgoing.misc.player.MessageGame
+import net.rsprot.protocol.game.outgoing.varp.VarpSmall
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeAll
@@ -17,8 +20,10 @@ import org.junit.jupiter.api.parallel.ResourceLock
 import org.rsmod.annotations.InternalApi
 import org.rsmod.api.inv.storage.PlayerItemStorage
 import org.rsmod.api.invtx.InvTransactionsScript
+import org.rsmod.api.player.events.interact.HeldObjEvents
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessContextFactory
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.random.GameRandom
 import org.rsmod.api.stats.xpmod.XpModifiers
 import org.rsmod.api.table.ComboruneRecipeRow
@@ -26,8 +31,10 @@ import org.rsmod.api.table.runecrafting.RunecraftingRunesRow
 import org.rsmod.content.skills.runecrafting.action.RunecraftAction.craftAether
 import org.rsmod.content.skills.runecrafting.action.RunecraftAction.craftCombination
 import org.rsmod.content.skills.runecrafting.action.RunecraftAction.craftRune
+import org.rsmod.content.skills.runecrafting.colossalPouchDegradeThreshold
 import org.rsmod.content.skills.runecrafting.essencepouch.EssencePouch
 import org.rsmod.content.skills.runecrafting.essencepouch.EssencePouch.Tier
+import org.rsmod.content.skills.runecrafting.essencepouch.EssencePouchScript
 import org.rsmod.content.skills.runecrafting.giantPouchDegradeThreshold
 import org.rsmod.content.skills.runecrafting.largePouchDegradeThreshold
 import org.rsmod.content.skills.runecrafting.mediumPouchDegradeThreshold
@@ -36,6 +43,7 @@ import org.rsmod.events.EventBus
 import org.rsmod.game.cheat.CheatCommandMap
 import org.rsmod.game.client.Client
 import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.player.SessionStateEvent
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.InvVirtualStorageHolder
 import org.rsmod.game.inv.Inventory
@@ -192,10 +200,96 @@ class RunecraftActionTest {
         }
     }
 
+    @Test
+    fun `empty transfers only what fits and clears just its own type without success chat`() {
+        val guardian = EssencePouch.GUARDIAN_ESSENCE
+        val pure = EssencePouch.PURE_ESSENCE
+        val f = Fixture()
+        val player = f.player
+        f.give(Tier.Small.intactItem)
+        f.give(Tier.Medium.intactItem)
+        f.give(guardian)
+        f.pouchOp(0)
+        f.give(guardian)
+        f.give(guardian)
+        f.give(pure)
+        f.pouchOp(0)
+        f.pouchOp(1)
+        assertEquals(3, EssencePouch.storedAmount(player, Tier.Small))
+        assertEquals(4, player.vars["varbit.small_essence_pouch_type"])
+        assertEquals(2, player.vars["varbit.medium_essence_pouch_type"])
+
+        f.fill()
+        f.pouchOp(0)
+        assertEquals(0, f.count(guardian))
+        assertEquals(3, EssencePouch.storedAmount(player, Tier.Small))
+        assertEquals(4, player.vars["varbit.small_essence_pouch_type"])
+
+        f.packets.clear()
+        f.pouchOp(0, alternate = true)
+        assertEquals(
+            "You do not have any essence to fill your pouch with.",
+            f.packets.filterIsInstance<MessageGame>().single().message,
+        )
+        assertEquals(3, EssencePouch.storedAmount(player, Tier.Small))
+
+        player.inv[27] = null
+        f.packets.clear()
+        f.pouchOp(0)
+        assertEquals(1, f.count(guardian))
+        assertEquals(2, EssencePouch.storedAmount(player, Tier.Small))
+        assertEquals(4, player.vars["varbit.small_essence_pouch_type"])
+        assertEquals(emptyList<MessageGame>(), f.packets.filterIsInstance<MessageGame>())
+
+        player.inv[25] = null
+        player.inv[26] = null
+        f.packets.clear()
+        f.pouchOp(0, alternate = true)
+        assertEquals(3, f.count(guardian))
+        assertEquals(0, EssencePouch.storedAmount(player, Tier.Small))
+        assertEquals(0, player.vars["varbit.small_essence_pouch_type"])
+        assertEquals(2, player.vars["varbit.medium_essence_pouch_type"])
+        val typeVarp = "varp.abyssal_pouches2".asRSCM(RSCMType.VARP)
+        val typePacket = f.packets.filterIsInstance<VarpSmall>().single { it.id == typeVarp }
+        assertEquals(player.vars["varp.abyssal_pouches2"], typePacket.value)
+        assertEquals(emptyList<MessageGame>(), f.packets.filterIsInstance<MessageGame>())
+
+        f.pouchOp(0, alternate = true)
+        assertEquals(3, f.count(guardian))
+        assertEquals(0, EssencePouch.storedAmount(player, Tier.Small))
+    }
+
+    @Test
+    fun `login restores a saved colossal type and its scaled menu still empties`() {
+        val pure = EssencePouch.PURE_ESSENCE
+        val f = Fixture()
+        val player = f.player
+        player.statMap.setBaseLevel(STAT, 50)
+        player.colossalPouchDegradeThreshold = 600
+        VarPlayerIntMapSetter.set(player, "varbit.colossal_essence_pouch", 12)
+        VarPlayerIntMapSetter.set(
+            player,
+            "varp.rcu_pouch_essence_type_colossal",
+            pure.asRSCM(RSCMType.OBJ),
+        )
+        f.give(Tier.Colossal.intactItem)
+        f.give(pure)
+
+        f.events.publish(SessionStateEvent.Login(player))
+        assertEquals(2, player.vars["varbit.colossal_essence_pouch_type"])
+        f.pouchOp(0)
+
+        assertEquals(13, f.count(pure))
+        assertEquals(0, EssencePouch.storedAmount(player, Tier.Colossal))
+        assertEquals(0, player.vars["varbit.colossal_essence_pouch_type"])
+    }
+
     @OptIn(InternalApi::class)
     private class Fixture(success: Boolean = true) {
+        val packets = mutableListOf<Any>()
+        val events = EventBus()
         val player = Player().apply {
-            client = SilentClient()
+            client = RecordingClient(packets)
             uuid = 799L
             slotId = 1
             assignUid()
@@ -209,7 +303,7 @@ class RunecraftActionTest {
         }
         private val coroutine = GameCoroutine("runecraft-action-test")
         private val context = ProtectedAccessContextFactory.empty().copy(
-            getEventBus = { EventBus() },
+            getEventBus = { events },
             getRandom = { object : GameRandom {
                 override fun of(maxExclusive: Int): Int = if (success) 0 else maxExclusive - 1
                 override fun of(minInclusive: Int, maxInclusive: Int): Int = if (success) minInclusive else maxInclusive
@@ -217,6 +311,21 @@ class RunecraftActionTest {
             } },
         )
         private val initialXp = player.statMap.getFineXP(STAT)
+
+        init {
+            with(EssencePouchScript()) {
+                ScriptContext(events, CheatCommandMap(), EngineQueueCache()).startup()
+            }
+        }
+
+        fun pouchOp(slot: Int, alternate: Boolean = false) = run {
+            val obj = checkNotNull(inv[slot])
+            val type = checkNotNull(ServerCacheManager.getItem(obj.id))
+            val event =
+                if (alternate) HeldObjEvents.Op3(slot, obj, type, inv)
+                else HeldObjEvents.Op1(slot, obj, type, inv)
+            check(events.publish(this, event))
+        }
 
         fun fineXp() = player.statMap.getFineXP(STAT) - initialXp
         fun count(obj: String) = player.inv.physicalCount(obj)
@@ -248,8 +357,10 @@ class RunecraftActionTest {
         }
     }
 
-    private class SilentClient : Client<Any, Any> {
-        override fun write(message: Any) {}
+    private class RecordingClient(private val packets: MutableList<Any>) : Client<Any, Any> {
+        override fun write(message: Any) {
+            packets += message
+        }
         override fun close() {}
         override fun read(player: Player) {}
         override fun flush() {}

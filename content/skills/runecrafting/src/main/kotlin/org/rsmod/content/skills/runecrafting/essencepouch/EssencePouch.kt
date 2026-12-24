@@ -3,7 +3,9 @@ package org.rsmod.content.skills.runecrafting.essencepouch
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import org.rsmod.api.enums.NamedEnums.rcu_pouch_clientcode
 import org.rsmod.api.player.stat.baseRunecraftingLvl
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.player.vars.intVarp
 import org.rsmod.content.skills.runecrafting.colossalPouchDegradeThreshold
@@ -28,6 +30,9 @@ object EssencePouch {
         RUNE_ESSENCE,
         DARK_ESSENCE_FRAGMENT
     )
+    private val DARK_ESSENCE_FRAGMENT_ID = DARK_ESSENCE_FRAGMENT.asRSCM(RSCMType.OBJ)
+    private val CLIENT_TYPE_CODES =
+        rcu_pouch_clientcode.backing.entries.associate { it.key.id to checkNotNull(it.value) }
 
     enum class Tier(
         val levelReq: Int,
@@ -35,6 +40,7 @@ object EssencePouch {
         val degradable: Boolean,
         val intactItem: String,
         val degradedItem: String?,
+        internal val clientTypeVarbit: String,
     ) {
         Small(
             levelReq = 1,
@@ -42,6 +48,7 @@ object EssencePouch {
             degradable = false,
             intactItem = "obj.rcu_pouch_small",
             degradedItem = null,
+            clientTypeVarbit = "varbit.small_essence_pouch_type",
         ),
         Medium(
             levelReq = 25,
@@ -49,6 +56,7 @@ object EssencePouch {
             degradable = true,
             intactItem = "obj.rcu_pouch_medium",
             degradedItem = "obj.rcu_pouch_medium_degrade",
+            clientTypeVarbit = "varbit.medium_essence_pouch_type",
         ),
         Large(
             levelReq = 50,
@@ -56,6 +64,7 @@ object EssencePouch {
             degradable = true,
             intactItem = "obj.rcu_pouch_large",
             degradedItem = "obj.rcu_pouch_large_degrade",
+            clientTypeVarbit = "varbit.large_essence_pouch_type",
         ),
         Giant(
             levelReq = 75,
@@ -63,6 +72,7 @@ object EssencePouch {
             degradable = true,
             intactItem = "obj.rcu_pouch_giant",
             degradedItem = "obj.rcu_pouch_giant_degrade",
+            clientTypeVarbit = "varbit.giant_essence_pouch_type",
         ),
         Colossal(
             levelReq = 25,
@@ -70,6 +80,7 @@ object EssencePouch {
             degradable = true,
             intactItem = "obj.rcu_pouch_colossal",
             degradedItem = "obj.rcu_pouch_colossal_degrade",
+            clientTypeVarbit = "varbit.colossal_essence_pouch_type",
         );
 
         val items: Array<String> = if (degradedItem != null) {
@@ -135,6 +146,39 @@ object EssencePouch {
         }
     }
 
+    internal fun syncClientTypes(player: Player) {
+        for (tier in Tier.entries) {
+            val type = if (tier.storedAmount(player) == 0) 0 else tier.readStoredEssenceType(player)
+            tier.syncClientType(player, type)
+        }
+    }
+
+    internal fun defaultOpFills(player: Player, tier: Tier): Boolean {
+        val amount = storedAmount(player, tier)
+        if (amount == clientCapacity(player, tier)) {
+            return false
+        }
+        if (amount == 0) {
+            return true
+        }
+        val essence = storedEssenceTypeName(player, tier) ?: return false
+        return essence != DARK_ESSENCE_FRAGMENT && player.inv.physicalCount(essence) > 0
+    }
+
+    private fun clientCapacity(player: Player, tier: Tier): Int {
+        val base = baseCapacity(player, tier)
+        val threshold = tier.degradeThreshold(player)
+        if (tier != Tier.Colossal) {
+            return degradedCapacity(base, tier, threshold)
+        }
+        // The client scales the level-85 decay table when it chooses the menu label.
+        if (threshold >= 1020) {
+            return 0
+        }
+        val fullLevelCapacity = degradedCapacity(tier.maxCapacity, tier, threshold)
+        return (fullLevelCapacity * base.coerceAtLeast(8) / tier.maxCapacity).coerceAtLeast(1)
+    }
+
     fun colossalCapacity(level: Int): Int =
         when {
             level >= 85 -> 40
@@ -154,7 +198,7 @@ object EssencePouch {
         if (!tier.degradable || playerHasDegradeProtection(player)) {
             return baseCapacity(player, tier)
         }
-        return degradedCapacity(player, tier, tier.degradeThreshold(player))
+        return degradedCapacity(baseCapacity(player, tier), tier, tier.degradeThreshold(player))
     }
 
     fun storedAmount(player: Player, tier: Tier): Int = tier.storedAmount(player)
@@ -229,7 +273,7 @@ object EssencePouch {
             }
         val newThreshold = threshold + increment
         tier.setDegradeThreshold(player, newThreshold)
-        return degradedCapacity(player, tier, newThreshold)
+        return degradedCapacity(baseCapacity(player, tier), tier, newThreshold)
     }
 
     fun clearStorage(player: Player, tier: Tier) {
@@ -319,8 +363,7 @@ object EssencePouch {
             "obj.skillcape_runecrafting_trimmed" in player.worn ||
             "obj.skillcape_max" in player.worn
 
-    private fun degradedCapacity(player: Player, tier: Tier, threshold: Int): Int {
-        val base = baseCapacity(player, tier)
+    private fun degradedCapacity(base: Int, tier: Tier, threshold: Int): Int {
         return when (tier) {
             Tier.Medium ->
                 when {
@@ -390,6 +433,15 @@ object EssencePouch {
             Tier.Large -> player.largePouchEssenceType = typeId
             Tier.Giant -> player.giantPouchEssenceType = typeId
             Tier.Colossal -> player.colossalPouchEssenceType = typeId
+        }
+        syncClientType(player, typeId)
+    }
+
+    private fun Tier.syncClientType(player: Player, typeId: Int) {
+        val code =
+            if (typeId == 0 || typeId == DARK_ESSENCE_FRAGMENT_ID) 0 else CLIENT_TYPE_CODES.getValue(typeId)
+        if (player.vars[clientTypeVarbit] != code) {
+            VarPlayerIntMapSetter.set(player, clientTypeVarbit, code)
         }
     }
 

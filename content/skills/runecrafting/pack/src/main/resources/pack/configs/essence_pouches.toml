@@ -1,0 +1,11 @@
+[[enum]]
+isServerOnly = true
+id = "enum.rcu_pouch_clientcode"
+keyType = "OBJ"
+valueType = "INT"
+
+[enum.values]
+"obj.blankrune" = 1
+"obj.blankrune_high" = 2
+"obj.blankrune_daeyalt" = 3
+"obj.gotr_guardian_essence" = 4

@@ -2,13 +2,16 @@ package org.rsmod.content.skills.runecrafting.action
 
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.util.Wearpos
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
+import net.rsprot.protocol.game.outgoing.varp.VarpSmall
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
@@ -19,6 +22,7 @@ import org.rsmod.api.inv.storage.PlayerItemStorage
 import org.rsmod.api.invtx.InvTransactionsScript
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessContextFactory
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.random.GameRandom
 import org.rsmod.api.stats.xpmod.XpModifiers
 import org.rsmod.api.table.ComboruneRecipeRow
@@ -26,9 +30,12 @@ import org.rsmod.api.table.runecrafting.RunecraftingRunesRow
 import org.rsmod.content.skills.runecrafting.action.RunecraftAction.craftAether
 import org.rsmod.content.skills.runecrafting.action.RunecraftAction.craftCombination
 import org.rsmod.content.skills.runecrafting.action.RunecraftAction.craftRune
+import org.rsmod.content.skills.runecrafting.bindingNecklaceCharges
 import org.rsmod.content.skills.runecrafting.essencepouch.EssencePouch
 import org.rsmod.content.skills.runecrafting.essencepouch.EssencePouch.Tier
 import org.rsmod.content.skills.runecrafting.giantPouchDegradeThreshold
+import org.rsmod.content.skills.runecrafting.items.BindingNecklace
+import org.rsmod.content.skills.runecrafting.items.BindingNecklace.migrateSavedCharges
 import org.rsmod.content.skills.runecrafting.largePouchDegradeThreshold
 import org.rsmod.content.skills.runecrafting.mediumPouchDegradeThreshold
 import org.rsmod.coroutine.GameCoroutine
@@ -141,6 +148,73 @@ class RunecraftActionTest {
     }
 
     @Test
+    fun `legacy charges migrate without overwriting a saved zero or other packed values`() {
+        val legacy = "varp.generic_storage_65531"
+        val chargeVarp = "varp.necklace_of_binding"
+        val otherValues = (27 shl 25) or 904
+
+        for (existing in listOf(null, 0)) {
+            val f = Fixture()
+            val player = f.player
+            VarPlayerIntMapSetter.set(player, legacy, otherValues or (6 shl 10))
+            existing?.let { player.bindingNecklaceCharges = it }
+            f.client.varps.clear()
+
+            repeat(2) { player.migrateSavedCharges() }
+
+            assertEquals(otherValues, player.vars[legacy])
+            assertEquals(existing ?: 6, player.vars[chargeVarp])
+            val expected = if (existing == null) listOf(VarpSmall(chargeVarp.asRSCM(), 6)) else emptyList()
+            assertEquals(expected, f.client.varps)
+        }
+    }
+
+    @Test
+    fun `binding necklace sends one charge per batch and is removed at zero`() {
+        val f = Fixture(success = false)
+        val slot = Wearpos.Front.slot
+        f.player.worn[slot] = InvObj(BindingNecklace.ITEM)
+        f.player.bindingNecklaceCharges = 2
+        f.client.varps.clear()
+
+        repeat(2) {
+            repeat(2) { f.give(EssencePouch.PURE_ESSENCE) }
+            f.give("obj.waterrune", 2)
+            f.give("obj.water_talisman")
+            f.combo()
+            assertEquals((it + 1) * 2, f.count("obj.mistrune"))
+        }
+
+        val varp = "varp.necklace_of_binding".asRSCM()
+        assertEquals(listOf(VarpSmall(varp, 1), VarpSmall(varp, 0)), f.client.varps)
+        assertEquals(0, f.player.vars["varp.necklace_of_binding"])
+        assertNull(f.player.worn[slot])
+    }
+
+    @Test
+    fun `failed award leaves worn necklace and its last charge intact`() {
+        val f = Fixture()
+        val slot = Wearpos.Front.slot
+        val necklace = InvObj(BindingNecklace.ITEM)
+        f.player.worn[slot] = necklace
+        f.player.bindingNecklaceCharges = 1
+        f.client.varps.clear()
+        f.give(EssencePouch.PURE_ESSENCE)
+        f.give("obj.waterrune")
+        f.give("obj.water_talisman")
+        f.give("obj.mistrune", Int.MAX_VALUE)
+        val before = f.snapshot()
+
+        f.combo()
+
+        assertEquals(before, f.snapshot())
+        assertEquals(0, f.fineXp())
+        assertEquals(necklace, f.player.worn[slot])
+        assertEquals(1, f.player.vars["varp.necklace_of_binding"])
+        assertEquals(emptyList<VarpSmall>(), f.client.varps)
+    }
+
+    @Test
     fun `aether extract is consumed for its incremental rune bonus`() {
         val baseline = Fixture()
         val boosted = Fixture()
@@ -194,8 +268,9 @@ class RunecraftActionTest {
 
     @OptIn(InternalApi::class)
     private class Fixture(success: Boolean = true) {
+        val client = SilentClient()
         val player = Player().apply {
-            client = SilentClient()
+            client = this@Fixture.client
             uuid = 799L
             slotId = 1
             assignUid()
@@ -249,7 +324,11 @@ class RunecraftActionTest {
     }
 
     private class SilentClient : Client<Any, Any> {
-        override fun write(message: Any) {}
+        val varps = mutableListOf<VarpSmall>()
+
+        override fun write(message: Any) {
+            if (message is VarpSmall) varps += message
+        }
         override fun close() {}
         override fun read(player: Player) {}
         override fun flush() {}

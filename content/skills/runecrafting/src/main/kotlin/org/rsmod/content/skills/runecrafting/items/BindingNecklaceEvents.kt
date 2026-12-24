@@ -3,10 +3,12 @@ package org.rsmod.content.skills.runecrafting.items
 import dev.openrune.util.Wearpos
 import org.rsmod.api.invtx.invDel
 import org.rsmod.api.player.protect.ProtectedAccess
-import org.rsmod.content.skills.runecrafting.bindingNecklaceCharges
 import org.rsmod.api.script.advanced.onWearposChange
 import org.rsmod.api.script.onOpHeld2
 import org.rsmod.api.script.onOpHeld3
+import org.rsmod.api.script.onPlayerLogin
+import org.rsmod.content.skills.runecrafting.bindingNecklaceCharges
+import org.rsmod.content.skills.runecrafting.items.BindingNecklace.migrateSavedCharges
 import org.rsmod.game.inv.isType
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
@@ -35,6 +37,8 @@ class BindingNecklaceEvents : PluginScript() {
                 player.bindingNecklaceCharges = BindingNecklace.MAX_CHARGES
             }
         }
+
+        onPlayerLogin { player.migrateSavedCharges() }
     }
 
     private fun ProtectedAccess.checkCharges() {

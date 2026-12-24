@@ -11,6 +11,7 @@ import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.rsmod.api.config.refs.params
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.testing.GameTestState
 import org.rsmod.api.testing.factory.itemType
 import org.rsmod.content.interfaces.bank.BankTab
@@ -27,6 +28,27 @@ import org.rsmod.game.type.placeholder
 @Execution(ExecutionMode.SAME_THREAD)
 @OptIn(UncheckedType::class)
 class BankInvScriptTest {
+    @Test
+    fun GameTestState.`colossal pouch bank option follows stored essence not necklace charges`() =
+        runBankTest {
+            val stored = checkNotNull(ServerCacheManager.getVarbit("varbit.colossal_essence_pouch"))
+            val emptyPouchBit = 1 shl 4
+            for (pouch in listOf("obj.rcu_pouch_colossal", "obj.rcu_pouch_colossal_degrade")) {
+                player.inv[0] = InvObj(pouch)
+                VarPlayerIntMapSetter.set(player, "varp.necklace_of_binding", 16)
+                VarPlayerIntMapSetter.set(player, stored, 0)
+                openBank(player)
+                assertEquals(0, player.vars["varp.if1"] and emptyPouchBit)
+                player.ifClose()
+
+                VarPlayerIntMapSetter.set(player, "varp.necklace_of_binding", 0)
+                VarPlayerIntMapSetter.set(player, stored, 10)
+                openBank(player)
+                assertEquals(emptyPouchBit, player.vars["varp.if1"] and emptyPouchBit)
+                player.ifClose()
+            }
+        }
+
     @Test
     fun GameTestState.`withdraw single obj`() =
         runBankTest {

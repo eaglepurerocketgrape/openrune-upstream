@@ -806,7 +806,7 @@ inherit = "obj.rcu_pouch_giant_degrade"
 id = "obj.rcu_pouch_colossal"
 inherit = "obj.rcu_pouch_colossal"
 [item.params]
-"param.bankside_extraop_conditional_varbit"=65528
+"param.bankside_extraop_conditional_varbit"="varbit.colossal_essence_pouch"
 "param.bankside_extraop_conditional_bit"=4
 
 
@@ -814,7 +814,7 @@ inherit = "obj.rcu_pouch_colossal"
 id = "obj.rcu_pouch_colossal_degrade"
 inherit = "obj.rcu_pouch_colossal_degrade"
 [item.params]
-"param.bankside_extraop_conditional_varbit"=65528
+"param.bankside_extraop_conditional_varbit"="varbit.colossal_essence_pouch"
 "param.bankside_extraop_conditional_bit"=4
 
 

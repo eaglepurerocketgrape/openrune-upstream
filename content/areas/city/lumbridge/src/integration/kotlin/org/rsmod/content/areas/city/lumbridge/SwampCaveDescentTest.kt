@@ -4,6 +4,11 @@ import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.util.UncheckedType
+import kotlin.reflect.KClass
+import net.rsprot.protocol.game.outgoing.interfaces.IfOpenSub
+import net.rsprot.protocol.game.outgoing.interfaces.IfSetHide
+import net.rsprot.protocol.game.outgoing.interfaces.IfSetText
+import net.rsprot.protocol.game.outgoing.varp.VarpLarge
 import net.rsprot.protocol.game.outgoing.varp.VarpSmall
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -21,6 +26,7 @@ import org.rsmod.map.CoordGrid
 private val Player.darkness by intVarBit("varbit.darkness_level")
 private val Player.minimapState by intVarBit("varbit.minimap_state")
 private val Player.enteredCaves by boolVarBit("varbit.entered_goblin_caves")
+private var Player.warningCount by intVarBit("varbit.cws_warning_13")
 private var Player.entranceRoped by boolVarBit("varbit.swamp_caves_roped_entrance")
 private var Player.eternalLight by boolVarBit("varbit.my2arm_fire_lumb")
 
@@ -47,6 +53,7 @@ class SwampCaveDescentTest {
             assertCaveView(2, "interface.darkness_medium")
             assertTrue(player.enteredCaves)
             assertEquals(2, caveVarpWrites())
+            assertEquals(0, player.warningCount)
             assertEquals(1, player.inv.count("obj.lit_candle"))
 
             player.placeAt(CoordGrid(3168, 9572))
@@ -73,8 +80,10 @@ class SwampCaveDescentTest {
             player.inv[0] = item("obj.bullseye_lantern_unlit")
             player.opLoc1(hole)
             advanceUntil({ player.ui.containsModal(WARNING) }, timeoutTicks = 8)
+            assertEquals(1, player.warningCount)
             player.ifButton(ServerCacheManager.fromComponent("component.cws_warning_13:warn2"))
             advanceUntil({ !player.ui.containsModal(WARNING) }, timeoutTicks = 8)
+            assertEquals(1, player.warningCount)
             assertEquals(west, player.coords)
             assertFalse(player.enteredCaves)
             assertCaveView(0, null)
@@ -91,6 +100,40 @@ class SwampCaveDescentTest {
             assertEquals(CoordGrid(3168, 9572), player.coords)
             assertTrue(player.enteredCaves)
             assertCaveView(3, "interface.darkness_dark")
+        }
+
+    @Test
+    fun GameTestState.`the opt-out appears on the opening after the sixth lit warning`() =
+        runGameTest(LumbridgeSwampLocs::class) {
+            val hole = placeRopedHole()
+            player.placeAt(CoordGrid(3169, 3173))
+            player.inv[0] = item("obj.lit_candle")
+            player.warningCount = 5
+            client.clearOutgoing()
+            player.opLoc1(hole)
+            advanceUntil({ player.ui.containsModal(WARNING) }, timeoutTicks = 8)
+
+            assertEquals(6, player.warningCount)
+            assertEquals(
+                listOf(VarpLarge::class, IfOpenSub::class, IfSetText::class, IfSetText::class),
+                warningPackets(),
+            )
+            assertEquals(
+                listOf("I'll be fine without a tinderbox.", "I'll come back with a tinderbox."),
+                client.mapOf(IfSetText::text),
+            )
+
+            player.ifButton(ServerCacheManager.fromComponent("component.cws_warning_13:warn2"))
+            advanceUntil({ !player.ui.containsModal(WARNING) }, timeoutTicks = 8)
+            client.clearOutgoing()
+            player.opLoc1(hole)
+            advanceUntil({ player.ui.containsModal(WARNING) }, timeoutTicks = 8)
+
+            assertEquals(6, player.warningCount)
+            assertEquals(
+                listOf(IfSetHide::class, IfOpenSub::class, IfSetText::class, IfSetText::class),
+                warningPackets(),
+            )
         }
 
     @Test
@@ -150,6 +193,17 @@ class SwampCaveDescentTest {
         assertEquals(overlay == "interface.darkness_light", player.ui.containsOverlay("interface.darkness_light"))
         assertEquals(overlay == "interface.darkness_medium", player.ui.containsOverlay("interface.darkness_medium"))
         assertEquals(overlay == "interface.darkness_dark", player.ui.containsOverlay("interface.darkness_dark"))
+    }
+
+    private fun GameTestScope.warningPackets(): List<KClass<out Any>> {
+        val warningVarp = "varp.cws_var_2".asRSCM(RSCMType.VARP)
+        return client.outgoingMessages.mapNotNull {
+            when {
+                it is VarpLarge && it.id == warningVarp -> it::class
+                it is IfOpenSub || it is IfSetHide || it is IfSetText -> it::class
+                else -> null
+            }
+        }
     }
 
     private fun GameTestScope.caveVarpWrites(): Int =

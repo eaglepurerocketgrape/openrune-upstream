@@ -28,6 +28,7 @@ import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 private var Player.darkness by intVarBit("varbit.darkness_level")
+private var Player.caveWarningCount by intVarBit("varbit.cws_warning_13")
 private var Player.hasSwampCaveRope by boolVarBit("varbit.swamp_caves_roped_entrance")
 private var Player.enteredGoblinCaves by boolVarBit("varbit.entered_goblin_caves")
 private val Player.eternalSwampLight by boolVarBit("varbit.my2arm_fire_lumb")
@@ -85,14 +86,22 @@ class LumbridgeSwampLocs @Inject constructor(
             descend()
             return
         }
+        val warningCount = player.caveWarningCount
+        if (warningCount < CAVE_WARNING_LIMIT) {
+            player.caveWarningCount = warningCount + 1
+        } else {
+            ifSetHide("component.cws_warning_13:cws_warning_layer", hide = false)
+        }
         ifOpenMainModal(WARNING)
-        ifSetHide("component.cws_warning_13:cws_warning_layer", hide = false)
         if (player.caveDarkness() == DARK) {
             ifSetText(
                 "component.cws_warning_13:cws_test_warning",
                 "The cave is very dark and you don't have a light source or a tinderbox. Are you sure " +
                     "you want to go down?",
             )
+        } else {
+            ifSetText("component.cws_warning_13:warn1", "I'll be fine without a tinderbox.")
+            ifSetText("component.cws_warning_13:warn2", "I'll come back with a tinderbox.")
         }
     }
 
@@ -183,6 +192,7 @@ class LumbridgeSwampLocs @Inject constructor(
         const val CAVE_ENTRANCE = "loc.goblin_cave_entrance"
         const val ROPE = "obj.rope"
         const val WARNING = "interface.cws_warning_13"
+        const val CAVE_WARNING_LIMIT = 6
         const val INSECT_TIMER = "timer.swamp_cave_insects"
         const val INSECT_WARNING_TICKS = 16
         const val DARK = 3

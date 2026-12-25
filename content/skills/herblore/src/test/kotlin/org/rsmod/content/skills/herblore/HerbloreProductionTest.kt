@@ -368,23 +368,43 @@ class HerbloreProductionTest {
     }
 
     @Test
-    fun `barbarian mixing uses the slots freed by the potion and roe`() {
-        val f = Fixture()
-        val inv = f.player.inv
-        f.fillWithSpades()
-        inv[0] = InvObj("obj.2dose1attack")
-        inv[1] = InvObj("obj.brut_roe")
+    fun `both attack mix recipes require level 4 and award 8 experience`() {
+        for (ingredient in listOf("obj.brut_roe", "obj.brut_caviar")) {
+            val f = Fixture()
+            val inv = f.player.inv
+            val stats = f.player.statMap
+            val stat = "stat.herblore"
+            f.fillWithSpades()
+            inv[0] = InvObj("obj.2dose1attack")
+            inv[1] = InvObj(ingredient)
 
-        f.use(0, 1) {
-            assertTrue(f.player.ui.containsModal("interface.skillmulti"))
-            ResumePauseButtonInput("component.skillmulti:a", 1)
+            stats.setXP(stat, PlayerSkillXPTable.getXPFromLevel(3))
+            stats.setBaseLevel(stat, 3)
+            stats.setCurrentLevel(stat, 3)
+            val before = inv.indices.map { inv[it] }
+            val beforeXp = stats.getFineXP(stat)
+            f.use(0, 1)
+            assertTrue(f.player.weakQueueList.isEmpty)
+            assertEquals(before, inv.indices.map { inv[it] })
+            assertEquals(beforeXp, stats.getFineXP(stat))
+
+            stats.setXP(stat, PlayerSkillXPTable.getXPFromLevel(4))
+            stats.setBaseLevel(stat, 4)
+            stats.setCurrentLevel(stat, 4)
+            val eligibleXp = stats.getFineXP(stat)
+            f.use(0, 1) {
+                assertTrue(f.player.ui.containsModal("interface.skillmulti"))
+                ResumePauseButtonInput("component.skillmulti:a", 1)
+            }
+            f.processQueue()
+
+            assertEquals(1, inv.physicalCount("obj.brutal_2dose1attack"))
+            assertEquals(0, inv.physicalCount("obj.2dose1attack"))
+            assertEquals(0, inv.physicalCount(ingredient))
+            assertEquals(26, inv.physicalCount("obj.spade"))
+            assertEquals(eligibleXp + 80, stats.getFineXP(stat))
+            assertTrue(f.player.weakQueueList.isEmpty)
         }
-        f.processQueue()
-
-        assertEquals(1, inv.physicalCount("obj.brutal_2dose1attack"))
-        assertEquals(0, inv.physicalCount("obj.2dose1attack"))
-        assertEquals(0, inv.physicalCount("obj.brut_roe"))
-        assertEquals(26, inv.physicalCount("obj.spade"))
     }
 
     @Test

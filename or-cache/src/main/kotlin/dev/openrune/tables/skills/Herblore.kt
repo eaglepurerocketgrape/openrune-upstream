@@ -1011,8 +1011,8 @@ object Herblore {
                 production {
                     input("obj.2dose1attack")
                     input("obj.brut_roe")
-                    statReq("stat.herblore", 3)
-                    xp(0)
+                    statReq("stat.herblore", 4)
+                    xp(8)
                     output("obj.brutal_2dose1attack")
                     category("Barbarian Mixes")
                 }
@@ -1031,8 +1031,8 @@ object Herblore {
                 production {
                     input("obj.2dose1attack")
                     input("obj.brut_caviar")
-                    statReq("stat.herblore", 3)
-                    xp(0)
+                    statReq("stat.herblore", 4)
+                    xp(8)
                     output("obj.brutal_2dose1attack")
                     category("Barbarian Mixes")
                 }

@@ -28,7 +28,6 @@ import org.rsmod.content.skills.runecrafting.action.RunecraftAction.craftCombina
 import org.rsmod.content.skills.runecrafting.action.RunecraftAction.craftRune
 import org.rsmod.content.skills.runecrafting.essencepouch.EssencePouch
 import org.rsmod.content.skills.runecrafting.essencepouch.EssencePouch.Tier
-import org.rsmod.content.skills.runecrafting.essencepouch.EssencePouchStorageHook
 import org.rsmod.content.skills.runecrafting.giantPouchDegradeThreshold
 import org.rsmod.content.skills.runecrafting.largePouchDegradeThreshold
 import org.rsmod.content.skills.runecrafting.magicImbueActive
@@ -178,26 +177,34 @@ class RunecraftActionTest {
     }
 
     @Test
-    fun `banked pouch does not supply essence to the altar`() {
+    fun `carried and banked pouches do not supply essence to altars`() {
         val f = Fixture()
         val player = f.player
         val mediumPouch = checkNotNull(Tier.Medium.degradedItem)
         val essence = EssencePouch.PURE_ESSENCE
         f.give(Tier.Small.intactItem)
         f.run { bank[0] = InvObj(mediumPouch) }
+        EssencePouch.depositUpTo(player, Tier.Small, 3)
+        EssencePouch.setStoredEssenceType(player, Tier.Small, essence)
         EssencePouch.depositUpTo(player, Tier.Medium, 3)
         EssencePouch.setStoredEssenceType(player, Tier.Medium, essence)
 
-        assertEquals(0, EssencePouch.storedAmountForType(player, essence))
-        assertEquals(0, EssencePouch.removeStoredForType(player, essence, 3))
-        assertEquals(3, EssencePouch.storedAmount(player, Tier.Medium))
-        assertEquals(essence, EssencePouch.storedEssenceTypeName(player, Tier.Medium))
+        f.give("obj.waterrune")
+        f.give("obj.water_talisman")
+        val before = f.snapshot()
+        f.combo()
+        assertEquals(before, f.snapshot())
+        assertEquals(0, f.fineXp())
 
         f.give(essence)
         f.air()
         assertEquals(10, f.count(AIR))
         assertEquals(0, f.count(essence))
+        assertEquals(50, f.fineXp())
+        assertEquals(3, EssencePouch.storedAmount(player, Tier.Small))
         assertEquals(3, EssencePouch.storedAmount(player, Tier.Medium))
+        assertEquals(essence, EssencePouch.storedEssenceTypeName(player, Tier.Small))
+        assertEquals(essence, EssencePouch.storedEssenceTypeName(player, Tier.Medium))
     }
 
     @Test
@@ -327,7 +334,7 @@ class RunecraftActionTest {
             }
             val oldStorage = InvVirtualStorageHolder.instance
             RESTORED += { InvVirtualStorageHolder.instance = oldStorage }
-            with(InvTransactionsScript(PlayerItemStorage(setOf(EssencePouchStorageHook())))) {
+            with(InvTransactionsScript(PlayerItemStorage(emptySet()))) {
                 ScriptContext(EventBus(), CheatCommandMap(), EngineQueueCache()).startup()
             }
         }

@@ -38,8 +38,14 @@ public class GameCoroutine(public val debugName: String? = null) {
     }
 
     public fun cancel(exception: CancellationException = CancellationException()) {
-        suspension?.continuation?.resumeWithException(exception)
-        suspension = null
+        val suspension = suspension ?: return
+        // Cleanup can close an interface and reenter cancel before the continuation returns.
+        this.suspension = null
+        try {
+            suspension.continuation.resumeWithException(exception)
+        } finally {
+            this.suspension = null
+        }
     }
 
     public fun resumeWith(value: Any) {

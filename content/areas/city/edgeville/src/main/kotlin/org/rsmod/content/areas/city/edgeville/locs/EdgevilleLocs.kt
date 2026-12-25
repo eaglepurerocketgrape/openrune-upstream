@@ -9,7 +9,9 @@ import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.repo.loc.LocRepository
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpLoc2
+import org.rsmod.api.table.QuestRow
 import org.rsmod.content.quest.area.morytania.priestinperil.PriestInPerilTravel
+import org.rsmod.content.quest.manager.QuestRequirements
 import org.rsmod.game.loc.BoundLocInfo
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
@@ -28,8 +30,9 @@ constructor(private val locRepo: LocRepository, private val priestTravel: Priest
         onOpLoc1("loc.coffin") { openCoffin(it.loc) }
         onOpLoc1("loc.coffin_open") { closeCoffin(it.loc) }
 
+        val questEnd = QuestRow.getRow("dbrow.quest_shadowofthestorm").endstate
         for (trapdoor in DAVE_TRAPDOORS) {
-            onOpLoc1(trapdoor) { enterDavesCellar() }
+            onOpLoc1(trapdoor) { enterDavesCellar(questEnd) }
         }
         onOpLoc1("loc.100_dave_celler_stairs") { leaveDavesCellar() }
     }
@@ -97,8 +100,14 @@ constructor(private val locRepo: LocRepository, private val priestTravel: Priest
         locRepo.change(coffin, "loc.coffin", LOC_DURATION)
     }
 
-    private suspend fun ProtectedAccess.enterDavesCellar() {
+    private suspend fun ProtectedAccess.enterDavesCellar(questEnd: Int) {
         arriveDelay()
+        val quest = "quest_shadowofthestorm"
+        if (!QuestRequirements.hasReached(player, quest, "varbit.agrith_quest", questEnd)) {
+            // UNVERIFIED: refusal text and channel (wiki description).
+            mes("You need to complete Shadow of the Storm to enter the basement.")
+            return
+        }
         anim("seq.human_pickupfloor")
         delay(1)
         telejump(DAVES_CELLAR)

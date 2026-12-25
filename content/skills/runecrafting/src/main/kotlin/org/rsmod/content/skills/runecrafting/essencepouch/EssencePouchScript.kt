@@ -2,9 +2,11 @@ package org.rsmod.content.skills.runecrafting.essencepouch
 
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM
+import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.stat.baseRunecraftingLvl
+import org.rsmod.api.script.advanced.onDropHeld
 import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onOpHeld2
 import org.rsmod.api.script.onOpHeld3
@@ -15,10 +17,20 @@ import org.rsmod.plugin.scripts.ScriptContext
 class EssencePouchScript : PluginScript() {
 
     override fun ScriptContext.startup() {
-        EssencePouch.Tier.entries.flatMap { it.items.toList() }.forEach { pouch ->
-            onOpHeld1(pouch) { toggleFillOrEmpty(it.slot) }
-            onOpHeld2(pouch) { checkPouch(it.slot) }
-            onOpHeld3(pouch) { emptyPouch(it.slot) }
+        val tiersByItem = buildMap {
+            for (tier in EssencePouch.Tier.entries) {
+                for (pouch in tier.items) {
+                    put(pouch.asRSCM(RSCMType.OBJ), tier)
+                    onOpHeld1(pouch) { toggleFillOrEmpty(it.slot) }
+                    onOpHeld2(pouch) { checkPouch(it.slot) }
+                    onOpHeld3(pouch) { emptyPouch(it.slot) }
+                }
+            }
+        }
+        onDropHeld {
+            val tier = tiersByItem[obj.id] ?: return@onDropHeld
+            // UNVERIFIED: Client updates when dropping a filled pouch (wiki description).
+            EssencePouch.clearStorage(player, tier)
         }
     }
 

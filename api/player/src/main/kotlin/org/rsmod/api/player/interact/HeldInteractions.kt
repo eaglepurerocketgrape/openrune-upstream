@@ -465,7 +465,7 @@ constructor(
         obj: InvObj,
         type: ItemServerType,
     ) {
-        val dropped = invDropSlot(objRepo, inventory, dropSlot)
+        val dropped = invDropSlot(objRepo, inventory, dropSlot, obj)
         if (!dropped) {
             return
         }
@@ -514,10 +514,13 @@ constructor(
         repo: ObjRepository,
         inventory: Inventory,
         slot: Int,
+        invObj: InvObj,
         count: Int = Int.MAX_VALUE,
         coords: CoordGrid = this.coords,
     ): Boolean {
-        val invObj = inventory[slot] ?: return false
+        if (inventory[slot] != invObj) {
+            return false
+        }
         val cappedCount = min(invObj.count, count)
         if (cappedCount <= 0) {
             return false

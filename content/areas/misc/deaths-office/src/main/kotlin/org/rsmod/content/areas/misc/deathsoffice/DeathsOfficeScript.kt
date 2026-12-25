@@ -557,7 +557,7 @@ constructor(
      */
     private fun ProtectedAccess.selectOrExamine(button: IfModalButton) {
         val slot = button.comsub
-        val obj = player.deathOffice.objOrNull(slot) ?: return
+        val obj = player.deathOffice[slot] ?: return
         if (button.op == IfButtonOp.Op10) {
             mes(getInvObj(obj).examine)
             return
@@ -577,8 +577,8 @@ constructor(
     /** 1, 5, X and All take that many of the selected obj and charge for them, without asking. */
     private fun ProtectedAccess.takeSelected(count: Int) {
         val slot = player.selectedSlot
-        val obj = player.deathOffice.objOrNull(slot) ?: return
-        take(slot, count.coerceIn(0, obj.count), feeEach(slot))
+        val selected = player.deathOffice[slot] ?: return
+        take(slot, count.coerceIn(0, selected.count), player.selectedFee)
     }
 
     /**
@@ -595,10 +595,16 @@ constructor(
         val quoted = office.indices.sumOf { slot -> feeEach(slot).toLong() * (office[slot]?.count ?: 0) }
         // UNVERIFIED: that free objs alone are taken without asking (every capture had paid objs).
         if (quoted > 0) {
+            val quotedStock = office.objs.copyOf()
             ifCloseSub(INTERFACE)
             val amount = "%,d".format(quoted)
             val pay = choice2("Pay Death's fee.", true, "Cancel", false, "Death will charge $amount coins.")
             if (!pay) {
+                return
+            }
+            if (!quotedStock.contentEquals(office.objs)) {
+                // UNVERIFIED: reopening without payment after a stale quote (wiki description).
+                openOffice()
                 return
             }
         }
@@ -610,7 +616,6 @@ constructor(
         }
         val fee = plan.sumOf { (slot, count) -> feeEach(slot).toLong() * count }
         reclaim(plan, fee)
-        clearSelection()
         openOffice()
     }
 
@@ -714,9 +719,6 @@ constructor(
             DeathFeeSource.Coffer -> "Payment has been taken from Death's Coffer: $amount coins"
         }
     }
-
-    private fun Inventory.objOrNull(slot: Int): InvObj? =
-        if (slot in indices) this[slot] else null
 
     private fun ProtectedAccess.clearSelection() {
         player.selectedFee = 0

@@ -3,8 +3,6 @@ package org.rsmod.content.quest.area.portsarim.piratestreasure
 import jakarta.inject.Inject
 import org.rsmod.api.death.NpcAttackValidateHook
 import org.rsmod.api.death.NpcAttackValidateResult
-import org.rsmod.api.death.NpcDeathKillContext
-import org.rsmod.api.death.NpcDeathKillHook
 import org.rsmod.api.npc.interact.AiPlayerInteractions
 import org.rsmod.api.npc.opPlayer2
 import org.rsmod.api.npc.owner.assignSpawnOwner
@@ -16,11 +14,13 @@ import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.api.script.onAiTimer
+import org.rsmod.api.script.onEvent
 import org.rsmod.content.quest.area.portsarim.piratestreasure.PiratesTreasureQuest.Companion.STAGE_MESSAGE_READ
 import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
+import org.rsmod.game.entity.npc.NpcStateEvents
 import org.rsmod.map.CoordGrid
 import org.rsmod.map.zone.ZoneKey
 import org.rsmod.plugin.scripts.PluginScript
@@ -39,6 +39,11 @@ constructor(
 
     override fun ScriptContext.startup() {
         onAiTimer(GARDENER) { watchOwner(npc) }
+        onEvent<NpcStateEvents.Delete> {
+            if (npc.isType(GARDENER)) {
+                npc.spawnOwner.resolve(playerList)?.let(MiscOutput::hintArrowReset)
+            }
+        }
     }
 
     override fun claims(player: Player): Boolean =
@@ -85,7 +90,6 @@ constructor(
                 owner.coords.level != gardener.coords.level ||
                 owner.coords.chebyshevDistance(gardener.coords) > LEASH
         if (away && gardener.isSlotAssigned) {
-            owner?.let(MiscOutput::hintArrowReset)
             npcRepo.del(gardener, Int.MAX_VALUE)
         }
     }
@@ -111,14 +115,5 @@ class PiratesTreasureGardenerAttackHook : NpcAttackValidateHook {
 
     private companion object {
         const val NOT_YOUR_TARGET_MESSAGE = "This is not your target."
-    }
-}
-
-class PiratesTreasureGardenerKillHook : NpcDeathKillHook {
-    override fun onKill(context: NpcDeathKillContext) {
-        val npc = context.npc
-        if (npc.isType(PiratesTreasureDig.GARDENER) && npc.isSpawnOwnedBy(context.hero)) {
-            MiscOutput.hintArrowReset(context.hero)
-        }
     }
 }

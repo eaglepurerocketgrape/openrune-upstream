@@ -36,7 +36,12 @@ internal object GauntletHolding {
 
     fun restore(player: Player) {
         if (!player.holdingInventory) return
-        val holding = player.invMap.getOrPut(HOLDING_INV)
+        val holding = player.invMap[HOLDING_INV]
+        if (holding == null) {
+            // Older saves can have the flag without the holding inventory.
+            player.holdingInventory = false
+            return
+        }
         player.inv.fillNulls()
         player.worn.fillNulls()
         for (slot in 0 until player.inv.size) {
@@ -45,7 +50,7 @@ internal object GauntletHolding {
         for (slot in 0 until player.worn.size) {
             player.worn[slot] = holding[WORN_OFFSET + slot]
         }
-        holding.fillNulls()
+        player.invMap.remove(HOLDING_INV)
         player.holdingInventory = false
         refreshEquipment(player)
     }

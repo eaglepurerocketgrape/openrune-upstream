@@ -13,10 +13,10 @@ import org.rsmod.api.script.onOpLoc2
 import org.rsmod.api.script.onOpLocU
 import org.rsmod.api.script.onPlayerQueue
 import org.rsmod.content.quest.area.taverley.witchshouse.WitchsHouseQuest.Companion.BALL
-import org.rsmod.content.quest.area.taverley.witchshouse.WitchsHouseQuest.Companion.DOOR_KEY
 import org.rsmod.content.quest.area.taverley.witchshouse.WitchsHouseQuest.Companion.SHED_KEY
 import org.rsmod.content.quest.area.taverley.witchshouse.WitchsHouseQuest.Companion.STAGE_COMPLETE
 import org.rsmod.content.quest.area.taverley.witchshouse.WitchsHouseQuest.Companion.STAGE_DIARY_READ
+import org.rsmod.content.quest.area.taverley.witchshouse.WitchsHouseQuest.Companion.STAGE_DIARY_REREAD
 import org.rsmod.content.quest.area.taverley.witchshouse.WitchsHouseQuest.Companion.STAGE_DOOR_UNLOCKED
 import org.rsmod.content.quest.area.taverley.witchshouse.WitchsHouseQuest.Companion.STAGE_STARTED
 import org.rsmod.game.MapClock
@@ -158,15 +158,16 @@ constructor(
         spotanim("spotanim.curse_impact", height = IMPACT_HEIGHT)
         delay(SPELL_DELAY)
         telejump(THROWN_OUT)
-        for (item in listOf(BALL, SHED_KEY, DOOR_KEY)) {
+        for (item in CONFISCATED_ITEMS) {
             val count = invTotal(player.inv, item)
             if (count > 0) {
                 invDel(player.inv, item, count)
             }
         }
         player.shedUnlocked = false
-        if (quest.stage(player) == STAGE_DOOR_UNLOCKED) {
-            quest.setStage(this, STAGE_DIARY_READ)
+        // UNVERIFIED: Progress value on ejection after rereading the diary (wiki description).
+        when (quest.stage(player)) {
+            STAGE_DOOR_UNLOCKED, STAGE_DIARY_REREAD -> quest.setStage(this, STAGE_DIARY_READ)
         }
     }
 
@@ -210,6 +211,7 @@ constructor(
         private const val CAST_HEIGHT = 92
         private const val IMPACT_HEIGHT = 92
 
+        private val CONFISCATED_ITEMS = listOf(BALL, SHED_KEY)
         private val FOUNTAIN = CoordGrid(2909, 3470, 0)
         private val SHED_DOOR = CoordGrid(SHED_X, 3463, 0)
         private val SHED_OUTSIDE = CoordGrid(SHED_X - 1, 3463, 0)

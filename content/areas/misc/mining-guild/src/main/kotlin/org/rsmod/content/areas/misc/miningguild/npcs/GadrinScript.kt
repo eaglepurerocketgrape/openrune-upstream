@@ -93,7 +93,7 @@ class GadrinScript : PluginScript() {
     }
 
     private suspend fun Dialogue.completePurchase() {
-        chatPlayer(happy, "Okay then.")
+        chatPlayer(neutral, "Okay then.")
         val inv = access.inv
         if (inv.count("obj.coins") < CAPE_PRICE) {
             chatPlayer(sad, "But, unfortunately, I don't have enough money with me.")

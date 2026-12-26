@@ -134,6 +134,7 @@ constructor(
                         TeleportType.WildernessLevelExempt,
                         areaChecker,
                     )
+                    // UNVERIFIED: No message when obelisk travel is denied (guess).
                     if (denial == null) {
                         val offset = rider.coords.translate(target.x - centre.x, target.z - centre.z, 0)
                         PathingEntityCommon.telejump(rider, collision, offset)

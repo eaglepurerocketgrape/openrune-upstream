@@ -496,6 +496,43 @@ class GravestonesTest {
         }
 
     @Test
+    fun GameTestState.`a full Death's Office keeps its stacks and accepts matching items`() =
+        runGraveTest { deps ->
+            val office = player.deathOffice
+            val matching = InvObj(stack, 40, vars = 1)
+            val incoming = InvObj(pricey, 1)
+            val distinct = firstObjTypes(OFFICE_SIZE - 1) { it.id != matching.id && it.id != incoming.id && it.cost > 0 }
+            val stored = distinct.map { InvObj(it, 1) } + matching
+            stored.forEachIndexed { slot, obj -> office[slot] = obj }
+            assertTrue(stored.any { deps.graves.value(it) < deps.graves.value(incoming) })
+            val lost = listOf(incoming, matching.copy(count = 2), matching.copy(count = 3, vars = 2))
+            deps.graves.store(player, DEATH, DeathGrave(), lost)
+
+            deps.graves.expire(player)
+            deps.graves.expire(player)
+
+            assertEquals(stored.dropLast(1) + matching.copy(count = 42), office.toList())
+            assertTrue(player.grave.isEmpty())
+            assertNull(player.graveCoords)
+        }
+
+    @Test
+    fun GameTestState.`Death's Office separates item states and caps the matching stack`() =
+        runGraveTest { deps ->
+            val office = player.deathOffice
+            val stored = InvObj(stack, Int.MAX_VALUE - 1, vars = 1)
+            val otherState = stored.copy(count = 3, vars = 2)
+            office[1] = stored
+            deps.graves.store(player, DEATH, DeathGrave(), listOf(stored.copy(count = 2), otherState))
+
+            deps.graves.expire(player)
+
+            assertEquals(otherState, office[0])
+            assertEquals(stored.copy(count = Int.MAX_VALUE), office[1])
+            assertEquals(2, office.occupiedSpace())
+        }
+
+    @Test
     fun GameTestState.`the grave expires when its timer runs out`() =
         runGraveTest { deps ->
             deps.graves.store(player, DEATH, DeathGrave(), listOf(InvObj(cheap, 1)))
@@ -801,6 +838,7 @@ class GravestonesTest {
         const val COMPLETE = "You successfully retrieved everything from your gravestone."
         const val NO_SPACE = "You don't have enough inventory space."
         const val GRAVE_SIZE = 120
+        const val OFFICE_SIZE = 120
         const val FREE_ITEMS = "component.gravestone_generic:freeitems"
         const val PAY_ITEMS = "component.gravestone_generic:payitems"
         const val FREE_BUTTON = "component.gravestone_generic:freebutton"

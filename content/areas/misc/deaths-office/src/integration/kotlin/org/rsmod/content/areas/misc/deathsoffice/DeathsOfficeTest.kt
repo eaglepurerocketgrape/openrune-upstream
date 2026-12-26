@@ -140,102 +140,72 @@ class DeathsOfficeTest {
         }
 
     @Test
-    fun GameTestState.`grave expiry cannot replace the selected paid item`() =
-        runExpiryTest { graves, replacement ->
+    fun GameTestState.`a more valuable arrival does not replace the selected paid item`() =
+        runExpiryTest { graves, incoming ->
             val coins = player.inv.count("obj.coins")
             player.ifButton(component(ITEMS), comsub = 0)
             advance()
-            assertEquals(pricey.cost / 20, player.vars["varp.if3"])
-            expireGrave(graves, replacement)
-            assertEquals(-1, player.vars["varp.if2"])
-            assertEquals(0, player.vars["varp.if3"])
+            expireGrave(graves, incoming)
 
-            player.ifButton(component(TAKE_1))
-            advance()
-
-            assertEquals(coins, player.inv.count("obj.coins"))
-            assertEquals(0, player.vars["varp.tracking_coins_lost"])
-            assertEquals(0, player.inv.count(replacement.internalName))
-            assertEquals(0, player.inv.count(pricey.internalName))
-            assertEquals(InvObj(replacement), player.deathOffice[0])
-            assertEquals(InvObj(pricey), player.deathOffice[1])
-
-            player.ifButton(component(ITEMS), comsub = 1)
-            advance()
             player.ifButton(component(TAKE_1))
             advance()
 
             assertEquals(coins - pricey.cost / 20, player.inv.count("obj.coins"))
             assertEquals(1, player.inv.count(pricey.internalName))
-            assertEquals(InvObj(replacement), player.deathOffice[0])
-            assertEquals(null, player.deathOffice[1])
+            assertEquals(0, player.inv.count(incoming.internalName))
+            assertEquals(null, player.deathOffice[0])
+            assertEquals(InvObj(incoming), player.deathOffice[1])
         }
 
     @Test
-    fun GameTestState.`grave expiry during Take X cannot move items or charge a fee`() =
-        runExpiryTest { graves, replacement ->
+    fun GameTestState.`a stack change during Take X cannot move items or charge a fee`() =
+        runExpiryTest { graves, _ ->
             val coins = player.inv.count("obj.coins")
             player.ifButton(component(ITEMS), comsub = 0)
             advance()
             player.ifButton(component(TAKE_X))
             advance()
-            expireGrave(graves, replacement)
+            expireGrave(graves, pricey)
 
             player.resumeCountDialog(1)
             advance()
 
+            assertEquals(-1, player.vars["varp.if2"])
+            assertEquals(0, player.vars["varp.if3"])
             assertEquals(coins, player.inv.count("obj.coins"))
             assertEquals(0, player.vars["varp.tracking_coins_lost"])
-            assertEquals(0, player.inv.count(replacement.internalName))
             assertEquals(0, player.inv.count(pricey.internalName))
-            assertEquals(InvObj(replacement), player.deathOffice[0])
-            assertEquals(InvObj(pricey), player.deathOffice[1])
-        }
-
-    @Test
-    fun GameTestState.`grave expiry preserves an unchanged paid selection`() =
-        runExpiryTest { graves, _ ->
-            val coins = player.inv.count("obj.coins")
-            player.ifButton(component(ITEMS), comsub = 0)
-            advance()
-            expireGrave(graves, cheap)
-
-            player.ifButton(component(TAKE_1))
-            advance()
-
-            assertEquals(coins - pricey.cost / 20, player.inv.count("obj.coins"))
-            assertEquals(1, player.inv.count(pricey.internalName))
-            assertEquals(InvObj(cheap), player.deathOffice[1])
+            assertEquals(InvObj(pricey, 2), player.deathOffice[0])
         }
 
     @Test
     fun GameTestState.`grave expiry invalidates a Take-All quote before payment`() =
-        runExpiryTest { graves, replacement ->
+        runExpiryTest { graves, incoming ->
             val coins = player.inv.count("obj.coins")
             for (slot in 1 until player.inv.size - 1) {
                 player.inv[slot] = InvObj(other)
             }
             quoteTakeAll(pricey.cost / 20)
-            expireGrave(graves, replacement)
+            expireGrave(graves, incoming)
 
             payTakeAll()
 
             assertEquals(coins, player.inv.count("obj.coins"))
             assertEquals(0, player.vars["varp.tracking_coins_lost"])
-            assertEquals(0, player.inv.count(replacement.internalName))
+            assertEquals(0, player.inv.count(incoming.internalName))
             assertEquals(0, player.inv.count(pricey.internalName))
-            assertEquals(InvObj(replacement), player.deathOffice[0])
-            assertEquals(InvObj(pricey), player.deathOffice[1])
+            assertEquals(InvObj(pricey), player.deathOffice[0])
+            assertEquals(InvObj(incoming), player.deathOffice[1])
 
-            quoteTakeAll(pricey.cost / 20 + replacement.cost / 20)
+            quoteTakeAll(pricey.cost / 20 + incoming.cost / 20)
             payTakeAll()
 
-            assertEquals(coins - replacement.cost / 20, player.inv.count("obj.coins"))
-            assertEquals(replacement.cost / 20, player.vars["varp.tracking_coins_lost"])
-            assertEquals(1, player.inv.count(replacement.internalName))
-            assertEquals(0, player.inv.count(pricey.internalName))
+            assertEquals(coins - pricey.cost / 20, player.inv.count("obj.coins"))
+            assertEquals(pricey.cost / 20, player.vars["varp.tracking_coins_lost"])
+            assertEquals(1, player.inv.count(pricey.internalName))
+            assertEquals(0, player.inv.count(incoming.internalName))
             assertEquals(null, player.deathOffice[0])
-            assertEquals(InvObj(pricey), player.deathOffice[1])
+            assertEquals(InvObj(incoming), player.deathOffice[1])
         }
 
     @Test
@@ -283,9 +253,9 @@ class DeathsOfficeTest {
             player.inv[0] = InvObj("obj.coins", 250_000)
             expireGrave(graves, pricey)
             openOffice()
-            val replacement =
+            val incoming =
                 firstObjType { !it.isStackable && it.cost in 1_000_000..2_000_000 && it.tradeable }
-            body(graves, replacement)
+            body(graves, incoming)
         }
 
     private fun GameTestScope.expireGrave(graves: Gravestones, type: ItemServerType) {

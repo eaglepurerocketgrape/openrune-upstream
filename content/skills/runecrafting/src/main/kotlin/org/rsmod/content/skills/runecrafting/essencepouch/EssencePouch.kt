@@ -98,6 +98,9 @@ object EssencePouch {
     fun hasPouchInInventory(player: Player): Boolean =
         player.inv.any { obj -> obj != null && tierForInvObj(obj) != null }
 
+    private fun hasTierInInventory(player: Player, tier: Tier): Boolean =
+        tier.items.any { player.inv.physicalCount(it) > 0 }
+
     fun shouldIntercept(player: Player, itemInternal: String): Boolean =
         isEssence(itemInternal) &&
             hasPouchInInventory(player) &&
@@ -108,7 +111,9 @@ object EssencePouch {
             return 0
         }
         return Tier.entries.sumOf { tier ->
-            if (matchesStoredEssenceType(player, tier, itemInternal)) {
+            if (hasTierInInventory(player, tier) &&
+                matchesStoredEssenceType(player, tier, itemInternal)
+            ) {
                 storedAmount(player, tier)
             } else {
                 0
@@ -233,7 +238,9 @@ object EssencePouch {
             if (remaining <= 0) {
                 break
             }
-            if (!matchesStoredEssenceType(player, tier, itemInternal)) {
+            if (!hasTierInInventory(player, tier) ||
+                !matchesStoredEssenceType(player, tier, itemInternal)
+            ) {
                 continue
             }
             val current = storedAmount(player, tier)
@@ -297,8 +304,7 @@ object EssencePouch {
         )
 
     fun hasColossalPouch(player: Player): Boolean =
-        player.inv.contains(Tier.Colossal.intactItem) ||
-            (Tier.Colossal.degradedItem != null && player.inv.contains(Tier.Colossal.degradedItem))
+        hasTierInInventory(player, Tier.Colossal)
 
     fun hasRequiredCraftPouches(player: Player): Boolean =
         craftablePouchTiers.all { tier -> player.inv.contains(tier.intactItem) }

@@ -6166,6 +6166,10 @@ inherit = "npc.hellhound"
 "param.elemental_weakness_percent"=50
 "param.attack_anim"="seq.dog_update_small_dog_attack"
 "param.attack_sound"="synth.dog_attack"
+"param.defend_anim"="seq.dog_update_jackal_defend"
+"param.defend_sound"="synth.dog_hit"
+"param.death_anim"="seq.dog_update_hellhound_godwars_death"
+"param.death_sound"="synth.dog_death"
 
 [[npc]]
 id = "npc.hellhound_strongholdcave"
@@ -6176,6 +6180,10 @@ inherit = "npc.hellhound_strongholdcave"
 "param.elemental_weakness_percent"=50
 "param.attack_anim"="seq.dog_update_small_dog_attack"
 "param.attack_sound"="synth.dog_attack"
+"param.defend_anim"="seq.dog_update_jackal_defend"
+"param.defend_sound"="synth.dog_hit"
+"param.death_anim"="seq.dog_update_hellhound_godwars_death"
+"param.death_sound"="synth.dog_death"
 
 [[npc]]
 id = "npc.wolf"
@@ -8369,6 +8377,10 @@ inherit = "npc.mossgiant"
 "param.elemental_weakness_percent"=50
 "param.attack_anim"="seq.giant_update_moss_attack"
 "param.attack_sound"="synth.moss_giant_attack"
+"param.defend_anim"="seq.giant_update_moss_defend"
+"param.defend_sound"="synth.giant_hit"
+"param.death_anim"="seq.giant_update_moss_death"
+"param.death_sound"="synth.giant_death"
 
 [[npc]]
 id = "npc.mossgiant2"
@@ -8378,6 +8390,10 @@ inherit = "npc.mossgiant2"
 "param.elemental_weakness_percent"=50
 "param.attack_anim"="seq.giant_update_moss_attack"
 "param.attack_sound"="synth.moss_giant_attack"
+"param.defend_anim"="seq.giant_update_moss_defend"
+"param.defend_sound"="synth.giant_hit"
+"param.death_anim"="seq.giant_update_moss_death"
+"param.death_sound"="synth.giant_death"
 
 [[npc]]
 id = "npc.mossgiant3"
@@ -8387,6 +8403,10 @@ inherit = "npc.mossgiant3"
 "param.elemental_weakness_percent"=50
 "param.attack_anim"="seq.giant_update_moss_attack"
 "param.attack_sound"="synth.moss_giant_attack"
+"param.defend_anim"="seq.giant_update_moss_defend"
+"param.defend_sound"="synth.giant_hit"
+"param.death_anim"="seq.giant_update_moss_death"
+"param.death_sound"="synth.giant_death"
 
 [[npc]]
 id = "npc.mossgiant4"
@@ -8396,6 +8416,10 @@ inherit = "npc.mossgiant4"
 "param.elemental_weakness_percent"=50
 "param.attack_anim"="seq.giant_update_moss_attack"
 "param.attack_sound"="synth.moss_giant_attack"
+"param.defend_anim"="seq.giant_update_moss_defend"
+"param.defend_sound"="synth.giant_hit"
+"param.death_anim"="seq.giant_update_moss_death"
+"param.death_sound"="synth.giant_death"
 
 [[npc]]
 id = "npc.jogre"
@@ -11983,6 +12007,10 @@ inherit = "npc.kourend_hellhound"
 "param.elemental_weakness_percent"=50
 "param.attack_anim"="seq.dog_update_small_dog_attack"
 "param.attack_sound"="synth.dog_attack"
+"param.defend_anim"="seq.dog_update_jackal_defend"
+"param.defend_sound"="synth.dog_hit"
+"param.death_anim"="seq.dog_update_hellhound_godwars_death"
+"param.death_sound"="synth.dog_death"
 
 [[npc]]
 id = "npc.kourend_ankou"
@@ -12027,6 +12055,10 @@ inherit = "npc.kourend_mossgiant"
 "param.elemental_weakness_percent"=50
 "param.attack_anim"="seq.giant_update_moss_attack"
 "param.attack_sound"="synth.moss_giant_attack"
+"param.defend_anim"="seq.giant_update_moss_defend"
+"param.defend_sound"="synth.giant_hit"
+"param.death_anim"="seq.giant_update_moss_death"
+"param.death_sound"="synth.giant_death"
 
 [[npc]]
 id = "npc.kourend_ghost1"

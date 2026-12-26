@@ -5,7 +5,11 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.ObjectServerType
 import jakarta.inject.Inject
+import org.rsmod.api.area.checker.AreaChecker
+import org.rsmod.api.player.hook.PlayerTeleportValidator
+import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.random.GameRandom
@@ -27,8 +31,8 @@ import org.rsmod.routefinder.collision.CollisionFlagMap
  * The six Wilderness obelisks. Each is four pillars around a 3x3 pad, whose centres are the
  * `wilderness_obelisk` rows of `teleport_destination`.
  *
- * Touching a pillar lights all four. A few ticks later everyone standing on the pad is sent to the
- * same spot on another obelisk's pad: a random one for `Activate`, or the one saved in
+ * Touching a pillar lights all four. A few ticks later eligible riders are sent to the same spot
+ * on another obelisk's pad: a random one for `Activate`, or the one saved in
  * `varbit.wilderness_portal_choice` for `Teleport to Destination`. `Set Destination` only saves
  * that choice. Both of those need the Hard Wilderness Diary reward, as in OSRS. The countdown runs
  * on the world queue, so the player who touched the pillar is free to step onto the pad meanwhile.
@@ -41,6 +45,8 @@ constructor(
     private val worldQueues: WorldQueueList,
     private val collision: CollisionFlagMap,
     private val random: GameRandom,
+    private val teleportValidator: PlayerTeleportValidator,
+    private val areaChecker: AreaChecker,
 ) : PluginScript() {
     private val obelisks: List<TeleportDestination> by lazy { TeleportNetworks.of(NETWORK) }
     private val active = mutableSetOf<Int>()
@@ -112,16 +118,26 @@ constructor(
             locRepo.change(loc, glowing, GLOW_TICKS)
         }
         worldQueues.add(CHARGE_TICKS) {
-            val riders = playersOnPad(centre)
+            val riders = playerList.filter { it.isOnPad(centre) && it.hitpoints > 0 }
             riders.forEach {
                 it.anim(TELEPORT_ANIM)
                 it.spotanim(TELEPORT_SPOTANIM)
             }
             worldQueues.add(TRAVEL_TICKS) {
                 val target = obelisks[to].coords
-                for (rider in riders.filter { it.isOnPad(centre) }) {
-                    val offset = rider.coords.translate(target.x - centre.x, target.z - centre.z, 0)
-                    PathingEntityCommon.telejump(rider, collision, offset)
+                for (rider in riders) {
+                    if (!rider.isSlotAssigned || !rider.isOnPad(centre) || rider.hitpoints <= 0) {
+                        continue
+                    }
+                    val denial = teleportValidator.validate(
+                        rider,
+                        TeleportType.WildernessLevelExempt,
+                        areaChecker,
+                    )
+                    if (denial == null) {
+                        val offset = rider.coords.translate(target.x - centre.x, target.z - centre.z, 0)
+                        PathingEntityCommon.telejump(rider, collision, offset)
+                    }
                     rider.resetAnim()
                     rider.resetSpotanim()
                 }
@@ -134,9 +150,6 @@ constructor(
         obelisks.indices.firstOrNull {
             obelisks[it].coords.chebyshevDistance(coords) <= PILLAR_RANGE
         }
-
-    private fun playersOnPad(centre: CoordGrid): List<Player> =
-        playerList.filter { it.isOnPad(centre) }
 
     private fun Player.isOnPad(centre: CoordGrid): Boolean =
         coords.level == centre.level && coords.chebyshevDistance(centre) <= PAD_RADIUS

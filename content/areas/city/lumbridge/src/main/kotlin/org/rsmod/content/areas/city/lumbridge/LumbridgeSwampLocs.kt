@@ -44,7 +44,10 @@ class LumbridgeSwampLocs @Inject constructor(
 
     override fun ScriptContext.startup() {
         onOpLoc1(CAVE_ENTRANCE) { enterCave() }
-        onOpLocU(CAVE_ENTRANCE, ROPE) { attachRope(it.invSlot) }
+        onOpLocU(CAVE_ENTRANCE, ROPE) {
+            arriveDelay()
+            attachRope(it.invSlot)
+        }
         onIfModalButton("component.cws_warning_13:warn1") {
             ifClose()
             descend()
@@ -77,8 +80,20 @@ class LumbridgeSwampLocs @Inject constructor(
     private suspend fun ProtectedAccess.enterCave() {
         arriveDelay()
         if (!player.hasSwampCaveRope) {
-            // UNVERIFIED: first climb refusal text and channel (wiki description).
-            mes("You need to tie a rope to the hole before climbing down.")
+            if (inv.physicalCount(ROPE) == 0) {
+                // UNVERIFIED: first climb refusal text and channel (wiki description).
+                mes("You need to tie a rope to the hole before climbing down.")
+            } else {
+                val attach = choice2(
+                    "Yes.",
+                    true,
+                    "No.",
+                    false,
+                    title = "Attach a rope to the top of the hole?",
+                )
+                // UNVERIFIED: declining gives no further dialogue (standard menu closure).
+                if (attach) attachRope(slot = null)
+            }
             return
         }
         if (inv.count(TINDERBOX) > 0) {
@@ -96,14 +111,15 @@ class LumbridgeSwampLocs @Inject constructor(
         }
     }
 
-    private suspend fun ProtectedAccess.attachRope(slot: Int) {
-        arriveDelay()
+    private suspend fun ProtectedAccess.attachRope(slot: Int?) {
         if (player.hasSwampCaveRope) {
-            // UNVERIFIED: response to using another rope (default item-on-loc response).
-            mes(constants.dm_default, ChatType.Engine)
+            if (slot != null) {
+                // UNVERIFIED: response to using another rope (default item-on-loc response).
+                mes(constants.dm_default, ChatType.Engine)
+            }
             return
         }
-        if (!invDel(inv, ROPE, slot = slot).success) return
+        if (!invDel(inv, ROPE, slot = slot, ignoreVirtualStorage = true).success) return
         player.hasSwampCaveRope = true
         anim("seq.human_pickupfloor")
         soundSynth("synth.bane_attach_rope")

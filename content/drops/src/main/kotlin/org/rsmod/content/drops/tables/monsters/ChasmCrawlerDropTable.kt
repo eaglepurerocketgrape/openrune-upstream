@@ -15,6 +15,7 @@ import org.rsmod.game.entity.Player
 public val chasmCrawlerDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
     tableIdentifier = "Chasm Crawler Drops",
     npcs = npcs("npc.superior_cave_crawler", "npc.superior_cave_crawler_ice"),
+    mainRolls = 3,
     mainTable = rsPlayerWeightedTable(total = 128) {
         name("Chasm Crawler Drops")
         1 weight "obj.bronze_armoured_boots" count 1

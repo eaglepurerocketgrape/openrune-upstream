@@ -22,6 +22,7 @@ import org.rsmod.game.entity.Player
 public val spikedTurothDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
     tableIdentifier = "Spiked Turoth Drops",
     npcs = npcs("npc.superior_turoth"),
+    mainRolls = 3,
     guaranteed = rsPlayerGuaranteedTable {
         "obj.konar_key" count 1 killCondition {
             player, npc, areaChecker -> player.shouldDropBrimstoneKey(npc, areaChecker)

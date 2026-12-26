@@ -167,6 +167,7 @@ valueType = "STRING"
 4 = "Mithril"
 5 = "Adamant"
 6 = "Rune"
+7 = "Dragon"
 
 [[projectile]]
 isServerOnly = true

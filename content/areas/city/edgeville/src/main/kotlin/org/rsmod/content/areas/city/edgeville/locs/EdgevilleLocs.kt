@@ -106,8 +106,8 @@ constructor(private val locRepo: LocRepository, private val priestTravel: Priest
 
     private suspend fun ProtectedAccess.leaveDavesCellar() {
         arriveDelay()
-        anim("seq.human_reachforladder_walkmerge", delay = 5)
-        delay(1)
+        anim("seq.human_reachforladder", delay = 15)
+        delay(2)
         telejump(DAVES_KITCHEN)
     }
 

@@ -37,6 +37,7 @@ public class WildernessPvPHook @Inject constructor(private val areaChecker: Area
         ) {
             return PvPAttackValidateResult.Deny(
                 "You cannot attack this target as it would result in you getting skulled.",
+                filterable = false,
             )
         }
 

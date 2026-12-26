@@ -9,5 +9,6 @@ public fun interface PvPAttackValidateHook {
 public sealed class PvPAttackValidateResult {
     public data object Pass : PvPAttackValidateResult()
 
-    public data class Deny(val message: String) : PvPAttackValidateResult()
+    public data class Deny(val message: String, val filterable: Boolean = true) :
+        PvPAttackValidateResult()
 }

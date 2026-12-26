@@ -1,11 +1,14 @@
 package org.rsmod.content.other.special.weapons.scripts.charge
 
+import dev.openrune.util.Wearpos
 import jakarta.inject.Inject
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.rsmod.api.obj.charges.ObjChargeManager
+import org.rsmod.api.player.worn.WornUnequipOp
+import org.rsmod.api.player.worn.WornUnequipResult
 import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.api.testing.GameTestState
 import org.rsmod.api.testing.scope.GameTestScope
@@ -16,7 +19,11 @@ import org.rsmod.game.inv.isType
 @Execution(ExecutionMode.SAME_THREAD)
 @ResourceLock("ServerCacheManager")
 class SpecialStaffChargingTest {
-    class Deps @Inject constructor(val charges: ObjChargeManager, val objRepo: ObjRepository)
+    class Deps @Inject constructor(
+        val charges: ObjChargeManager,
+        val objRepo: ObjRepository,
+        val unequip: WornUnequipOp,
+    )
 
     private fun GameTestScope.total(obj: String) = player.inv.count(obj)
 
@@ -126,6 +133,40 @@ class SpecialStaffChargingTest {
             assertEquals(0, total("obj.demon_tear"))
             assertTrue(player.inv[SLOT].isType("obj.eye_of_ayak_uncharged"))
             assertEquals(0, deps.charges.getCharges(player.inv[SLOT]!!, AYAK_RUNE_MODE))
+        }
+
+    @Test
+    fun GameTestState.`a depleted rune charged eye of ayak can be unequipped once`() =
+        runInjectedGameTest(Deps::class) { deps ->
+            val slot = Wearpos.RightHand.slot
+            val uncharged = InvObj("obj.eye_of_ayak_uncharged")
+
+            for (initialCharges in 1 downTo 0) {
+                player.fillInv()
+                player.worn[slot] = InvObj("obj.eye_of_ayak")
+                deps.charges.setValue(player.worn, slot, AYAK_CHARGES, initialCharges)
+                deps.charges.setValue(player.worn, slot, AYAK_RUNE_MODE, 1)
+
+                val result = deps.charges.reduceWornCharges(player, Wearpos.RightHand, AYAK_CHARGES, 1)
+                val expected =
+                    if (initialCharges == 1) ObjChargeManager.Uncharge.Success(0)
+                    else ObjChargeManager.Uncharge.Failure.NotEnoughCharges
+                assertEquals(expected, result)
+                assertEquals(uncharged, player.worn[slot])
+
+                val fullInventory = player.inv.toList()
+                val blocked = deps.unequip.unequip(player, slot, player.worn, player.inv)
+                assertTrue(blocked is WornUnequipResult.Fail.NotEnoughInvSpace)
+                assertEquals(fullInventory, player.inv.toList())
+                assertEquals(uncharged, player.worn[slot])
+
+                player.inv[SLOT] = null
+                assertEquals(WornUnequipResult.Success, deps.unequip.unequip(player, slot, player.worn, player.inv))
+                assertEquals(null, player.worn[slot])
+                assertEquals(uncharged, player.inv[SLOT])
+                assertEquals(WornUnequipResult.Fail.InvalidObj, deps.unequip.unequip(player, slot, player.worn, player.inv))
+                assertEquals(1, total("obj.eye_of_ayak_uncharged"))
+            }
         }
 
     @Test

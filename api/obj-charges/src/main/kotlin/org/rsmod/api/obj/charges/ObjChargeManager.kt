@@ -126,20 +126,18 @@ public class ObjChargeManager {
         val currentCharges = obj.vars.getBits(varobj.bits)
         if (currentCharges < decrement) {
             if (currentCharges == 0) {
-                player.worn[wearpos.slot] = InvObj(uncharged, vars = obj.vars)
+                player.worn[wearpos.slot] = InvObj(uncharged)
                 player.rebuildAppearance()
             }
             return Uncharge.Failure.NotEnoughCharges
         }
 
         val decrementedCharges = currentCharges - decrement
-        val decrementedPackedVars = obj.vars.withBits(varobj.bits, decrementedCharges)
-
         if (decrementedCharges == 0) {
-            player.worn[wearpos.slot] = InvObj(uncharged, vars = decrementedPackedVars)
+            player.worn[wearpos.slot] = InvObj(uncharged)
             player.rebuildAppearance()
         } else {
-            player.worn[wearpos.slot] = obj.copy(vars = decrementedPackedVars)
+            player.worn[wearpos.slot] = obj.copy(vars = obj.vars.withBits(varobj.bits, decrementedCharges))
         }
 
         return Uncharge.Success(chargesLeft = decrementedCharges)

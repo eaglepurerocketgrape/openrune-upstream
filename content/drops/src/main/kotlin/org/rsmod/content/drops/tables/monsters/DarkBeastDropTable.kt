@@ -53,9 +53,9 @@ public val darkBeastDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
         1 weight nothing()
     },
     tertiaries = rsPlayerTertiaryTable {
-        1 outOf 24 weight "obj.prif_crystal_shard" count (3..5) condition { player ->
-            // Drops Need Manual: Crystal shards are only dropped when they are killed while the player is in Prifddinas or the Iorwerth Dungeon.
-             true
+        1 outOf 24 weight "obj.prif_crystal_shard" count (3..5) killCondition { player, npc, areaChecker ->
+            IORWERTH_SHARD_KILL(player, npc, areaChecker) ||
+                areaChecker.inArea("area.prifddinas", npc.coords)
         }
         onBuilder { brimstoneKeyRoll(konarTaskBonus = true) }
         1 outOf 400 weight "obj.dorgesh_construction_bone" count 1

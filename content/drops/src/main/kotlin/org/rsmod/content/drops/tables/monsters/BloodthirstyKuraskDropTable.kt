@@ -19,10 +19,7 @@ public val bloodthirstyKuraskDropTable: RSDropTable<Player, DropRollItem> = RSDr
     tableIdentifier = "Bloodthirsty kurask Drops",
     npcs = npcs("npc.league_superior_kurask"),
     guaranteed = rsPlayerGuaranteedTable {
-        "obj.prif_crystal_shard" count 1 condition { player ->
-            // Drops Need Manual: Crystal shards are only dropped by those found within the Iorwerth Dungeon.
-             true
-        }
+        "obj.prif_crystal_shard" count 1 killCondition IORWERTH_SHARD_KILL
     },
     mainTable = rsPlayerWeightedTable(total = 294) {
         name("Bloodthirsty kurask Drops")

@@ -20,10 +20,7 @@ public val insatiableMutatedBloodveldDropTable: RSDropTable<Player, DropRollItem
     npcs = npcs("npc.superior_kourend_bloodveld"),
     guaranteed = rsPlayerGuaranteedTable {
         "obj.arceuus_corpse_bloodveld" count 1
-        "obj.prif_crystal_shard" count (6..10) condition { player ->
-            // Drops Need Manual: Crystal shards are only dropped by those found within the Iorwerth Dungeon.
-             true
-        }
+        "obj.prif_crystal_shard" count (6..10) killCondition IORWERTH_SHARD_KILL
         "obj.konar_key" count 1 killCondition {
             player, npc, areaChecker -> player.shouldDropBrimstoneKey(npc, areaChecker)
         }

@@ -22,10 +22,7 @@ public val bloodthirstyNightBeastDropTable: RSDropTable<Player, DropRollItem> = 
     tableIdentifier = "Bloodthirsty Night beast Drops",
     npcs = npcs("npc.league_superior_dark_beast"),
     guaranteed = rsPlayerGuaranteedTable {
-        "obj.prif_crystal_shard" count 1 condition { player ->
-            // Drops Need Manual: Crystal shards are only dropped by those found within the Iorwerth Dungeon.
-             true
-        }
+        "obj.prif_crystal_shard" count 1 killCondition IORWERTH_SHARD_KILL
     },
     mainTable = rsPlayerWeightedTable(total = 128) {
         name("Bloodthirsty Night beast Drops")

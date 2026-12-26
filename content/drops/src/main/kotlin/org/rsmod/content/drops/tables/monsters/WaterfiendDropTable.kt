@@ -63,10 +63,7 @@ public val waterfiendDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
         3 weight nothing()
     },
     tertiaries = rsPlayerTertiaryTable {
-        1 outOf 24 weight "obj.prif_crystal_shard" count (3..5) condition { player ->
-            // Drops Need Manual: Crystal shards are only dropped by those found within the Iorwerth Dungeon.
-             true
-        }
+        1 outOf 24 weight "obj.prif_crystal_shard" count (3..5) killCondition IORWERTH_SHARD_KILL
         onBuilder { brimstoneKeyRoll() }
         1 outOf 121 chance clue(ClueTier.Hard)
     },

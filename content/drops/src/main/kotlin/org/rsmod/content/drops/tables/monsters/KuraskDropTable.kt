@@ -44,10 +44,7 @@ public val kuraskDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
         6 weight nothing()
     },
     tertiaries = rsPlayerTertiaryTable {
-        1 outOf 24 weight "obj.prif_crystal_shard" count (3..5) condition { player ->
-            // Drops Need Manual: Crystal shards are only dropped by those found within the Iorwerth Dungeon.
-             true
-        }
+        1 outOf 24 weight "obj.prif_crystal_shard" count (3..5) killCondition IORWERTH_SHARD_KILL
         onBuilder { brimstoneKeyRoll(konarTaskBonus = true) }
         1 outOf 3000 weight "obj.poh_trophydrop_kurask" count 1
         1 outOf 121 chance clue(ClueTier.Hard)

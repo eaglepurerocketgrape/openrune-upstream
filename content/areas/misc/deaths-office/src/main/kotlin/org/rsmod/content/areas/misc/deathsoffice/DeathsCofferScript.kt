@@ -66,14 +66,15 @@ class DeathsCofferScript @Inject constructor(private val marketPrices: MarketPri
         if (obj == null) {
             return
         }
+        val type = getInvObj(obj)
         if (button.op == IfButtonOp.Op10) {
-            mes(getInvObj(obj).examine)
+            mes(type.examine)
             return
         }
-        player.creditEach = credit(getInvObj(obj))
+        player.creditEach = credit(marketPrices[type] ?: 0)
         player.selectedCount = 1
         player.selectedSlot = slot
-        ifSetObj(DISPLAY, getInvObj(obj).internalName, DISPLAY_ZOOM)
+        ifSetObj(DISPLAY, type.internalName, DISPLAY_ZOOM)
     }
 
     /** Nothing happens with no selection. */
@@ -107,9 +108,10 @@ class DeathsCofferScript @Inject constructor(private val marketPrices: MarketPri
             mes("You cannot trade that item to Death.")
             return
         }
-        val each = credit(type)
+        val price = marketPrices[type] ?: 0
+        val each = credit(price)
         player.creditEach = each
-        if (each < MIN_CREDIT) {
+        if (price < MIN_PRICE) {
             mes(
                 "Death will not accept items worth less than 10,000 coins per " +
                     "<col=ef1020>individual item</col>."
@@ -153,10 +155,8 @@ class DeathsCofferScript @Inject constructor(private val marketPrices: MarketPri
      * 105% of the obj's price, rounded down (an amulet of glory(2) credited 13,351), capped at
      * 2,100,000,000 per obj.
      */
-    private fun credit(obj: ItemServerType): Int {
-        val price = (marketPrices[obj] ?: 0).toLong()
-        return (price * CREDIT_PERCENT / 100).coerceAtMost(MAX_CREDIT).toInt()
-    }
+    private fun credit(price: Int): Int =
+        (price * CREDIT_PERCENT / 100).coerceAtMost(MAX_CREDIT).toInt()
 
     private fun seq(name: String) = ServerCacheManager.getAnim(name)
 
@@ -184,7 +184,7 @@ class DeathsCofferScript @Inject constructor(private val marketPrices: MarketPri
         const val PAYMENT_SYNTH_DELAY = 10
 
         const val CREDIT_PERCENT = 105L
-        const val MIN_CREDIT = 10_000
+        const val MIN_PRICE = 10_000
         const val MAX_CREDIT = 2_100_000_000L
     }
 }

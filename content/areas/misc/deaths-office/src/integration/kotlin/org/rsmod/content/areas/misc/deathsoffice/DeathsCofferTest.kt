@@ -19,11 +19,12 @@ import org.rsmod.map.CoordGrid
 @Execution(ExecutionMode.SAME_THREAD)
 class DeathsCofferTest {
     @Test
-    fun GameTestState.`sacrificing credits 105 percent and removes the objs`() =
+    fun GameTestState.`sacrificing at 10,000 credits 105 percent and removes the objs`() =
         runCofferTest {
-            player.inv[0] = InvObj(valuable, 1)
-            player.inv[1] = InvObj(valuable, 1)
-            player.inv[2] = InvObj(valuable, 1)
+            val item = firstObjType { !it.isCert && !it.isStackable && it.tradeable && it.cost == 10_000 }
+            player.inv[0] = InvObj(item, 1)
+            player.inv[1] = InvObj(item, 1)
+            player.inv[2] = InvObj(item, 1)
             openCoffer()
 
             player.ifButton(component(SIDE_ITEMS), comsub = 1)
@@ -32,8 +33,8 @@ class DeathsCofferTest {
             player.ifButton(component(CONFIRM))
             advance()
 
-            assertEquals(0, player.inv.count(valuable.internalName))
-            assertEquals(valuable.cost.toLong() * 105 / 100 * 3, player.deathCoffer.toLong())
+            assertEquals(0, player.inv.count(item.internalName))
+            assertEquals(31_500, player.deathCoffer)
             assertEquals(-1, player.vars["varp.if2"])
         }
 
@@ -50,6 +51,27 @@ class DeathsCofferTest {
 
             assertEquals(1, player.inv.count(cheap.internalName))
             assertEquals(0, player.deathCoffer)
+        }
+
+    @Test
+    fun GameTestState.`credit above 10,000 does not make a cheaper obj eligible`() =
+        runCofferTest {
+            val item = firstObjType { !it.isCert && it.tradeable && it.cost in 9_524..9_999 }
+            player.inv[0] = InvObj(item, 1)
+            openCoffer()
+
+            player.ifButton(component(SIDE_ITEMS), comsub = 0)
+            advance()
+            player.ifButton(component(CONFIRM))
+            advance()
+
+            assertEquals(1, player.inv.count(item.internalName))
+            assertEquals(0, player.deathCoffer)
+            assertEquals(item.cost * 105 / 100, player.vars["varp.if4"])
+            assertMessageSent(
+                "Death will not accept items worth less than 10,000 coins per " +
+                    "<col=ef1020>individual item</col>."
+            )
         }
 
     @Test

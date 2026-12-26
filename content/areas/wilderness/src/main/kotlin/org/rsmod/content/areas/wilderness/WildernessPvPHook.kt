@@ -19,7 +19,10 @@ public class WildernessPvPHook @Inject constructor(private val areaChecker: Area
 
     override fun validate(attacker: Player, target: Player): PvPAttackValidateResult {
         if (!attacker.canPvp()) {
-            return PvPAttackValidateResult.Pass
+            return PvPAttackValidateResult.Deny(
+                "You can't attack players when you're not in the Wilderness.",
+                filterable = false,
+            )
         }
 
         if (areaChecker.inArea("area.ferox_enclave", target.coords)
@@ -40,7 +43,7 @@ public class WildernessPvPHook @Inject constructor(private val areaChecker: Area
             )
         }
 
-        if (attacker.canPvp() && !target.canPvp()) {
+        if (!target.canPvp()) {
             return PvPAttackValidateResult.Deny("That player is not in the wilderness.")
         }
 

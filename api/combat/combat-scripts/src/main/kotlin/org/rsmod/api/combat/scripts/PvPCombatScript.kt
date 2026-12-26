@@ -136,7 +136,11 @@ constructor(
             when (val result = hook.validate(player, target)) {
                 is PvPAttackValidateResult.Pass -> Unit
                 is PvPAttackValidateResult.Deny -> {
-                    spam(result.message)
+                    if (result.filterable) {
+                        spam(result.message)
+                    } else {
+                        mes(result.message)
+                    }
                     clearPendingAction()
                     return false
                 }

@@ -47,23 +47,20 @@ object CordeliaDialogue {
 
     private suspend fun Dialogue.confirmUnlock() {
         chatPlayer(neutral, "Yes, please.")
-        if (
-            access.invDel(
-                access.inv,
-                "obj.abyssal_pearl",
-                25,
-            ).failure
-        ) {
-            chatPlayer(neutral, "I don't have enough abyssal pearls for that, I'm afraid.")
-            return
-        }
-
         chatNpc(neutral, "Now bear with me whilst I contact the mage.")
         access.anim("seq.human_casting")
         chatNpc(neutral, "Hello, can you hear me?")
         chatDarkMage(angry, "Quiet! Why do you all try to break my concentration?")
+
+        if (player.cordeliaPouchRepairUnlocked == 1) {
+            return
+        }
+        if (access.invDel(access.inv, "obj.abyssal_pearl", 25).failure) {
+            chatPlayer(neutral, "I don't have enough abyssal pearls for that, I'm afraid.")
+            return
+        }
+        player.cordeliaPouchRepairUnlocked = 1
         chatNpc(happy, "OK. The contact has been set up.")
-        access.player.cordeliaPouchRepairUnlocked = 1
         chatNpc(
             neutral,
             "It will cost you ${1} abyssal pearl to repair the pouches.",
@@ -107,18 +104,10 @@ object CordeliaDialogue {
 
     private suspend fun Dialogue.performPearlRepair() {
         chatPlayer(neutral, "Yes, that sounds fair.")
-        if (!EssencePouch.hasPouchesNeedingRepair(access, includeColossal = true)) {
-            chatNpc(neutral, "You don't seem to have any pouches in need of repair.")
+        if (!requirePouchesNeedingRepair()) {
             return
         }
-
-        if (
-            access.invDel(
-                access.inv,
-                "obj.abyssal_pearl",
-                1,
-            ).failure
-        ) {
+        if (access.inv.count("obj.abyssal_pearl") < 1) {
             chatPlayer(neutral, "I don't have enough abyssal pearls for that, I'm afraid.")
             return
         }
@@ -132,9 +121,25 @@ object CordeliaDialogue {
         chatNpc(neutral, "Ding Dong, Ding Dong. You can't keep me waiting.")
         chatDarkMage(angry, "Fine. What do you want?")
         chatNpc(neutral, "I got someone here in need of a pouch repair.")
-        chatDarkMage(neutral, "OK...It's done.")
+
+        if (!requirePouchesNeedingRepair()) {
+            return
+        }
+        if (access.invDel(access.inv, "obj.abyssal_pearl", 1).failure) {
+            chatPlayer(neutral, "I don't have enough abyssal pearls for that, I'm afraid.")
+            return
+        }
         EssencePouch.repairPouches(access, includeColossal = true)
+        chatDarkMage(neutral, "OK...It's done.")
         chatNpc(happy, "Your pouches have been repaired.")
+    }
+
+    private suspend fun Dialogue.requirePouchesNeedingRepair(): Boolean {
+        if (EssencePouch.hasPouchesNeedingRepair(access, includeColossal = true)) {
+            return true
+        }
+        chatNpc(neutral, "You don't seem to have any pouches in need of repair.")
+        return false
     }
 
     private suspend fun Dialogue.chatDarkMage(mesanim: MesAnimType, text: String) {

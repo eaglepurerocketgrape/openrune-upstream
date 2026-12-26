@@ -93,6 +93,10 @@ constructor(private val alignment: TextAlignment) : PluginScript() {
 
     private suspend fun ProtectedAccess.fill() {
         arriveDelay()
+        // UNVERIFIED: Early Fill reply (item-on-crucible capture).
+        if (talkToKovacFirst()) {
+            return
+        }
         if (questSwordPoured()) {
             return
         }

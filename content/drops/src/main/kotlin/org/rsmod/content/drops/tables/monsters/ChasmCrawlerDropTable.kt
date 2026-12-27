@@ -2,15 +2,12 @@ package org.rsmod.content.drops.tables.monsters
 
 import dtx.rs.RSDropTable
 import dtx.rs.npcs
-import dtx.rs.areas
-import org.rsmod.api.droptable.rsPlayerGuaranteedTable
-import org.rsmod.api.droptable.rsPlayerTertiaryTable
-import org.rsmod.api.droptable.rsPlayerWeightedTable
-import org.rsmod.content.drops.tables.shared.SharedDropTables
 import org.rsmod.api.droptable.DropRollItem
+import org.rsmod.api.droptable.RegisterDropTable
 import org.rsmod.api.droptable.nothing
 import org.rsmod.api.droptable.ringNothing
-import org.rsmod.api.droptable.RegisterDropTable
+import org.rsmod.api.droptable.rsPlayerWeightedTable
+import org.rsmod.content.drops.tables.shared.SharedDropTables
 import org.rsmod.game.entity.Player
 
 @field:RegisterDropTable
@@ -18,6 +15,7 @@ import org.rsmod.game.entity.Player
 public val chasmCrawlerDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
     tableIdentifier = "Chasm Crawler Drops",
     npcs = npcs("npc.superior_cave_crawler", "npc.superior_cave_crawler_ice"),
+    mainRolls = 3,
     mainTable = rsPlayerWeightedTable(total = 128) {
         name("Chasm Crawler Drops")
         1 weight "obj.bronze_armoured_boots" count 1

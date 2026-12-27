@@ -331,7 +331,7 @@ constructor(
     }
 
     private fun Player.routeTo(interaction: InteractionNpc) {
-        if (isWithinOpRange(interaction)) {
+        if (level != interaction.target.level || isWithinOpRange(interaction)) {
             return
         }
         val routeRequest = RouteRequestPathingEntity(interaction.target.avatar)
@@ -428,7 +428,7 @@ constructor(
     }
 
     private fun Player.routeTo(interaction: InteractionPlayer) {
-        if (isWithinOpRange(interaction)) {
+        if (level != interaction.target.level || isWithinOpRange(interaction)) {
             return
         }
         val routeRequest = RouteRequestPathingEntity(interaction.target.avatar)

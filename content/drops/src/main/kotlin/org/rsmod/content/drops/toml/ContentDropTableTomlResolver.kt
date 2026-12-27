@@ -1,5 +1,8 @@
 package org.rsmod.content.drops.toml
 
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
+import dtx.core.ArgMap
 import dtx.rs.RSPrerollTableBuilder
 import dtx.rs.RSWeightedTable
 import jakarta.inject.Inject
@@ -7,10 +10,11 @@ import jakarta.inject.Singleton
 import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.area.checker.isInWilderness
 import org.rsmod.api.droptable.DropRollItem
+import org.rsmod.api.droptable.KillRollContext
 import org.rsmod.api.droptable.PendingDropItemConfig
 import org.rsmod.api.droptable.toml.DropTableTomlResolver
 import org.rsmod.api.droptable.toml.TomlDropHooks
-import org.rsmod.api.droptable.wearingRingOfWealth
+import org.rsmod.api.player.ring
 import org.rsmod.content.drops.brimstoneKeyRoll
 import org.rsmod.content.drops.shouldDropBrimstoneKey
 import org.rsmod.content.drops.shouldDropLootingBag
@@ -27,6 +31,16 @@ constructor(
     private val areaChecker: AreaChecker,
     private val questRequirements: QuestRequirementResolver,
 ) : DropTableTomlResolver {
+    private val imbuedRingIds =
+        listOf(
+            "obj.ring_of_wealth_i",
+            "obj.ring_of_wealth_i1",
+            "obj.ring_of_wealth_i2",
+            "obj.ring_of_wealth_i3",
+            "obj.ring_of_wealth_i4",
+            "obj.ring_of_wealth_i5",
+        ).mapTo(hashSetOf()) { it.asRSCM(RSCMType.OBJ) }
+
     override fun sharedTable(name: String): RSWeightedTable<Player, DropRollItem> {
         val table =
             SHARED_TABLES[name]
@@ -69,19 +83,25 @@ constructor(
                 }
             config.condition = andCondition(config.condition, questCondition)
         }
-        if (hooks.requireRingOfWealth) {
-            config.condition = andCondition(config.condition) { player -> player.wearingRingOfWealth() }
-        }
-        if (hooks.excludeRingOfWealth) {
-            config.condition = andCondition(config.condition) { player -> !player.wearingRingOfWealth() }
-        }
-        if (hooks.requireWilderness) {
+        if (hooks.requireWilderness && !hooks.requireRingOfWealth && !hooks.excludeRingOfWealth) {
             config.condition = andCondition(config.condition) { player -> player.coords.isInWilderness(areaChecker) }
         }
         if (hooks.shouldDropBrimstoneKey) {
             config.killCondition = { player, npc, areaChecker ->
                 player.shouldDropBrimstoneKey(npc, areaChecker)
             }
+        }
+    }
+
+    override fun chanceCondition(hooks: TomlDropHooks): ((Player, ArgMap) -> Boolean)? {
+        if (!hooks.requireRingOfWealth && !hooks.excludeRingOfWealth) {
+            return null
+        }
+        return { player, args ->
+            val hasBonus =
+                player.ring?.id in imbuedRingIds &&
+                    args[KillRollContext.dropCoords]?.isInWilderness(areaChecker) == true
+            (!hooks.requireRingOfWealth || hasBonus) && (!hooks.excludeRingOfWealth || !hasBonus)
         }
     }
 

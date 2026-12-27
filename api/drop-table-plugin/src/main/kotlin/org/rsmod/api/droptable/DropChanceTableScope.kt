@@ -1,5 +1,6 @@
 package org.rsmod.api.droptable
 
+import dtx.core.ArgMap
 import dtx.core.Rollable
 import dtx.core.Single
 import dtx.impl.chance.RateBoostChanceRollable
@@ -122,12 +123,13 @@ public fun RSPrerollTableBuilder<Player, DropRollItem>.addRateFirstItem(
     denominator: Int,
     style: ChanceRollStyle,
     item: DropRollItem,
+    includeWhen: ((Player, ArgMap) -> Boolean)? = null,
 ) {
     val rollable =
-        if (item.requiresRollableWrapper()) {
-            dropRollable(item)
-        } else {
-            Single(item)
+        when {
+            includeWhen != null -> dropRollableWithPlayerCondition(item, includeWhen)
+            item.requiresRollableWrapper() -> dropRollable(item)
+            else -> Single(item)
         }
     addRateFirstRollable(numerator, denominator, style, rollable, clueScroll = item.clue != null)
 }

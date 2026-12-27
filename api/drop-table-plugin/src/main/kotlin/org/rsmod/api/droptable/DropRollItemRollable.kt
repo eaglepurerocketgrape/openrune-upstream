@@ -1,5 +1,6 @@
 package org.rsmod.api.droptable
 
+import dtx.core.ArgMap
 import dtx.core.Rollable
 import dtx.core.Single
 import dtx.core.rollableHooks
@@ -18,32 +19,20 @@ public fun dropRollable(drop: DropRollItem): Rollable<Player, DropRollItem> {
     if (drop.killCondition == null && drop.bonusDrops.isEmpty()) {
         return Single(drop)
     }
-    return conditionalDropRollable(drop)
+    return dropRollableWithPlayerCondition(drop)
 }
 
-public fun dropRollableWithPlayerCondition(drop: DropRollItem): Rollable<Player, DropRollItem> {
-    if (drop.isNothing) {
-        return dropRollable(drop)
-    }
-    return singleRollable {
-        shouldInclude { player, otherArgs ->
-            if (!drop.condition(player)) {
-                return@shouldInclude false
-            }
-            val killCondition = drop.killCondition ?: return@shouldInclude true
-            val npc = otherArgs[KillRollContext.npc] ?: return@shouldInclude false
-            val areaChecker = otherArgs[KillRollContext.areaChecker] ?: return@shouldInclude false
-            killCondition(player, npc, areaChecker)
-        }
-        result(drop)
-    }
-}
-
-private fun conditionalDropRollable(drop: DropRollItem): Rollable<Player, DropRollItem> =
+public fun dropRollableWithPlayerCondition(
+    drop: DropRollItem,
+    includeWhen: ((Player, ArgMap) -> Boolean)? = null,
+): Rollable<Player, DropRollItem> =
     singleRollable {
         shouldInclude { player, otherArgs ->
-            if (!drop.condition(player)) {
+            if (!drop.condition(player) || includeWhen?.invoke(player, otherArgs) == false) {
                 return@shouldInclude false
+            }
+            if (drop.isNothing) {
+                return@shouldInclude true
             }
             val killCondition = drop.killCondition ?: return@shouldInclude true
             val npc = otherArgs[KillRollContext.npc] ?: return@shouldInclude false

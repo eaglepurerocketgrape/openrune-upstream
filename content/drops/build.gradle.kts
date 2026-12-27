@@ -25,6 +25,8 @@ dependencies {
     implementation(projects.engine.objtx)
     implementation(projects.engine.plugin)
 
+    testImplementation(libs.jackson.dataformat.toml)
+    testImplementation(libs.jackson.module.kotlin)
     testImplementation(projects.api.invStorage)
     testImplementation(projects.api.registry)
     testImplementation(projects.engine.annotations)

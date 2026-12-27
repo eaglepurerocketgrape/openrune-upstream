@@ -32,7 +32,11 @@ constructor(
         val player = context.hero
         val npc = context.npc
         val args =
-            ArgMap(KillRollContext.npc with npc, KillRollContext.areaChecker with areaChecker)
+            ArgMap(
+                KillRollContext.npc with npc,
+                KillRollContext.areaChecker with areaChecker,
+                KillRollContext.dropCoords with context.dropCoords,
+            )
         val rolled = registry.forNpc(npc, areaChecker)?.roll(player, args)?.toDropList().orEmpty()
         loot.give(
             player = player,

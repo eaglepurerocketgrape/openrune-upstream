@@ -2,14 +2,21 @@
 
 package org.rsmod.content.drops
 
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.PropertyNamingStrategies
+import com.fasterxml.jackson.dataformat.toml.TomlFactory
+import com.fasterxml.jackson.module.kotlin.readValue
+import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.InvStackType
 import dev.openrune.types.InventoryServerType
 import dev.openrune.types.util.UncheckedType
+import dev.openrune.util.Wearpos
 import dtx.core.ArgMap
 import dtx.core.RollResult
+import dtx.impl.chance.MultiChanceTable
 import dtx.rs.RSDropTable
 import io.mockk.every
 import io.mockk.justRun
@@ -32,8 +39,10 @@ import org.rsmod.annotations.InternalApi
 import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.death.NpcDeathKillContext
 import org.rsmod.api.death.NpcDropReceiveHook
+import org.rsmod.api.droptable.ClueTier
 import org.rsmod.api.droptable.DropRollItem
 import org.rsmod.api.droptable.DropTableRegistry
+import org.rsmod.api.droptable.KillRollContext
 import org.rsmod.api.droptable.NpcKillExtraDrops
 import org.rsmod.api.droptable.toDropList
 import org.rsmod.api.droptable.toml.DropTableTomlParser
@@ -306,6 +315,59 @@ class LootDeliveryTest {
 
         assertEquals(listOf(PET to 1), f.logged)
         assertEquals(5, f.count(f.player.inv, COINS_ID))
+    }
+
+    @Test
+    fun `werewolf clues use the boosted rows only for an imbued ring at a Wilderness drop tile`() {
+        val canifis = CoordGrid(3489, 3490)
+        val wilderness = CoordGrid(3045, 10139)
+        val areaChecker = mockk<AreaChecker>()
+        every { areaChecker.inArea("area.wilderness", canifis) } returns false
+        every { areaChecker.inArea("area.wilderness", wilderness) } returns true
+        val resolver = ContentDropTableTomlResolver(areaChecker, mockk<QuestRequirementResolver>())
+        val mapper = ObjectMapper(TomlFactory())
+            .registerKotlinModule()
+            .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+        val def =
+            checkNotNull(javaClass.getResourceAsStream("/drops/tables/monsters/werewolf.toml")).use {
+                mapper.readValue<TomlDropTableDef>(it)
+            }
+        val table = DropTableTomlParser.parse(def, resolver)
+        val rows = table.tableEntries.filterIsInstance<MultiChanceTable<Player, DropRollItem>>()
+            .flatMap { it.tableEntries }
+        val player = Player()
+        player.worn = Inventory(InventoryServerType(size = 14), arrayOfNulls(14))
+        val npc = mockk<Npc>()
+        val args = ArgMap().apply {
+            this[KillRollContext.npc] = npc
+            this[KillRollContext.areaChecker] = areaChecker
+        }
+
+        fun assertClueChances(ring: String?, dropTile: CoordGrid?, easy: Int, medium: Int) {
+            player.worn[Wearpos.Ring.slot] = ring?.let { InvObj(it) }
+            val otherTile = if (dropTile == wilderness) canifis else wilderness
+            player.coords = otherTile
+            every { npc.coords } returns otherTile
+            args[KillRollContext.dropCoords] = dropTile
+            val activeClues = rows.mapNotNull { row ->
+                val item = row.rollable.selectResult(player, args).toDropList().singleOrNull()
+                val clue = item?.clue ?: return@mapNotNull null
+                if (row.includeInRoll(player, args) && item.condition(player)) clue to row.chance else null
+            }
+            assertEquals(
+                listOf(ClueTier.Easy to (1.0 / easy * 100), ClueTier.Medium to (1.0 / medium * 100)),
+                activeClues,
+                "ring=$ring, dropTile=$dropTile",
+            )
+        }
+
+        assertClueChances("obj.ring_of_wealth", canifis, 121, 486)
+        assertClueChances("obj.ring_of_wealth_5", wilderness, 121, 486)
+        assertClueChances(null, wilderness, 121, 486)
+        assertClueChances("obj.ring_of_wealth_i", canifis, 121, 486)
+        assertClueChances("obj.ring_of_wealth_i", wilderness, 64, 256)
+        assertClueChances("obj.ring_of_wealth_i1", wilderness, 64, 256)
+        assertClueChances("obj.ring_of_wealth_i", null, 121, 486)
     }
 
     @Test

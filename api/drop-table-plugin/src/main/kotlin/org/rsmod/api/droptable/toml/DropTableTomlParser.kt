@@ -174,12 +174,14 @@ public object DropTableTomlParser {
         resolver: DropTableTomlResolver,
         useRolls: Boolean,
     ) {
-        val item = buildItem(entry.obj, entry.clue, parseCount(entry), entry.toHooks(), resolver)
+        val hooks = entry.toHooks()
+        val item = buildItem(entry.obj, entry.clue, parseCount(entry), hooks, resolver)
         val style = if (useRolls) ChanceRollStyle.Rolls else ChanceRollStyle.Chance
+        val condition = resolver.chanceCondition(hooks)
         // Always go through addRateFirstItem so clue scrolls get rate-boost wiring.
         boostedIf(entry.boosted) {
             onBuilder {
-                addRateFirstItem(entry.numerator, entry.denominator, style, item)
+                addRateFirstItem(entry.numerator, entry.denominator, style, item, condition)
             }
         }
     }

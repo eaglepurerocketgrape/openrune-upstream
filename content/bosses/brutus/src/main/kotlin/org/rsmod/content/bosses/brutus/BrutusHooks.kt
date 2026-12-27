@@ -9,12 +9,14 @@ import org.rsmod.api.death.NpcDeathKillHook
 import org.rsmod.api.death.PlayerDeathContext
 import org.rsmod.api.death.PlayerDeathHandling
 import org.rsmod.api.death.PlayerDeathHook
+import org.rsmod.api.death.PlayerDeathPreDropHook
 import org.rsmod.api.death.UntradeableHandling
 import org.rsmod.api.instances.InstanceManager
 import org.rsmod.api.instances.InstanceSession
 import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.protect.ProtectedAccessLauncher
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
+import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.content.quest.area.lumbridge.idesofmilk.IdesOfMilkQuest
 import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Player
@@ -24,6 +26,7 @@ import org.rsmod.plugin.module.PluginModule
 class BrutusModule : PluginModule() {
     override fun bind() {
         addSetBinding<PlayerDeathHook>(BrutusSafeDeath::class.java)
+        addSetBinding<PlayerDeathPreDropHook>(BrutusDeathTally::class.java)
         addSetBinding<NpcDeathDropHook>(BrutusQuestDrops::class.java)
         addSetBinding<NpcDeathKillHook>(BrutusQuestKill::class.java)
         addSetBinding<NpcDeathKillHook>(BrutusKillTally::class.java)
@@ -47,24 +50,12 @@ private fun IdesOfMilkQuest.onQuest(player: Player): Boolean =
     stage(player) < IdesOfMilkQuest.STAGE_COMPLETE
 
 // TODO(content): [system:graves] Move unprotected items to a grave outside the field.
-class BrutusSafeDeath
-@Inject
-constructor(
-    private val manager: InstanceManager,
-    private val idesOfMilk: IdesOfMilkQuest,
-    private val worldStats: BrutusWorldStats,
-) : PlayerDeathHook {
+class BrutusSafeDeath @Inject constructor(private val manager: InstanceManager) : PlayerDeathHook {
     override val priority: Int = 10
 
     override fun handleDeath(context: PlayerDeathContext): PlayerDeathHandling? {
-        val player = context.player
-        if (!context.inInstance || !manager.inBrutusField(player)) {
+        if (!context.inInstance || !manager.inBrutusField(context.player)) {
             return null
-        }
-        // UNVERIFIED: whether deaths in the quest fight count on the scoreboard (kills don't).
-        if (!idesOfMilk.onQuest(player)) {
-            VarPlayerIntMapSetter.set(player, BrutusScoreboard.DEATHS, player.vars[BrutusScoreboard.DEATHS] + 1)
-            worldStats.addDeath()
         }
         return PlayerDeathHandling(
             keepCount = Int.MAX_VALUE,
@@ -74,6 +65,29 @@ constructor(
             supplyPile = false,
             untradeableHandling = UntradeableHandling.KEEP,
         )
+    }
+}
+
+class BrutusDeathTally
+@Inject
+constructor(
+    private val manager: InstanceManager,
+    private val idesOfMilk: IdesOfMilkQuest,
+    private val worldStats: BrutusWorldStats,
+) : PlayerDeathPreDropHook {
+    private val Player.inInstance by boolVarBit("varbit.player_in_instance")
+
+    override fun beforeDrops(player: Player) {
+        // UNVERIFIED: whether deaths in the quest fight count on the scoreboard (kills don't).
+        if (!player.inInstance || !manager.inBrutusField(player) || idesOfMilk.onQuest(player)) {
+            return
+        }
+        VarPlayerIntMapSetter.set(
+            player,
+            BrutusScoreboard.DEATHS,
+            player.vars[BrutusScoreboard.DEATHS] + 1,
+        )
+        worldStats.addDeath()
     }
 }
 

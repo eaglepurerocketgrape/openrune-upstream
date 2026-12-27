@@ -2,9 +2,12 @@ package org.rsmod.api.mechanics.toxins.impl
 
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import dev.openrune.types.util.ParamMapBuilder
 import jakarta.inject.Inject
 import net.rsprot.protocol.game.outgoing.misc.player.RunClientScript
 import org.junit.jupiter.api.Test
+import org.rsmod.api.config.constants
+import org.rsmod.api.config.refs.params
 import org.rsmod.api.game.process.npc.NpcTimerProcessor
 import org.rsmod.api.game.process.player.PlayerTimerProcessor
 import org.rsmod.api.mechanics.toxins.NpcPoisonTimerScript
@@ -12,6 +15,8 @@ import org.rsmod.api.mechanics.toxins.PlayerPoisonTimerScript
 import org.rsmod.api.player.stat.stat
 import org.rsmod.api.testing.GameTestState
 import org.rsmod.api.testing.factory.npcTypeFactory
+import org.rsmod.api.testing.scope.GameTestScope
+import org.rsmod.game.entity.Npc
 import org.rsmod.game.hit.Hit
 import org.rsmod.map.CoordGrid
 
@@ -166,6 +171,56 @@ class PoisonTimingTest {
         }
 
     @Test
+    fun GameTestState.`venom becomes poison on a partially venom immune npc`() =
+        runInjectedGameTest(Timers::class, null, NpcPoisonTimerScript::class) { timers ->
+            val npc = spawnPartiallyVenomImmuneNpc()
+
+            assertTrue(NpcVenom.tryVenom(npc))
+
+            assertFalse(NpcVenom.isVenomed(npc))
+            val severity = npc.vars["varn.poison_severity"]
+            assertEquals(26, severity)
+            assertEquals(6, PlayerPoison.damageForSeverity(severity))
+            val poisonTimer = "timer.npc_poison".asRSCM(RSCMType.TIMER).toShort()
+            assertEquals(listOf(poisonTimer), npc.timerMap.map { it.shortKey })
+
+            repeat(29) { timers.npcs.process(npc) }
+            assertTrue(npc.queueList.isEmpty)
+            timers.npcs.process(npc)
+            assertEquals(6, (npc.queueList.iterator()!!.next().args as Hit).damage)
+            assertEquals(25, npc.vars["varn.poison_severity"])
+        }
+
+    @Test
+    fun GameTestState.`partial venom immunity does not bypass poison immunity`() =
+        runGameTest {
+            val npc = spawnPartiallyVenomImmuneNpc(poisonImmune = true)
+
+            assertFalse(NpcVenom.tryVenom(npc))
+
+            assertFalse(NpcVenom.isVenomed(npc))
+            assertFalse(NpcPoison.isPoisoned(npc))
+            assertEquals(0, npc.vars["varn.poison_severity"])
+            assertFalse(npc.timerMap.isNotEmpty)
+        }
+
+    @Test
+    fun GameTestState.`converted venom does not reset stronger poison on an npc`() =
+        runInjectedGameTest(Timers::class, null, NpcPoisonTimerScript::class) { timers ->
+            val npc = spawnPartiallyVenomImmuneNpc()
+            assertTrue(NpcPoison.tryPoison(npc, severity = 30))
+            repeat(29) { timers.npcs.process(npc) }
+
+            assertFalse(NpcVenom.tryVenom(npc))
+            assertEquals(30, npc.vars["varn.poison_severity"])
+            assertFalse(NpcVenom.isVenomed(npc))
+
+            timers.npcs.process(npc)
+            assertEquals(6, (npc.queueList.iterator()!!.next().args as Hit).damage)
+            assertEquals(29, npc.vars["varn.poison_severity"])
+        }
+
+    @Test
     fun GameTestState.`incidental poison queues damage without starting ongoing poison`() =
         runGameTest {
             assertTrue(PlayerPoison.incidentalPoisonHit(player, initialDamage = 4))
@@ -175,6 +230,20 @@ class PoisonTimingTest {
             assertEquals(0, player.vars["varp.poison_severity"])
             assertFalse(player.timerMap.isNotEmpty)
         }
+
+    private fun GameTestScope.spawnPartiallyVenomImmuneNpc(poisonImmune: Boolean = false): Npc =
+        spawnNpc(
+            CoordGrid(0, 50, 50, 0, 0),
+            npcTypeFactory.create {
+                hitpoints = 20
+                paramMap = ParamMapBuilder().apply {
+                    this[params.venom_immunity] = constants.npc_venom_partial_immunity
+                    if (poisonImmune) {
+                        this[params.poison_immunity] = 1
+                    }
+                }.toParamMap()
+            },
+        )
 
     private class Timers @Inject constructor(
         val players: PlayerTimerProcessor,

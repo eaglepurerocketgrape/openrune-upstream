@@ -13,12 +13,15 @@ public object NpcVenom {
 
     public fun isVenomed(npc: Npc): Boolean = npc.vars["varn.venom_strikes"] > 0
 
-    public fun isImmune(npc: Npc): Boolean =
-        (npc.visType.paramOrNull(params.venom_immunity) ?: 0) >= constants.npc_venom_full_immunity
+    public fun isImmune(npc: Npc): Boolean = isFullyImmune(immunity(npc))
 
     public fun tryVenom(npc: Npc): Boolean {
-        if (isImmune(npc) || isVenomed(npc)) {
+        val immunity = immunity(npc)
+        if (isFullyImmune(immunity) || isVenomed(npc)) {
             return false
+        }
+        if (immunity == constants.npc_venom_partial_immunity) {
+            return NpcPoison.tryPoison(npc, PlayerPoison.severityForInitialDamage(6))
         }
         if (NpcPoison.isPoisoned(npc)) {
             NpcPoison.clear(npc)
@@ -43,6 +46,11 @@ public object NpcVenom {
         npc.vars["varn.venom_strikes"] = strikes + 1
         npc.timer("timer.npc_venom", PlayerVenom.TICK_INTERVAL)
     }
+
+    private fun immunity(npc: Npc): Int = npc.visType.paramOrNull(params.venom_immunity) ?: 0
+
+    private fun isFullyImmune(immunity: Int): Boolean =
+        immunity >= constants.npc_venom_full_immunity
 
     private fun queueVenomHit(npc: Npc, damage: Int) {
         npc.queueHit(

@@ -163,14 +163,24 @@ class ItemRetrieval @Inject constructor(private val prices: MarketPrices) {
 
     private fun ProtectedAccess.takeSlot(storage: Inventory, slot: Int): Boolean {
         val held = storage[slot] ?: return false
-        invMoveFromSlot(
-            from = storage,
-            into = inv,
-            fromSlot = slot,
-            count = held.count,
-            strict = false,
-        )
-        return storage[slot]?.count != held.count
+        val charged = held.vars != 0
+        val count = if (charged) 1 else held.count
+        var moved = false
+        do {
+            val result =
+                invMoveFromSlot(
+                    from = storage,
+                    into = inv,
+                    fromSlot = slot,
+                    count = count,
+                    strict = false,
+                )
+            if (result.failure) {
+                break
+            }
+            moved = true
+        } while (charged && storage[slot] != null)
+        return moved
     }
 
     private fun ProtectedAccess.afterTaking(service: RetrievalService, moved: Boolean) {

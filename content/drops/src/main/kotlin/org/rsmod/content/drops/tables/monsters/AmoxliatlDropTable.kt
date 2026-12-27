@@ -17,6 +17,13 @@ import org.rsmod.game.entity.Player
 public val amoxliatlDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
     tableIdentifier = "Amoxliatl Drops",
     npcs = npcs("npc.amoxliatl"),
+    guaranteed = rsPlayerWeightedTable(total = 10) {
+        name("Amoxliatl Frozen Tears")
+        6 weight "obj.frozen_tear" count 2..4
+        3 weight "obj.frozen_tear" count 5..10
+        1 weight "obj.frozen_tear" count 10..20
+    },
+    mainRolls = 2,
     mainTable = rsPlayerWeightedTable(total = 58) {
         name("Amoxliatl Drops")
         2 weight "obj.rune_mace" count 1
@@ -38,9 +45,6 @@ public val amoxliatlDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
         2 weight "obj.cert_water_orb" count 10..20
         2 weight "obj.water_talisman" count 1
         1 weight "obj.huasca_seed" count 1
-        6 outOf 10 separate "obj.frozen_tear" count 2..4
-        3 outOf 10 separate "obj.frozen_tear" count 5..10
-        1 outOf 10 separate "obj.frozen_tear" count 10..20
         2 weight nothing()
     },
     tertiaries = rsPlayerTertiaryTable {

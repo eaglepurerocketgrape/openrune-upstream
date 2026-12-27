@@ -14,7 +14,7 @@ import org.rsmod.plugin.scripts.ScriptContext
 
 private var Player.hopperGrain by boolVarBit("varbit.windmill_hopper_grain")
 private var Player.flourInBin by intVarBit("varbit.mill_flour")
-private var Player.showFlour by intVarBit("varbit.mill_showflour")
+private var Player.showFlour by boolVarBit("varbit.mill_showflour")
 
 class FlourMillScript @Inject constructor(private val locRepo: LocRepository) : PluginScript() {
     override fun ScriptContext.startup() {
@@ -56,7 +56,7 @@ class FlourMillScript @Inject constructor(private val locRepo: LocRepository) : 
         }
         player.hopperGrain = false
         player.flourInBin++
-        player.showFlour = player.flourInBin
+        player.showFlour = player.flourInBin > 0
         mes("You operate the hopper. The grain slides down the chute.")
     }
 
@@ -72,7 +72,7 @@ class FlourMillScript @Inject constructor(private val locRepo: LocRepository) : 
         invDel(inv, POT_EMPTY)
         invAdd(inv, POT_FLOUR)
         player.flourInBin--
-        player.showFlour = player.flourInBin
+        player.showFlour = player.flourInBin > 0
         if (player.flourInBin == 0) {
             mes("You fill a pot with the last of the flour in the bin.")
         } else {

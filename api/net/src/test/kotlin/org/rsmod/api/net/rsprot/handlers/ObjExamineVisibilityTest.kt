@@ -5,7 +5,7 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import io.mockk.every
 import io.mockk.mockk
-import net.rsprot.protocol.game.incoming.objs.OpObj6
+import net.rsprot.protocol.game.incoming.objs.ExamineObjV2
 import net.rsprot.protocol.game.outgoing.misc.player.RunClientScript
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeAll
@@ -39,7 +39,7 @@ class ObjExamineVisibilityTest {
             conRepo = mockk(relaxed = true),
         )
     private val prices = mockk<MarketPrices>().also { every { it[any()] } returns null }
-    private val handler = OpObj6Handler(registry, prices)
+    private val handler = ExamineObjHandler(registry, prices)
     private val owner = player(104L)
 
     @Test
@@ -52,6 +52,7 @@ class ObjExamineVisibilityTest {
             if (!pileFirst) dropPile(tile)
 
             assertEquals(emptyList<Int>(), examinedCounts(other, tile))
+            if (pileFirst) assertEquals(listOf(5000), examinedCounts(owner, tile))
             repeat(100) {
                 clock.tick()
                 lifecycle.process()
@@ -74,7 +75,7 @@ class ObjExamineVisibilityTest {
     private fun examinedCounts(player: Player, tile: CoordGrid): List<Any> {
         val client = CaptureClient()
         player.client = client
-        handler.handle(player, OpObj6(COINS.asRSCM(RSCMType.OBJ), tile.x, tile.z))
+        handler.handle(player, ExamineObjV2(COINS.asRSCM(RSCMType.OBJ), tile.x, tile.z))
         return client.filterIsInstance<RunClientScript>().map { it.values[1] }
     }
 

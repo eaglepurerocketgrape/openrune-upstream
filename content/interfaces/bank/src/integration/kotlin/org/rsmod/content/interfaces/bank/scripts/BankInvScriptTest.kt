@@ -57,9 +57,10 @@ class BankInvScriptTest {
             assertEquals(InvObj(4, 1), bank[3])
         }
 
-    @Test
-    fun GameTestState.`withdraw obj with MAX_VALUE count`() =
-        runBankTest {
+    @ParameterizedTest
+    @ValueSource(ints = [Int.MIN_VALUE, Int.MAX_VALUE])
+    fun `withdraw obj with maximum count magnitude`(input: Int, state: GameTestState) =
+        state.runBankTest {
             val stackable = itemType("obj.coins")
 
             val nonStackable = ServerCacheManager.getItems().values.firstOrNull { !it.isStackable }
@@ -78,9 +79,11 @@ class BankInvScriptTest {
             player.ifButton(ServerCacheManager.fromComponent("component.bankmain:items"), comsub = 4, op = MAIN_INV_WITHDRAW_X)
             advance()
 
-            player.resumeCountDialog(Int.MAX_VALUE)
+            player.resumeCountDialog(input)
             advance()
 
+            assertFalse(player.forceDisconnect)
+            assertEquals(Int.MAX_VALUE, player.vars["varbit.bank_requestedquantity"])
             assertEquals(InvObj(stackable, 100), player.inv[0])
             assertNull(bank[4])
 
@@ -89,9 +92,10 @@ class BankInvScriptTest {
             player.ifButton(ServerCacheManager.fromComponent("component.bankmain:items"), comsub = 3, op = MAIN_INV_WITHDRAW_X)
             advance()
 
-            player.resumeCountDialog(Int.MAX_VALUE)
+            player.resumeCountDialog(input)
             advance()
 
+            assertFalse(player.forceDisconnect)
             assertEquals(expectedWithdraw, player.inv.count(nonStackable))
             assertTrue(player.inv.isFull())
             assertEquals(InvObj(nonStackable, 100 - expectedWithdraw), bank[3])

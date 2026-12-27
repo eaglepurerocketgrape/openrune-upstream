@@ -2918,8 +2918,8 @@ public class ProtectedAccess(
     }
 
     /**
-     * **Note:** The returned integer will _always_ be positive. To allow negative values, use
-     * [numberDialog] instead.
+     * Returns the magnitude of the input, capped at [Int.MAX_VALUE].
+     * Use [numberDialog] to preserve the sign.
      *
      * @throws ProtectedAccessLostException if the player could not retain protected access after
      *   the coroutine suspension.
@@ -2929,7 +2929,8 @@ public class ProtectedAccess(
         mesLayerMode7(player, title)
         val modal = player.ui.getModalOrNull("component.toplevel_osrs_stretch:mainmodal")
         val input = coroutine.pause(ResumePCountDialogInput::class)
-        return resumeWithMainModalProtectedAccess(input.count.absoluteValue, modal)
+        val count = input.count.toLong().absoluteValue.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        return resumeWithMainModalProtectedAccess(count, modal)
     }
 
     /**

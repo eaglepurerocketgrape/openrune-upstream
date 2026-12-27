@@ -5,6 +5,7 @@ import dev.openrune.definition.type.widget.IfEvent
 import dev.openrune.rscm.RSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.aconverted.interf.IfButtonOp
+import dev.openrune.types.varp.bits
 import org.rsmod.api.player.output.objExamine
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onIfModalButton
@@ -14,9 +15,12 @@ import org.rsmod.api.script.onOpHeld4
 import org.rsmod.api.script.onOpHeldU
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
+import org.rsmod.utils.bits.bitMask
 
 class RunePouchScript : PluginScript() {
     override fun ScriptContext.startup() {
+        val quantityVarbit = checkNotNull(ServerCacheManager.getVarbit(CUSTOM_QUANTITY))
+        val maxCustomQuantity = quantityVarbit.bits.bitMask.toInt()
         for (pouch in RunePouch.pouches) {
             onOpHeld1(pouch) { openPouch() }
             onOpHeld4(pouch) { emptyPouch() }
@@ -43,7 +47,8 @@ class RunePouchScript : PluginScript() {
         onIfModalButton("component.rune_pouch:x") {
             if (it.op == IfButtonOp.Op2) {
                 val amount = countDialog()
-                if (amount > 0) vars[CUSTOM_QUANTITY] = amount
+                // UNVERIFIED: larger amounts are stored as the varbit's maximum (guess)
+                if (amount > 0) vars[CUSTOM_QUANTITY] = amount.coerceAtMost(maxCustomQuantity)
                 selectQuantity(Quantity.Custom)
             } else if (vars[CUSTOM_QUANTITY] > 0) {
                 selectQuantity(Quantity.Custom)

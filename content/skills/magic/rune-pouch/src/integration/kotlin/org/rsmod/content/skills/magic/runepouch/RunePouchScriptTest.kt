@@ -3,12 +3,15 @@ package org.rsmod.content.skills.magic.runepouch
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import dev.openrune.types.aconverted.interf.IfButtonOp
 import dev.openrune.types.util.UncheckedType
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
+import org.rsmod.api.player.ui.ifOpenMainModal
 import org.rsmod.api.testing.GameTestState
 import org.rsmod.game.inv.InvObj
 
@@ -29,6 +32,21 @@ class RunePouchScriptTest {
         assertEquals(1, RunePouch.compactId("obj.airrune"))
         assertEquals(4, RunePouch.compactId("obj.firerune"))
     }
+
+    @Test
+    fun GameTestState.`custom quantity fits the rune pouch varbit`() =
+        runGameTest(RunePouchScript::class) {
+            player.ifOpenMainModal("interface.rune_pouch", eventBus)
+            val customQuantity = ServerCacheManager.fromComponent("component.rune_pouch:x")
+            player.ifButton(customQuantity, op = IfButtonOp.Op2)
+            advance()
+
+            player.resumeCountDialog(Int.MAX_VALUE)
+            advance()
+
+            assertFalse(player.forceDisconnect)
+            assertEquals(16_383, player.vars["varbit.rune_pouch_customquantity"])
+        }
 
     @Test
     fun GameTestState.`store and withdraw move runes without losing any`() =

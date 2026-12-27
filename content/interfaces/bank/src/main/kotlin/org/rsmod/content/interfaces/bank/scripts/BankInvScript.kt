@@ -1,6 +1,5 @@
 package org.rsmod.content.interfaces.bank.scripts
 
-import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.ItemServerType
@@ -59,10 +58,10 @@ import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.Inventory
 import org.rsmod.game.inv.isType
 import org.rsmod.game.type.getInvObj
-import org.rsmod.game.type.getOrNull
-import org.rsmod.game.type.placeholder
 import org.rsmod.game.type.uncert
 import org.rsmod.game.type.untransform
+import org.rsmod.objtx.Transaction
+import org.rsmod.objtx.TransactionInventory
 import org.rsmod.objtx.TransactionResult
 import org.rsmod.objtx.isOk
 import org.rsmod.plugin.scripts.PluginScript
@@ -246,60 +245,62 @@ constructor(
         val fromSlot =
             resolveUnlockedSlot(slot, obj, objType, inventory, lockedSlots) ?: return false
 
+        if (count <= 0) return false
+
         val tab = selectedTab
-
         val bankType = uncert(objType)
-        val placeholder = placeholder(bankType)
-        val containedObjSlot = bank.indexOfFirst { it?.id == bankType.id || it?.id == placeholder.id }
-        val prioritySlot =
-            if (containedObjSlot != -1) {
-                containedObjSlot
+        val individual = checkNotNull(inventory[fromSlot]).vars > 0
+        val placeholderId = bankType.placeholderLink.takeIf { bankType.hasPlaceholder }
+        val requiredSlots =
+            if (individual) {
+                val copies =
+                    if (count == 1) 1
+                    else min(count, inventory.indices.count { it !in lockedSlots && inventory[it]?.id == obj.id })
+                val placeholders = if (placeholderId == null) 0 else bank.count { it?.id == placeholderId }
+                (copies - placeholders).coerceAtLeast(0)
+            } else if (bank.any { it != null && (it.id == bankType.id || it.id == placeholderId) }) {
+                0
             } else {
-                tab.slotRange(this).firstOrNull { bank[it] == null }
+                1
             }
 
-        // Mainly done for emulation purposes - compress all other bank tabs. This is not done
-        // for main bank tab.
-        if (prioritySlot == null && !tab.isMainTab) {
-            val others = BankTab.entries - tab
-            for (other in others) {
-                val slots = other.slotRange(this)
-                compressTabObjs(other)
-                trimGapsAndReturnTrailingGaps(slots)
-            }
+        val reservedSlots = slotsToReserve(tab, requiredSlots)
+        val tabSlots = tab.slotRange(this)
+        val tabEnd = tabSlots.last + 1
+        val capacity = min(bank.size, bankCapacity)
+        if (individual && tab.isMainTab && requiredSlots > 0 &&
+            requiredSlots > (tabSlots.first until capacity).count { bank[it] == null }
+        ) {
+            mes("You don't have enough space in your bank account.")
+            return false
         }
 
-        val tabSlots = tab.slotRange(this)
+        var insertedSlots = 0
         val insertQuery =
             player.invTransaction(inventory, bank) {
                 val fromInv = select(inventory)
                 val bankInv = select(bank)
-                if (prioritySlot == null && !tab.isMainTab) {
-                    rightShift {
-                        this.from = bankInv
-                        this.startSlot = tabSlots.last + 1
-                        this.shiftCount = 1
-                    }
-                }
                 // `transfer` also takes matching objs from other slots, so locked ones are hidden.
                 val lockedObjs = lockedSlots.associateWith { fromInv.image[it] }
                 lockedSlots.forEach { fromInv.image[it] = null }
-                transfer {
-                    this.from = fromInv
-                    this.into = bankInv
-                    this.fromSlot = fromSlot
-                    this.intoSlot = prioritySlot ?: tabSlots.first
-                    this.intoCapacity = bankCapacity
-                    this.count = count
-                    this.uncert = true
-                    this.strict = false
+                insertedSlots = insertInReservedSlots(bankInv, tabEnd, reservedSlots) {
+                    transfer {
+                        this.from = fromInv
+                        this.into = bankInv
+                        this.fromSlot = fromSlot
+                        this.intoSlot = tabSlots.first
+                        this.intoCapacity = capacity
+                        this.count = count
+                        this.uncert = true
+                        this.strict = false
+                    }
                 }
                 lockedObjs.forEach { (lockedSlot, locked) -> fromInv.image[lockedSlot] = locked }
             }
-        val result = insertQuery.results.last()
+        val result = insertQuery.err ?: insertQuery.results[if (reservedSlots == 0) 0 else 1]
 
         // TODO(content): This message may be incorrect.
-        if (result == TransactionResult.NotEnoughSpace && bank.occupiedSpace() >= bankCapacity) {
+        if (result == TransactionResult.NotEnoughSpace && (individual || bank.occupiedSpace() >= capacity)) {
             mes("You don't have enough space in your bank account.")
             return false
         }
@@ -313,9 +314,9 @@ constructor(
             return false
         }
 
-        val expectedSlot = tabSlots.last + 1
-        if (prioritySlot == null && bank[expectedSlot]?.id == bankType.id) {
-            tab.increaseSize(this)
+        val growth = if (tab.isMainTab) bank.lastOccupiedSlot() - tabEnd else insertedSlots
+        if (growth > 0) {
+            tab.increaseSize(this, growth)
         }
 
         if (!result.fullSuccess) {
@@ -457,77 +458,48 @@ constructor(
             return
         }
 
-        val containedBankObjs = bank.mapNotNull { it?.id }.toHashSet()
+        val bankCounts = mutableMapOf<Int, Int>()
+        for (obj in bank) {
+            if (obj != null) bankCounts.merge(obj.id, 1, Int::plus)
+        }
 
-        val uniqueInvObjs = mutableSetOf<Int>()
+        var requiredSlots = 0
+        val stacks = mutableSetOf<Int>()
         for (slot in from.indices) {
-            if (slot in lockedSlots) {
-                continue
-            }
-            val type = getOrNull(from[slot]) ?: continue
-            val uncert = uncert(type)
-            if (uncert.param(params.no_bank) != 0) {
-                continue
-            }
-            uniqueInvObjs += uncert.id
-        }
+            if (slot in keepSlots) continue
+            val obj = from[slot] ?: continue
+            val uncert = uncert(getInvObj(obj))
+            if (uncert.param(params.no_bank) != 0) continue
+            val type = untransform(uncert)
+            val individual = obj.vars > 0
+            if (!individual && !stacks.add(type.id)) continue
 
-        val containedObjMatches =
-            uniqueInvObjs.count { obj ->
-                val type = untransform(ServerCacheManager.getItem(obj)!!)
-                val containsType = type.id in containedBankObjs
-                val containsPlaceholder =
-                    type.hasPlaceholder && placeholder(type).id in containedBankObjs
-                containsType || containsPlaceholder
-            }
-        val requiredSlots = uniqueInvObjs.count()
-        val emptySlotCount = tab.slotRange(this).count { bank[it] == null }
-        val requiredInsertSlots = (requiredSlots - containedObjMatches - emptySlotCount).coerceAtLeast(0)
-
-        if (requiredInsertSlots > 0) {
-            val others = BankTab.entries - tab
-            for (other in others) {
-                val slots = other.slotRange(this)
-                compressTabObjs(other)
-                trimGapsAndReturnTrailingGaps(slots)
+            val placeholders = if (type.hasPlaceholder) bankCounts[type.placeholderLink] ?: 0 else 0
+            if (placeholders > 0) {
+                bankCounts[type.placeholderLink] = placeholders - 1
+            } else if (individual || type.id !in bankCounts) {
+                requiredSlots++
             }
         }
 
+        val reservedSlots = slotsToReserve(tab, requiredSlots)
         val tabSlots = tab.slotRange(this)
         val bankCapacity = bankCapacity
-        val availableSlots = (min(bank.size, bankCapacity) - bank.lastOccupiedSlot()).coerceAtLeast(0)
-        val newInsertSlots = min(requiredInsertSlots, availableSlots)
         var insertedSlots = 0
         val transferQuery =
             player.invTransaction(from, bank) {
                 val fromInv = select(from)
                 val bankInv = select(bank)
-                if (newInsertSlots > 0) {
-                    rightShift {
-                        this.from = bankInv
-                        this.startSlot = tabSlots.last + 1
-                        this.shiftCount = newInsertSlots
-                    }
-                }
-                moveAll(
-                    from = fromInv,
-                    into = bankInv,
-                    uncert = true,
-                    untransform = true,
-                    intoStartSlot = tabSlots.first,
-                    intoCapacity = bankCapacity,
-                    keepSlots = keepSlots,
-                )
-                val insertedRange = tabSlots.last + 1 until tabSlots.last + 1 + newInsertSlots
-                insertedSlots = insertedRange.count { bankInv.image[it] != null }
-                val unusedSlots = newInsertSlots - insertedSlots
-                val nextTabStart = tabSlots.last + 1 + newInsertSlots
-                if (unusedSlots > 0 && nextTabStart < bank.size) {
-                    leftShift {
-                        this.from = bankInv
-                        this.startSlot = nextTabStart
-                        this.toSlot = nextTabStart - unusedSlots
-                    }
+                insertedSlots = insertInReservedSlots(bankInv, tabSlots.last + 1, reservedSlots) {
+                    moveAll(
+                        from = fromInv,
+                        into = bankInv,
+                        uncert = true,
+                        untransform = true,
+                        intoStartSlot = tabSlots.first,
+                        intoCapacity = bankCapacity,
+                        keepSlots = keepSlots,
+                    )
                 }
             }
         if (transferQuery.failure) {
@@ -542,6 +514,52 @@ constructor(
         if (insertedSlots > 0) {
             tab.increaseSize(this, insertedSlots)
         }
+    }
+
+    private fun ProtectedAccess.slotsToReserve(tab: BankTab, requiredSlots: Int): Int {
+        if (tab.isMainTab || requiredSlots == 0) return 0
+        val emptySlots = tab.slotRange(this).count { bank[it] == null }
+        val extraSlots = requiredSlots - emptySlots
+        if (extraSlots <= 0) return 0
+
+        for (other in BankTab.entries) {
+            if (other == tab) continue
+            val slots = other.slotRange(this)
+            compressTabObjs(other)
+            trimGapsAndReturnTrailingGaps(slots)
+        }
+
+        val available = (min(bank.size, bankCapacity) - bank.lastOccupiedSlot()).coerceAtLeast(0)
+        return min(extraSlots, available)
+    }
+
+    private inline fun Transaction<InvObj>.insertInReservedSlots(
+        bankInv: TransactionInventory<InvObj>,
+        tabEnd: Int,
+        reservedSlots: Int,
+        insert: () -> Unit,
+    ): Int {
+        if (reservedSlots == 0) {
+            insert()
+            return 0
+        }
+        rightShift {
+            from = bankInv
+            startSlot = tabEnd
+            shiftCount = reservedSlots
+        }
+        insert()
+        val nextTabStart = tabEnd + reservedSlots
+        val insertedSlots = (tabEnd until nextTabStart).count { bankInv.image[it] != null }
+        val unusedSlots = reservedSlots - insertedSlots
+        if (unusedSlots > 0 && nextTabStart < bankInv.image.size) {
+            leftShift {
+                from = bankInv
+                startSlot = nextTabStart
+                toSlot = nextTabStart - unusedSlots
+            }
+        }
+        return insertedSlots
     }
 
     private fun ProtectedAccess.dragTab(drag: IfModalDrag) {

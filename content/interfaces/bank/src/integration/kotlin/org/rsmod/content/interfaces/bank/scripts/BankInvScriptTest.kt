@@ -11,11 +11,13 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.rsmod.api.config.refs.params
 import org.rsmod.api.testing.GameTestState
 import org.rsmod.api.testing.factory.itemType
 import org.rsmod.content.interfaces.bank.BankTab
+import org.rsmod.content.interfaces.bank.bankCapacity
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.type.getOrNull
 import org.rsmod.game.type.placeholder
@@ -318,6 +320,153 @@ class BankInvScriptTest {
             assertEquals(InvObj(2, 99), player.inv[3])
             assertEquals(1, bank.occupiedSpace())
             assertEquals(5, player.inv.occupiedSpace())
+        }
+
+    @ParameterizedTest
+    @CsvSource("false,false", "true,false", "true,true")
+    fun `charged copies stay in the selected bank tab`(
+        customTab: Boolean,
+        bulk: Boolean,
+        state: GameTestState,
+    ) =
+        state.runBankTest {
+            val bank = openBank(player)
+            val charged = (1..3).map { InvObj("obj.tots_i_charged", vars = it) }
+            val marker = InvObj("obj.hammer")
+            val tab = if (customTab) BankTab.Tab1 else BankTab.Main
+            val start = if (customTab) 0 else 1
+            bank[start] = charged.first()
+            bank[1 - start] = marker
+            player.bankTabSize1 = 1
+            player.bankTabSizeMain = 1
+            player.selectedTab = tab
+            player.inv[0] = charged[1]
+            player.inv[1] = charged[2]
+
+            if (bulk) {
+                player.ifButton(ServerCacheManager.fromComponent("component.bankmain:depositinv"))
+            } else {
+                val side = ServerCacheManager.fromComponent("component.bankside:items")
+                player.ifButton(side, comsub = 0, op = SIDE_INV_DEPOSIT_ALL)
+            }
+            advance()
+
+            assertTrue(player.inv.isEmpty())
+            assertEquals(3, tab.occupiedSpace(player))
+            assertEquals(charged, bank.toList().subList(start, start + charged.size))
+            assertEquals(marker, bank[if (customTab) 3 else 0])
+            if (bulk) return@runBankTest
+
+            val items = ServerCacheManager.fromComponent("component.bankmain:items")
+            for (slot in (start + charged.lastIndex) downTo start) {
+                player.ifButton(items, comsub = slot, op = MAIN_INV_WITHDRAW_1)
+                advance()
+            }
+
+            assertEquals(charged.reversed(), player.inv.toList().filterNotNull())
+            assertEquals(listOf(marker), bank.toList().filterNotNull())
+            assertEquals(0, tab.occupiedSpace(player))
+        }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `charged deposits reuse a placeholder once and reserve the remainder`(
+        bulk: Boolean,
+        state: GameTestState,
+    ) =
+        state.runBankTest {
+            val bank = openBank(player)
+            val trident = itemType("obj.tots_i_charged")
+            val empty = InvObj(placeholder(trident))
+            val marker = InvObj("obj.hammer")
+            bank[0] = marker
+            bank[1] = empty
+            player.bankTabSize1 = 1
+            player.bankTabSizeMain = 1
+            player.bankCapacity = 3
+            player.selectedTab = BankTab.Tab1
+            val first = InvObj(trident, vars = 1)
+            val second = InvObj(trident, vars = 2)
+            player.inv[0] = first
+            player.inv[1] = second
+
+            if (bulk) {
+                player.ifButton(ServerCacheManager.fromComponent("component.bankmain:depositinv"))
+            } else {
+                val side = ServerCacheManager.fromComponent("component.bankside:items")
+                player.ifButton(side, comsub = 0, op = SIDE_INV_DEPOSIT_ALL)
+            }
+            advance()
+
+            assertTrue(player.inv.isEmpty())
+            assertEquals(listOf(marker, second, first), bank.toList().take(3))
+            assertEquals(2, player.bankTabSize1)
+            assertEquals(1, player.bankTabSizeMain)
+        }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `charged deposits preserve both inventories at the bank capacity limit`(
+        bulk: Boolean,
+        state: GameTestState,
+    ) =
+        state.runBankTest {
+            val bank = openBank(player)
+            val charged = (1..3).map { InvObj("obj.tots_i_charged", vars = it) }
+            val marker = InvObj("obj.hammer")
+            bank[0] = charged[0]
+            bank[1] = marker
+            player.bankTabSize1 = 1
+            player.bankTabSizeMain = 1
+            player.bankCapacity = 3
+            player.selectedTab = BankTab.Tab1
+            player.inv[0] = charged[1]
+            player.inv[1] = charged[2]
+
+            if (bulk) {
+                player.ifButton(ServerCacheManager.fromComponent("component.bankmain:depositinv"))
+            } else {
+                val side = ServerCacheManager.fromComponent("component.bankside:items")
+                player.ifButton(side, comsub = 0, op = SIDE_INV_DEPOSIT_ALL)
+            }
+            advance()
+
+            if (bulk) {
+                assertEquals(listOf(charged[0], charged[1], marker), bank.toList().filterNotNull())
+                assertEquals(listOf(charged[2]), player.inv.toList().filterNotNull())
+                assertEquals(2, player.bankTabSize1)
+            } else {
+                assertEquals(listOf(charged[0], marker), bank.toList().filterNotNull())
+                assertEquals(charged.drop(1), player.inv.toList().filterNotNull())
+                assertEquals(1, player.bankTabSize1)
+            }
+            assertEquals(1, player.bankTabSizeMain)
+        }
+
+    @Test
+    fun GameTestState.`charged deposit into Main does not wrap into a custom tab gap`() =
+        runBankTest {
+            val bank = openBank(player)
+            val first = InvObj("obj.tots_i_charged", vars = 1)
+            val second = InvObj("obj.tots_i_charged", vars = 2)
+            val hammer = InvObj("obj.hammer")
+            val chisel = InvObj("obj.chisel")
+            bank[0] = hammer
+            bank[2] = chisel
+            bank[3] = first
+            player.bankTabSize1 = 3
+            player.bankTabSizeMain = 1
+            player.bankCapacity = 4
+            player.inv[0] = second
+
+            val side = ServerCacheManager.fromComponent("component.bankside:items")
+            player.ifButton(side, comsub = 0, op = SIDE_INV_DEPOSIT_1)
+            advance()
+
+            assertEquals(second, player.inv[0])
+            assertEquals(listOf(hammer, null, chisel, first), bank.toList().take(4))
+            assertEquals(3, player.bankTabSize1)
+            assertEquals(1, player.bankTabSizeMain)
         }
 
     @ParameterizedTest

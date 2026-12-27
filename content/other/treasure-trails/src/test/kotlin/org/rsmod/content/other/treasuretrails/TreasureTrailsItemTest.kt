@@ -27,6 +27,7 @@ import org.rsmod.api.music.MusicRepository
 import org.rsmod.api.npc.interact.AiPlayerInteractions
 import org.rsmod.api.player.bonus.WornBonuses
 import org.rsmod.api.player.dialogue.align.TextAlignment
+import org.rsmod.api.player.events.interact.NpcEvents
 import org.rsmod.api.player.input.ResumePCountDialogInput
 import org.rsmod.api.player.input.ResumePauseButtonInput
 import org.rsmod.api.player.interact.NpcInteractions
@@ -52,6 +53,9 @@ import org.rsmod.content.other.treasuretrails.TrailFlow.advance
 import org.rsmod.content.other.treasuretrails.TrailFlow.openBox
 import org.rsmod.content.other.treasuretrails.TrailFlow.openScrollCase
 import org.rsmod.content.other.treasuretrails.TrailFlow.openVessel
+import org.rsmod.content.quest.manager.QuestRequirementMode
+import org.rsmod.content.quest.manager.QuestRequirementPolicy
+import org.rsmod.content.quest.manager.QuestRequirements
 import org.rsmod.coroutine.GameCoroutine
 import org.rsmod.events.EventBus
 import org.rsmod.game.MapClock
@@ -570,11 +574,7 @@ class TreasureTrailsItemTest {
             assertEquals(ClueWatson.Redeem.Given, f.access().redeem())
             assertEquals(ClueWatson.Redeem.Missing, f.access().redeem())
         }
-        val master = TrailTiers.tier(TrailTiers.MASTER)
-        val received =
-            f.player.inv.count(checkNotNull(master.clueObj).symbol()) +
-                f.player.inv.count(master.boxObj.symbol())
-        assertEquals(1, received)
+        assertEquals(1, f.masterRewardCount())
         assertTrue(tiers.none { ClueWatson.stored(f.player, it) })
     }
 
@@ -616,14 +616,15 @@ class TreasureTrailsItemTest {
     }
 
     @Test
-    fun `watson keeps the four clues while a master clue is held`() {
+    fun `watson redeems the stored clues after a held master clue is removed`() {
         val f = Fixture(MEDIUM)
         val master = TrailTiers.tier(TrailTiers.MASTER)
+        val masterClue = checkNotNull(master.clueObj).symbol()
         val tiers = ClueWatson.tiers()
         tiers.forEachIndexed { i, tier ->
             f.player.inv[i] = InvObj(TrailTiers.clueObjs(tier.difficulty).first().symbol(), 1)
         }
-        f.player.inv[10] = InvObj(checkNotNull(master.clueObj).symbol(), 1)
+        f.player.inv[10] = InvObj(masterClue, 1)
         f.player.inv[12] = InvObj(master.boxObj.symbol(), 5)
 
         with(ClueWatson) {
@@ -631,25 +632,45 @@ class TreasureTrailsItemTest {
             assertEquals(ClueWatson.Redeem.MasterHeld, f.access().redeem())
         }
         assertTrue(ClueWatson.complete(f.player))
-        assertEquals(1, f.player.inv.count(checkNotNull(master.clueObj).symbol()))
+        assertEquals(1, f.player.inv.count(masterClue))
         assertEquals(5, f.player.inv.count(master.boxObj.symbol()))
+
+        f.player.inv[10] = null
+        f.player.inv[12] = null
+        f.giveWatsonClues()
+        assertEquals(1, f.masterRewardCount())
+        assertTrue(tiers.none { ClueWatson.stored(f.player, it) })
     }
 
     @Test
-    fun `watson keeps the clues when there is no room for the master clue`() {
+    fun `watson redeems the stored clues after inventory space is freed`() {
         val f = Fixture(MEDIUM)
         val tiers = ClueWatson.tiers()
         tiers.forEachIndexed { i, tier ->
             f.player.inv[i] = InvObj(TrailTiers.clueObjs(tier.difficulty).first().symbol(), 1)
         }
 
-        with(ClueWatson) {
-            for (tier in tiers) assertTrue(f.access().give(tier))
-            for (slot in 0 until 28) f.player.inv[slot] = InvObj(FILLER, 1)
-            assertEquals(ClueWatson.Redeem.NoSpace, f.access().redeem())
+        with(ClueWatson) { for (tier in tiers) assertTrue(f.access().give(tier)) }
+        for (slot in 0 until 28) f.player.inv[slot] = InvObj(FILLER, 1)
+        VarPlayerIntMapSetter.set(f.player, TrailFlow.EMOTE_FIRST, 1)
+
+        val policy = QuestRequirements.activePolicy()
+        QuestRequirements.install(QuestRequirementPolicy(QuestRequirementMode.RespectProgress))
+        try {
+            with(ClueWatson) { assertEquals(ClueWatson.Redeem.NoSpace, f.access().redeem()) }
+            assertTrue(ClueWatson.complete(f.player))
+            assertEquals(28, f.player.inv.count(FILLER))
+            assertEquals(1, f.player.vars[TrailFlow.EMOTE_FIRST])
+
+            f.player.inv[0] = null
+            f.giveWatsonClues()
+            val master = TrailTiers.tier(TrailTiers.MASTER)
+            assertEquals(1, f.player.inv.count(checkNotNull(master.clueObj).symbol()))
+            assertEquals(27, f.player.inv.count(FILLER))
+            assertTrue(tiers.none { ClueWatson.stored(f.player, it) })
+        } finally {
+            QuestRequirements.install(policy)
         }
-        assertTrue(ClueWatson.complete(f.player))
-        assertEquals(28, f.player.inv.objs.count { it != null })
     }
 
     @Test
@@ -869,6 +890,20 @@ class TreasureTrailsItemTest {
             return Npc(target.row.npc, target.row.coord)
         }
 
+        fun masterRewardCount(): Int {
+            val master = TrailTiers.tier(TrailTiers.MASTER)
+            return player.inv.count(checkNotNull(master.clueObj).symbol()) +
+                player.inv.count(master.boxObj.symbol())
+        }
+
+        fun giveWatsonClues() {
+            with(WatsonScript()) {
+                ScriptContext(events, CheatCommandMap(), EngineQueueCache()).startup()
+            }
+            val npc = Npc("npc.trail_watson_post_talk", player.coords.translateZ(1))
+            run { assertTrue(events.publish(this, NpcEvents.Op1(npc))) }
+        }
+
         fun run(block: suspend ProtectedAccess.() -> Unit) {
             player.clearPendingAction(events)
             result = null
@@ -889,6 +924,11 @@ class TreasureTrailsItemTest {
                 if (coroutine.isAwaiting(ResumePCountDialogInput::class)) {
                     coroutine.resumeWith(ResumePCountDialogInput(countAnswer))
                 } else if (coroutine.isAwaiting(ResumePauseButtonInput::class)) {
+                    if (player.ui.containsModal("interface.chatmenu")) {
+                        coroutine.resumeWith(ResumePauseButtonInput("component.chatmenu:options", 1))
+                        result?.getOrThrow()
+                        return@repeat
+                    }
                     val parent =
                         listOf("objectbox", "chat_left", "chat_right", "messagebox").first {
                             player.ui.containsModal("interface.$it")

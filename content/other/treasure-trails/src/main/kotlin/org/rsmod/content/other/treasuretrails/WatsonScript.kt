@@ -53,7 +53,7 @@ class WatsonScript : PluginScript() {
 
     private suspend fun ProtectedAccess.giveClues(npc: Npc) {
         val given = ClueWatson.tiers().count { give(it) }
-        if (given == 0) {
+        if (given == 0 && !ClueWatson.complete(player)) {
             startDialogue(npc) {
                 chatNpc(
                     neutral,

@@ -59,8 +59,8 @@ object ClueWatson {
                 if (clues > 0) return Redeem.MasterHeld
                 checkNotNull(master.clueObj)
             }
-        if (!boxes) TrailFlow.resetTrail(player, master)
         if (invAdd(inv, reward.symbol(), 1).failure) return Redeem.NoSpace
+        if (!boxes) TrailFlow.resetTrail(player, master)
         tiers().forEach { VarPlayerIntMapSetter.set(player, varbit(it), 0) }
         return Redeem.Given
     }

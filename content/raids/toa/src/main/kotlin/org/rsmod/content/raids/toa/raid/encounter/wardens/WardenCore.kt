@@ -199,6 +199,10 @@ internal class WardenCore(private val room: WardensEncounter) {
     }
 
     private fun revive(warden: Npc, god: WardenGod, tile: CoordGrid, centre: CoordGrid) {
+        if (warden.hitpoints <= 0) {
+            room.wardenDefeated(warden)
+            return
+        }
         state = State.REVIVING
         realHp = warden.hitpoints
         core?.resetAnim()

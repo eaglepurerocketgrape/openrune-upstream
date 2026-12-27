@@ -92,7 +92,7 @@ private fun araxyteTable(
             },
     )
 
-private fun Player.onTaskFor(npc: Npc): Boolean =
+internal fun Player.onTaskFor(npc: Npc): Boolean =
     vars["varp.slayer_count"] > 0 &&
         SlayerTaskManager.isTaskNpc(npc, SlayerTaskCredit.taskKey(this))
 

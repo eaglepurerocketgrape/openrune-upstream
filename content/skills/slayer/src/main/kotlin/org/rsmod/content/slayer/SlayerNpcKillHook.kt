@@ -21,6 +21,9 @@ class SlayerNpcKillHook @Inject constructor(
     private val eventBus: EventBus,
 ) : NpcDeathKillHook {
 
+    // Loot must see the active assignment on the last kill.
+    override val priority: Int = -1
+
     override fun onKill(context: NpcDeathKillContext) {
         if (superiors.isSuperior(context.npc)) {
             superiors.onSuperiorDeath(context.npc)

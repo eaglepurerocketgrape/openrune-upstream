@@ -9,6 +9,7 @@ runecrafting_tiara=65515
 [gamevals.enum]
 essence_mine_teleporter_exits=63890
 runecrafting_extract_bonus=5182
+rcu_pouch_clientcode=64499
 
 [gamevals.dbrow]
 runecrafting_rune_sunfire=65173

@@ -173,14 +173,14 @@ public fun Player.invAddAll(
 ): TransactionResultList<InvObj> =
     invTransaction(inv, autoCommit) {
         val targetInv = select(inv)
-        var targetSlot = startSlot ?: 0
+        var targetSlot = startSlot
         for (obj in objs) {
             add(
                 inv = targetInv,
                 obj = obj.id,
                 count = obj.count,
                 vars = obj.vars,
-                slot = targetSlot++,
+                slot = if (targetSlot != null) targetSlot++ else null,
                 strict = strict,
                 cert = cert,
                 uncert = uncert,

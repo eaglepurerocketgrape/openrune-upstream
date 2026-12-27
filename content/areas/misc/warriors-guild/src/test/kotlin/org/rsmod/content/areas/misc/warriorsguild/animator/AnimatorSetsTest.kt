@@ -72,6 +72,18 @@ class AnimatorSetsTest {
     }
 
     @Test
+    fun `returning fills free slots around carried items`() {
+        val player = player()
+        player.inv[0] = InvObj("obj.bronze_dagger", 1)
+        player.lostArmour = BLACK
+        assertEquals(AnimatorSets.Return.Returned, AnimatorSets.returnHeld(player))
+        assertEquals(0, player.lostArmour)
+        assertEquals(3, player.armourCount())
+        assertEquals(InvObj("obj.bronze_dagger", 1), player.inv[0])
+        assertEquals(4, player.inv.occupiedSpace())
+    }
+
+    @Test
     fun `killing the armour releases only its own hold`() {
         val player = player()
         player.lostArmour = BLACK

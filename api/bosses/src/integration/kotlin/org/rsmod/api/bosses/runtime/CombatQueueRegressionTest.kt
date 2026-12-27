@@ -8,6 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.rsmod.api.bosses.spec.BossSpec
 import org.rsmod.api.bosses.spec.BossStats
+import org.rsmod.api.bosses.spec.Condition
 import org.rsmod.api.bosses.spec.DamageExpr
 import org.rsmod.api.bosses.spec.Effect
 import org.rsmod.api.bosses.spec.HitType as BossHitType
@@ -54,6 +55,62 @@ class CombatQueueRegressionTest {
             advance()
             assertEquals(6, target.hitpoints)
             assertEquals(before - 4, player.hitpoints)
+        }
+
+    @Test
+    fun GameTestState.`protect from magic does not block dragonfire rolls a second time`() =
+        runInjectedGameTest(BossDeps::class, null, PlayerHitScript::class) { deps ->
+            val boss = spawnBoss()
+            player.setBaseLevel("stat.hitpoints", 99)
+            player.setCurrentLevel("stat.hitpoints", 99)
+            player.setVarBit("varbit.prayer_protectfrommagic", 1)
+            player.setVarp("varp.option_nodef", 1)
+            deps.encounterRegistry.register(boss.type.id, listOf(SPEC), SPEC)
+            val encounter = deps.encounter(boss)
+            val interpreter = EffectInterpreter(boss, player, SPEC, encounter, deps)
+            val breath = Effect.Hit(damage = DamageExpr.Fixed(50), type = BossHitType.Dragonfire)
+            val projectile =
+                Effect.Projectile(
+                    "spotanim.vfx_rat_boss_proj_magic_01",
+                    config = ProjectileConfig.fixed(43, 31, 0, 120, 10),
+                    hit = breath.copy(type = BossHitType.DragonfireMetal),
+                )
+
+            fun assertDamage(attack: Effect, damage: Int) {
+                val before = player.hitpoints
+                interpreter.run(null, attack)
+                advance(ticks = 8)
+                assertEquals(before - damage, player.hitpoints)
+            }
+
+            random.next = 7
+            assertDamage(breath, 7)
+
+            random.next = 7
+            assertDamage(projectile, 7)
+
+            random.next = 7
+            assertDamage(
+                projectile.copy(
+                    hit = breath.copy(
+                        type = BossHitType.WyvernIce,
+                        penetration = 10,
+                        penetrationWhen = Condition.Always,
+                    ),
+                    resolveOnImpact = true,
+                ),
+                7,
+            )
+
+            assertDamage(breath.copy(type = BossHitType.Magic), 0)
+
+            val tileAttack = Effect.TileAoE({ _, target -> listOf(target.coords) }, damage = breath.damage, type = breath.type)
+            random.next = 7
+            assertDamage(tileAttack, 7)
+
+            player.setVarp("varp.dragonquest", 1)
+            player.setVarBit("varbit.super_antifire_potion", 1)
+            assertDamage(tileAttack, 0)
         }
 
     @Test

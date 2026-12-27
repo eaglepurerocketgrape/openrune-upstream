@@ -190,14 +190,15 @@ class XMarksTheSpotQuest @Inject constructor(private val objRepo: ObjRepository)
         startDialogue {
             objbox(
                 CASKET,
-                "You dig up an ancient casket. As you do, you hear a faint whispering, but you " +
-                    "can't make out the words...",
+                "You dig up an Ancient Casket. As you do, you hear a<br>" +
+                    "faint whispering. You can't make out what it says<br>though...",
             )
-            chatPlayer(confused, "Hmmmm... Must have been the wind.")
+            chatPlayer(confused, "Hmm... Must have been the wind.")
             chatPlayer(
-                neutral,
-                "Anyway, this must be the treasure Veos is after. I should take it to him. If I " +
-                    "remember right, his ship is docked at the northernmost pier in Port Sarim.",
+                happy,
+                "Anyway, this must be the treasure that Veos is after. I<br>" +
+                    "should take it to him. If I remember right, he's docked<br>" +
+                    "at the northernmost pier in Port Sarim.",
             )
         }
     }

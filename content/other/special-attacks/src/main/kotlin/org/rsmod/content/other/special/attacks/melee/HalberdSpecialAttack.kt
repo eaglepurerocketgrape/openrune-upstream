@@ -3,33 +3,38 @@ package org.rsmod.content.other.special.attacks.melee
 import jakarta.inject.Inject
 import org.rsmod.api.combat.commons.CombatAttack
 import org.rsmod.api.combat.commons.types.MeleeAttackType
+import org.rsmod.api.death.NpcAttackValidateHook
+import org.rsmod.api.death.NpcAttackValidateResult
 import org.rsmod.api.npc.isValidTarget
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.api.specials.SpecialAttackManager
 import org.rsmod.api.specials.SpecialAttackMap
 import org.rsmod.api.specials.SpecialAttackRepository
 import org.rsmod.api.specials.combat.MeleeSpecialAttack
 import org.rsmod.game.entity.Npc
-import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.PathingEntity
 import org.rsmod.game.entity.Player
 import org.rsmod.game.interact.InteractionOp
 import org.rsmod.game.map.CardinalDirection
 import org.rsmod.game.map.Direction
 import org.rsmod.game.map.translate
-import org.rsmod.map.CoordGrid
+import org.rsmod.map.zone.ZoneKey
 
 class HalberdSpecialAttack
 @Inject
-constructor(private val worldRepo: WorldRepository, private val npcList: NpcList) :
-    SpecialAttackMap {
+constructor(
+    private val worldRepo: WorldRepository,
+    private val npcRepo: NpcRepository,
+    private val attackValidateHooks: Set<NpcAttackValidateHook>,
+) : SpecialAttackMap {
     override fun SpecialAttackRepository.register(manager: SpecialAttackManager) {
-        val dragon = Sweep(manager, worldRepo, npcList, "red")
+        val dragon = Sweep(manager, worldRepo, npcRepo, attackValidateHooks, "red")
         registerMelee("obj.dragon_halberd", dragon)
         registerMelee("obj.bh_dragon_halberd_corrupted", dragon)
 
-        val crystal = Sweep(manager, worldRepo, npcList, "white")
+        val crystal = Sweep(manager, worldRepo, npcRepo, attackValidateHooks, "white")
         for (obj in CRYSTAL_HALBERDS) {
             registerMelee(obj, crystal)
         }
@@ -38,18 +43,20 @@ constructor(private val worldRepo: WorldRepository, private val npcList: NpcList
     private class Sweep(
         private val manager: SpecialAttackManager,
         private val worldRepo: WorldRepository,
-        private val npcList: NpcList,
+        private val npcRepo: NpcRepository,
+        private val attackValidateHooks: Set<NpcAttackValidateHook>,
         private val gfxColour: String,
     ) : MeleeSpecialAttack {
         override suspend fun ProtectedAccess.attack(
             target: Npc,
             attack: CombatAttack.Melee,
         ): Boolean {
-            val anchor = playSweep(target)
+            val direction = player.calculateCardinalDirection(target)
+            playSweep(target, direction)
             val totalDamage = hitTarget(target, attack)
             manager.giveCombatXp(this, target, attack, totalDamage)
             if (target.size == 1) {
-                hitNeighbours(target, anchor, attack)
+                hitNeighbours(target, direction, attack)
             }
             manager.continueCombat(this, target)
             return true
@@ -59,7 +66,7 @@ constructor(private val worldRepo: WorldRepository, private val npcList: NpcList
             target: Player,
             attack: CombatAttack.Melee,
         ): Boolean {
-            playSweep(target)
+            playSweep(target, player.calculateCardinalDirection(target))
             val totalDamage = hitTarget(target, attack)
             manager.giveCombatXp(this, target, attack, totalDamage)
             manager.continueCombat(this, target)
@@ -97,30 +104,20 @@ constructor(private val worldRepo: WorldRepository, private val npcList: NpcList
 
         private fun ProtectedAccess.hitNeighbours(
             target: Npc,
-            anchor: CoordGrid,
+            direction: CardinalDirection,
             attack: CombatAttack.Melee,
         ) {
             if (!mapMultiway()) {
                 return
             }
-            for (npc in npcList) {
-                if (npc === target || npc.size != 1 || !npc.isValidTarget()) {
-                    continue
-                }
-                if (!npc.visType.hasOp(InteractionOp.Op2.slot)) {
-                    continue
-                }
-                if (npc.coords.level != anchor.level || npc.coords.chebyshevDistance(anchor) > 1) {
-                    continue
-                }
+            for (npc in sweepSecondaryTargets(npcRepo, target, direction, attackValidateHooks)) {
                 val damage = roll(npc, attack, accuracy = 1.0)
                 manager.giveCombatXp(this, npc, attack, damage)
             }
         }
 
-        private fun ProtectedAccess.playSweep(target: PathingEntity): CoordGrid {
+        private fun ProtectedAccess.playSweep(target: PathingEntity, direction: CardinalDirection) {
             anim("seq.dragon_halberd_special_attack")
-            val direction = Direction.cardinalBetween(player.bounds(), target.bounds())
             val anchor =
                 if (target.size == 1) {
                     target.coords
@@ -134,13 +131,37 @@ constructor(private val worldRepo: WorldRepository, private val npcList: NpcList
                 coord = anchor,
                 height = 96,
             )
-            return anchor
         }
     }
 
     private companion object {
         val CRYSTAL_HALBERDS = listOf("obj.crystal_halberd", "obj.crystal_halberd_2500")
     }
+}
+
+private const val MAX_SECONDARY_TARGETS = 9
+
+internal fun ProtectedAccess.sweepSecondaryTargets(
+    npcRepo: NpcRepository,
+    target: Npc,
+    direction: CardinalDirection,
+    attackValidateHooks: Set<NpcAttackValidateHook>,
+): Sequence<Npc> {
+    val anchor = target.coords
+    val alongX = direction == CardinalDirection.North || direction == CardinalDirection.South
+    return npcRepo.findAll(ZoneKey.from(anchor), zoneRadius = 1)
+        .filter { npc ->
+            val coords = npc.coords
+            coords.level == anchor.level &&
+                coords.chebyshevDistance(anchor) <= 1 &&
+                if (alongX) coords.z == anchor.z else coords.x == anchor.x
+        }
+        .filter { it !== target && it.size == 1 && it.isValidTarget() }
+        .filter { npcVisType(it).hasOp(InteractionOp.Op2.slot) }
+        .filter { npc ->
+            attackValidateHooks.none { it.validate(player, npc) is NpcAttackValidateResult.Deny }
+        }
+        .take(MAX_SECONDARY_TARGETS)
 }
 
 private fun CardinalDirection.toDirection(): Direction =

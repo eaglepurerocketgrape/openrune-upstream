@@ -1,8 +1,6 @@
 package org.rsmod.content.slayer.items
 
 import dev.openrune.ServerCacheManager
-import dev.openrune.rscm.RSCM.asRSCM
-import dev.openrune.rscm.RSCMType
 import dev.openrune.util.Wearpos
 import net.rsprot.protocol.game.outgoing.misc.player.MessageGame
 import org.junit.jupiter.api.AfterAll
@@ -48,7 +46,7 @@ class SlayerBraceletChargesTest {
 
     @Test
     fun `slaughter bracelet starts full and crumbles only on its final proc`() {
-        val type = checkNotNull(ServerCacheManager.getNpc("npc.goblin".asRSCM(RSCMType.NPC)))
+        val type = checkNotNull(ServerCacheManager.getNpc("npc.goblin"))
         val npc = Npc(type, CoordGrid(3222, 3218, 0))
         verifyCharges(
             BraceletOfSlaughter.ITEM,
@@ -84,21 +82,23 @@ class SlayerBraceletChargesTest {
         assertEquals(0, charges.get(player))
         assertEquals(bracelet, player.worn[hands])
 
+        player.appearance.clearRebuildFlag()
         assertTrue(proc(player))
         assertEquals(29, charges.get(player))
         assertEquals(bracelet, player.worn[hands])
+        assertFalse(player.appearance.rebuild)
 
         charges.set(player, 1)
         assertTrue(proc(player))
         assertNull(player.worn[hands])
+        assertTrue(player.appearance.rebuild)
         assertEquals(30, charges.get(player))
         assertFalse(proc(player))
         assertEquals(inventoryBefore, player.inv.toList())
     }
 
     private fun inventory(name: String): Inventory {
-        val type = checkNotNull(ServerCacheManager.getInventory(name.asRSCM(RSCMType.INV)))
-        return Inventory(type, arrayOfNulls(type.size))
+                return Inventory(name)
     }
 
     private object AlwaysProc : GameRandom {

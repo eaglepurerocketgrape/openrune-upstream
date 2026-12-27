@@ -1,8 +1,6 @@
 package org.rsmod.api.bosses.runtime
 
 import dev.openrune.ServerCacheManager
-import dev.openrune.rscm.RSCM.asRSCM
-import dev.openrune.rscm.RSCMType
 import dev.openrune.types.ItemServerType
 import kotlin.math.max
 import kotlin.math.min
@@ -22,7 +20,7 @@ internal class HitRules(private val spec: BossSpec, private val deps: BossDeps) 
     private val reactions: List<Pair<HitReaction, List<ItemServerType>>> =
         spec.hitReactions.map { reaction ->
             reaction to reaction.withObj.map { name ->
-                ServerCacheManager.getItem(name.asRSCM(RSCMType.OBJ)) ?: error("Obj type not found: $name")
+                ServerCacheManager.getItem(name) ?: error("Obj type not found: $name")
             }
         }
 
@@ -50,6 +48,7 @@ internal class HitRules(private val spec: BossSpec, private val deps: BossDeps) 
                     val maxHit = playerMaxHit(attacker, event.npc, action.style)
                     hit.damage = floorDamage(hit.damage, maxHit, action.percent)
                 }
+                is IncomingAction.Lethal -> hit.damage = max(hit.damage, event.npc.hitpoints)
                 is IncomingAction.Run -> run(event.npc, attacker, encounter, action)
             }
         }
@@ -104,5 +103,6 @@ internal fun BossHitType.toEngine(): HitType =
         BossHitType.Dragonfire,
         BossHitType.DragonfireMetal,
         BossHitType.DragonfireElvarg,
+        BossHitType.DragonfireVorkath,
         BossHitType.WyvernIce -> HitType.Magic
     }

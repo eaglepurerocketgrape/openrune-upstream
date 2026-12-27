@@ -146,7 +146,8 @@ public object AccuracyOperations {
 
         val currHitpoints = player.hitpoints
         val maxHitpoints = player.baseHitpointsLvl
-        val missingPercent = (maxHitpoints - currHitpoints).toDouble() / maxHitpoints
+        val missingHitpoints = (maxHitpoints - currHitpoints).coerceAtLeast(0)
+        val missingPercent = missingHitpoints.toDouble() / maxHitpoints
 
         return 1.0 + missingPercent
     }

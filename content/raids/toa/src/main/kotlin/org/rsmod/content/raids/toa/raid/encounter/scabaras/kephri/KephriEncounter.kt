@@ -6,6 +6,7 @@ import org.rsmod.api.bosses.runtime.encounter
 import org.rsmod.api.bosses.runtime.runAbility
 import org.rsmod.api.bosses.runtime.suppressAttacks
 import org.rsmod.api.instances.InstanceSession
+import org.rsmod.api.npc.hit.NpcHitpointsFloorHook
 import org.rsmod.api.npc.stat.statHeal
 import org.rsmod.api.npc.vars.boolVarn
 import org.rsmod.api.player.midiSong
@@ -17,12 +18,13 @@ import org.rsmod.content.raids.toa.raid.encounter.ToaBossLoot
 import org.rsmod.content.raids.toa.raid.encounter.ToaCombatant
 import org.rsmod.content.raids.toa.raid.encounter.ToaDeath
 import org.rsmod.content.raids.toa.raid.encounter.ToaFight
+import org.rsmod.content.raids.toa.raid.encounter.ToaRooms
 import org.rsmod.content.raids.toa.raid.encounter.ToaStage
 import org.rsmod.content.raids.toa.raid.encounter.npcType
 import org.rsmod.content.raids.toa.raid.encounter.spotanim
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
-import org.rsmod.game.hit.HitBuilder
+import org.rsmod.game.hit.Hit
 import org.rsmod.game.hit.Hitmark
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocShape
@@ -158,14 +160,12 @@ class KephriEncounter(
         for (tile in tiles) deps.worldRepo.spotanimMap(spotanim(spot), tile)
     }
 
-    internal fun modifyKephriHit(boss: Npc, hit: HitBuilder) {
-        if (boss !== kephri || isStunned || isFinal) return
-        if (breakPending) {
-            hit.damage = 0
-        } else if (hit.damage >= boss.hitpoints) {
-            hit.damage = (boss.hitpoints - 1).coerceAtLeast(0)
-            breakPending = true
-        }
+    internal fun hitpointsFloor(boss: Npc, hit: Hit): Int {
+        if (stage != ToaStage.STARTED || boss !== kephri || isFinal) return 0
+        if (isStunned) return boss.hitpoints
+        // Capture the lethal hit before clamping makes it look like a miss at 1 HP.
+        breakPending = hit.damage > 0 && hit.damage >= boss.hitpoints
+        return 1
     }
 
     internal fun kephriHit(boss: Npc) {
@@ -174,13 +174,13 @@ class KephriEncounter(
             deps.worldRepo.soundArea(boss.kephriCentre, KephriSynths.DEFEND, radius = DEFEND_SOUND_RADIUS)
         }
         hpBar?.update()
-        if (!breakPending) return
+        val brokeShield = breakPending && boss.hitpoints <= 1 && !isStunned && !isFinal
         breakPending = false
-        breakShield(boss)
+        if (brokeShield) breakShield(boss)
     }
 
     internal fun kephriDeath(boss: Npc) {
-        if (boss === kephri) complete()
+        if (boss === kephri && isFinal) complete()
     }
 
     private fun breakShield(boss: Npc) {
@@ -306,6 +306,13 @@ class KephriEncounter(
         const val DEFENCE = "stat.defence"
         const val FULL_RESTORE = 100
         const val NOT_STARTED = "The fight isn't running."
+    }
+}
+
+internal class KephriHitpointsFloor : NpcHitpointsFloorHook {
+    override fun floor(npc: Npc, hit: Hit): Int {
+        if (npc.type.gameval != KephriNpcs.SHIELDED) return 0
+        return ToaRooms.of<KephriEncounter>(npc)?.hitpointsFloor(npc, hit) ?: 0
     }
 }
 

@@ -34,6 +34,7 @@ import org.rsmod.api.player.input.ResumePCountDialogInput
 import org.rsmod.api.player.input.ResumePauseButtonInput
 import org.rsmod.api.player.interact.NpcInteractions
 import org.rsmod.api.player.interact.WornInteractions
+import org.rsmod.api.player.interact.WornOp1Hooks
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessContextFactory
 import org.rsmod.api.player.protect.clearPendingAction
@@ -854,7 +855,7 @@ class TreasureTrailsItemTest {
                     getRandom = { random },
                     getAlignment = { TextAlignment() },
                     getNpcInteractions = { NpcInteractions(events) },
-                    getWornInteractions = { WornInteractions(events, WornUnequipOp(events), noPrices) },
+                    getWornInteractions = { WornInteractions(events, WornUnequipOp(events), noPrices, WornOp1Hooks()) },
                 )
 
         @OptIn(InternalApi::class)

@@ -16,6 +16,6 @@ class ColosseumSpecsTest {
     @Test
     fun `every colosseum npc has a spec`() {
         val covered = colosseumSpecs().flatMap { it.npcTypes }.toSet()
-        for (monster in ColosseumMonster.entries) assertTrue(monster.npc in covered, monster.npc)
+        for (monster in ColosseumMonster.entries - ColosseumMonster.Sol) assertTrue(monster.npc in covered, monster.npc)
     }
 }

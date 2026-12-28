@@ -1,5 +1,8 @@
 package org.rsmod.content.minigames.colosseum
 
+// UNVERIFIED: the offered set, titles and Glory bonuses (wiki description); the live game offers a larger list and
+// the interface identifies each by an id not decoded here
+// TODO: the remaining modifiers (Doom, Blasphemy, ...)
 internal enum class ColosseumModifier(val title: String, val label: String, val glory: Int) {
     Quartet("Quartet", "Quartet: an extra Fremennik warbander every wave.", 10),
     DynamicDuo("Dynamic Duo", "Dynamic Duo: Shockwave Colossi spawn in pairs.", 15),

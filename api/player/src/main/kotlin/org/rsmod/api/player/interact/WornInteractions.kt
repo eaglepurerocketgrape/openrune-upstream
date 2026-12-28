@@ -29,6 +29,7 @@ constructor(
     private val eventBus: EventBus,
     private val unequipOp: WornUnequipOp,
     private val marketPrices: MarketPrices,
+    private val op1Hooks: WornOp1Hooks,
 ) {
     private val logger = InlineLogger()
 
@@ -112,6 +113,9 @@ constructor(
         worn: Inventory,
         wornSlot: Int,
     ) {
+        if (op1Hooks.consume(player, wornSlot, obj)) {
+            return
+        }
         val typeScript = eventBus.suspend[WornObjEvents.Op1::class.java, type.id]
         if (typeScript != null) {
             typeScript(WornObjEvents.Op1(wornSlot, obj))

@@ -26,7 +26,7 @@ internal enum class ColosseumMonster(
 internal object ColosseumWaves {
     const val SOL_WAVE = 12
     const val FINAL_REGULAR_WAVE = 11
-    const val REINFORCEMENT_TICKS = 67
+    const val REINFORCEMENT_TICKS = 66
 
     private class Spec(
         val shaman: Int = 0,
@@ -38,6 +38,7 @@ internal object ColosseumWaves {
         val reinforcementShaman: Int = 0,
     )
 
+    // Waves 1-10 and 11's composition and timing follow the normal-world capture.
     private val TABLE =
         listOf(
             Spec(shaman = 1, jaguar = 1),
@@ -57,7 +58,7 @@ internal object ColosseumWaves {
         if (wave == SOL_WAVE) return listOf(ColosseumMonster.Sol)
         val spec = TABLE[wave - 1]
         val list = ArrayList<ColosseumMonster>(ColosseumMonster.warband)
-        if (quartet) list += ColosseumMonster.warband[wave % ColosseumMonster.warband.size]
+        if (quartet) list += ColosseumMonster.Archer
         repeat(spec.shaman) { list += ColosseumMonster.Shaman }
         repeat(spec.javelin) { list += ColosseumMonster.Javelin }
         repeat(spec.manticore) { list += ColosseumMonster.Manticore }

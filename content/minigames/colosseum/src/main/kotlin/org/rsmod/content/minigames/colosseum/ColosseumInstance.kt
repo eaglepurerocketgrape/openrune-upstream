@@ -33,16 +33,49 @@ internal constructor(registry: BossInstanceRegistry, private val runs: Colosseum
             enter()
             runs.start(player, session)
         }
-        onEnterObject { defaultInstanceEntry() }
+        onEnterObject { enterColosseum() }
         onExitObject { leave() }
         onInstanceEnded { runs.end(instanceId) }
         onInstancePlayerLeave { runs.end(instanceId) }
     }
 
+    private suspend fun ProtectedAccess.enterColosseum() {
+        if (!player.colosseumIntro) {
+            startDialogue {
+                minimus(
+                    happy,
+                    "Oi! Where d'you think you're going? Come and speak to me before you go wondering through there. You'll get yourself killed!",
+                )
+            }
+            return
+        }
+        if (!player.colosseumEntryWarning && manager.sessionForPlayer(player) == null) {
+            mesbox(
+                "You are about to enter the Fortis Colosseum. Within, you will face multiple waves of <col=b30000>deadly foes</col>. Dying at any point is <col=b30000>not considered a <col=b30000>safe death</col>. Apart from between waves, there is no exit within the Colosseum, but teleporting out is allowed."
+            )
+            val answer =
+                choice3(
+                    "Yes, I understand the risks.", 1,
+                    "Yes, and don't ask again.", 2,
+                    "No.", 3,
+                    title = "Are you sure you wish to enter the Fortis Colosseum?",
+                )
+            if (answer == 3) return
+            if (answer == 2) player.colosseumEntryWarning = true
+        }
+        // TODO: gate entry on Children of the Sun
+        defaultInstanceEntry()
+    }
+
     private suspend fun ProtectedAccess.leave() {
         val session = manager.sessionForPlayer(player) ?: return
         val run = runs.runFor(session)
-        if (run != null && run.cleared > 0) {
+        if (run != null && run.state == RunState.Fighting) {
+            // UNVERIFIED: refusal text (guess)
+            mes("You can't leave until the end of the wave.")
+            return
+        }
+        if (run != null && run.pool.isNotEmpty()) {
             val sure =
                 choice2(
                     "Yes, leave the Colosseum.", true,

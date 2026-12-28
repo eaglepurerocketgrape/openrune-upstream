@@ -6,32 +6,41 @@ internal object ColosseumRewards {
     const val FIRST_UNIQUE_WAVE = 4
     const val TONALZTICS_WAVE = 7
     const val SPLINTERS = "obj.sunfiresplinter"
-    const val SPLINTER_BASE = 50
-    const val SPLINTER_PER_WAVE = 35
-    const val SPLINTER_SPREAD = 50
-    const val UNIQUE_BASE_ODDS = 90
-    const val UNIQUE_ODDS_STEP = 7
-    const val UNIQUE_MIN_ODDS = 30
-    const val PET_ODDS = 200
     const val QUIVER = "obj.dizanas_quiver_uncharged"
     const val PET = "obj.solhereditpet"
 
-    private val armour = listOf("obj.sunfire_helm", "obj.sunfire_body", "obj.sunfire_legs")
+    // UNVERIFIED: splinter quantity per wave (wiki description)
+    private const val SPLINTER_BASE = 50
+    private const val SPLINTER_PER_WAVE = 35
+    private const val SPLINTER_SPREAD = 50
 
+    // UNVERIFIED: unique chance per wave, 1/90 at wave 4 improving to 1/30 (guess)
+    private const val UNIQUE_BASE_ODDS = 90
+    private const val UNIQUE_ODDS_STEP = 7
+    private const val UNIQUE_MIN_ODDS = 30
+
+    // UNVERIFIED: Smol Heredit chance on the Sol Heredit kill (wiki description)
+    private const val PET_ODDS = 200
+
+    private const val WAVE_BONUS = 100
+    private const val FINAL_WAVE = 12
+    private const val FINAL_WAVE_BONUS = 1000
+    private const val SPEED_BONUS_TICKS = 500
+
+    private val armour = listOf("obj.sunfire_helm", "obj.sunfire_body", "obj.sunfire_legs")
+    private const val ECHO_CRYSTAL = "obj.echo_crystal"
+    private const val TONALZTICS = "obj.tonalztics_of_ralos_uncharged"
+
+    // TODO: roll through the shared drop table system once it can take the run's random source
     fun forWave(wave: Int, roll: (Int) -> Int): List<Reward> {
         val rewards = ArrayList<Reward>()
         rewards += Reward(SPLINTERS, SPLINTER_BASE + SPLINTER_PER_WAVE * wave + roll(SPLINTER_SPREAD))
         if (wave < FIRST_UNIQUE_WAVE) return rewards
         val odds = (UNIQUE_BASE_ODDS - UNIQUE_ODDS_STEP * (wave - FIRST_UNIQUE_WAVE)).coerceAtLeast(UNIQUE_MIN_ODDS)
         if (roll(odds) != 0) return rewards
-        val pick = roll(16)
-        rewards +=
-            when {
-                pick < 9 -> Reward(armour[pick % armour.size], 1)
-                pick < 15 -> Reward("obj.echo_crystal", 1)
-                wave >= TONALZTICS_WAVE -> Reward("obj.tonalztics_of_ralos_uncharged", 1)
-                else -> Reward("obj.echo_crystal", 1)
-            }
+        // UNVERIFIED: unique pool weights, equal per item (guess)
+        val uniques = armour + ECHO_CRYSTAL + if (wave >= TONALZTICS_WAVE) listOf(TONALZTICS) else emptyList()
+        rewards += Reward(uniques[roll(uniques.size)], 1)
         return rewards
     }
 
@@ -41,12 +50,22 @@ internal object ColosseumRewards {
         return rewards
     }
 
-    fun glory(wave: Int, modifiers: Set<ColosseumModifier>): Int {
-        val base = GLORY_BASE + GLORY_PER_WAVE * (wave - 1)
-        val bonus = modifiers.sumOf { it.glory }
-        return base * (100 + bonus) / 100
+    /**
+     * Glory for one cleared wave, as summed by the client's reward summary: wave clear, speed,
+     * modifier choice and damage-free bonuses. [waveTicks] is the fight duration (0 if unknown) and
+     * [damageTaken] the damage taken in that wave.
+     */
+    fun glory(
+        wave: Int,
+        modifiers: Set<ColosseumModifier>,
+        waveTicks: Int = 0,
+        damageTaken: Int = 1,
+    ): Int {
+        val clear = WAVE_BONUS * wave + if (wave == FINAL_WAVE) FINAL_WAVE_BONUS else 0
+        val speed = if (waveTicks in 1 until SPEED_BONUS_TICKS) (SPEED_BONUS_TICKS - waveTicks) * wave else 0
+        // UNVERIFIED: per-modifier glory points (guess)
+        val modifier = modifiers.sumOf { it.glory }
+        val flawless = if (damageTaken <= 0) WAVE_BONUS * wave else 0
+        return clear + speed + modifier + flawless
     }
-
-    private const val GLORY_BASE = 100
-    private const val GLORY_PER_WAVE = 30
 }

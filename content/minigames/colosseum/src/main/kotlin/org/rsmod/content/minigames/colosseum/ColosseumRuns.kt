@@ -1,20 +1,21 @@
 package org.rsmod.content.minigames.colosseum
 
 import jakarta.inject.Inject
+import jakarta.inject.Provider
 import jakarta.inject.Singleton
 import java.util.IdentityHashMap
 import org.rsmod.api.bosses.runtime.BossDeps
 import org.rsmod.api.instances.InstanceId
 import org.rsmod.api.instances.InstanceManager
 import org.rsmod.api.instances.InstanceSession
-import org.rsmod.api.invtx.invAddOrDrop
 import org.rsmod.api.npc.access.StandardNpcAccess
 import org.rsmod.api.npc.apPlayer2
 import org.rsmod.api.npc.interact.AiPlayerInteractions
 import org.rsmod.api.npc.opPlayer2
 import org.rsmod.api.player.output.mes
+import org.rsmod.api.player.protect.ProtectedAccessLauncher
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.player.vars.intVarp
-import org.rsmod.api.repo.obj.ObjRepository
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.util.PathingEntityCommon
@@ -22,6 +23,8 @@ import org.rsmod.map.CoordGrid
 
 internal var Player.colosseumGlory by intVarp("varp.colosseum_glory")
 internal var Player.colosseumWavesCompleted by intVarp("varp.total_colosseum_waves_completed")
+// UNVERIFIED: unit of the stored best time is game ticks (guess)
+internal var Player.colosseumBestTime by intVarp("varp.colosseum_killtime")
 
 internal enum class RunState {
     Waiting,
@@ -33,7 +36,8 @@ internal class ColosseumRun(val player: Player, val session: InstanceSession) {
     var state = RunState.Waiting
     var cleared = 0
     var glory = 0
-    var reinforcementsPending = false
+    var startTick = -1
+    var waveStartTick = 0
     val modifiers: MutableSet<ColosseumModifier> = linkedSetOf()
     val pool: MutableList<ColosseumRewards.Reward> = ArrayList()
     val monsters: MutableSet<Npc> = java.util.Collections.newSetFromMap(IdentityHashMap())
@@ -47,8 +51,10 @@ internal class ColosseumRuns
 constructor(
     private val deps: BossDeps,
     private val instances: InstanceManager,
-    private val objRepo: ObjRepository,
+    private val launcher: ProtectedAccessLauncher,
     private val aiPlayerInteractions: AiPlayerInteractions,
+    private val sol: Provider<SolHeredit>,
+    private val chest: Provider<ColosseumRewardChest>,
 ) {
     private val runs = HashMap<InstanceId, ColosseumRun>()
     private val runByNpc = IdentityHashMap<Npc, ColosseumRun>()
@@ -57,7 +63,6 @@ constructor(
 
     fun start(player: Player, session: InstanceSession) {
         runs[session.id] = ColosseumRun(player, session)
-        player.mes("Speak to Minimus when you are ready to begin.")
     }
 
     fun end(id: InstanceId) {
@@ -73,39 +78,60 @@ constructor(
             ColosseumModifier.offers(run.modifiers) { deps.random.of(it) }
         }
 
+    /** Starts the next wave. A wave that has modifiers on offer needs one chosen. */
     fun beginWave(run: ColosseumRun, modifier: ColosseumModifier?) {
         if (run.state != RunState.Waiting) return
         if (modifier != null) run.modifiers += modifier
         run.state = RunState.Fighting
         val wave = run.nextWave
-        run.player.mes("<col=ef1020>Wave: $wave</col>")
+        if (run.startTick < 0) run.startTick = deps.mapClock.cycle
+        deps.worldQueues.add(WAVE_START_DELAY) { spawnWave(run, wave) }
+    }
+
+    private fun live(run: ColosseumRun, wave: Int): Boolean =
+        runs[run.session.id] === run && run.state == RunState.Fighting && run.nextWave == wave
+
+    private fun spawnWave(run: ColosseumRun, wave: Int) {
+        if (!live(run, wave)) return
+        run.waveStartTick = deps.mapClock.cycle
         if (wave == ColosseumWaves.SOL_WAVE) {
-            spawnAt(run, ColosseumMonster.Sol, ColosseumArena.SOL)
+            run.player.mes("<col=e00a19>Sol Heredit jumps down from his seat...</col>")
+            val npc = spawnAt(run, ColosseumMonster.Sol, ColosseumArena.SOL) ?: return
+            sol.get().start(run, npc)
             return
         }
+        run.player.mes("<col=e00a19>Wave: $wave</col>")
         val quartet = ColosseumModifier.Quartet in run.modifiers
         val duo = ColosseumModifier.DynamicDuo in run.modifiers
-        val main = ColosseumWaves.main(wave, quartet, duo)
-        for ((index, monster) in main.withIndex()) {
-            spawnAt(run, monster, ColosseumArena.spawnPoint(wave, index))
+        val free = ColosseumArena.SPAWN_POINTS.toMutableList()
+        val anchor = ColosseumArena.WARBAND_ANCHORS[deps.random.of(ColosseumArena.WARBAND_ANCHORS.size)]
+        var warband = 0
+        for (monster in ColosseumWaves.main(wave, quartet, duo)) {
+            val point =
+                if (monster in ColosseumMonster.warband || (monster == ColosseumMonster.Archer && quartet)) {
+                    ColosseumArena.warband(anchor, warband++)
+                } else {
+                    free.removeAt(deps.random.of(free.size))
+                }
+            spawnAt(run, monster, point)
         }
-        run.reinforcementsPending = ColosseumWaves.reinforcements(wave).isNotEmpty()
-        if (run.reinforcementsPending) {
+        if (ColosseumWaves.reinforcements(wave).isNotEmpty()) {
             deps.worldQueues.add(ColosseumWaves.REINFORCEMENT_TICKS) { spawnReinforcements(run, wave) }
         }
     }
 
     private fun spawnReinforcements(run: ColosseumRun, wave: Int) {
-        if (runs[run.session.id] !== run || run.state != RunState.Fighting || run.cleared + 1 != wave) return
-        run.reinforcementsPending = false
+        if (!live(run, wave)) return
+        val minimus = instances.resolveCoord(run.session, ColosseumArena.MINIMUS) ?: return
+        val at = run.player.coords
+        val from = ColosseumArena.MINIMUS.translate(at.x - minimus.x, at.z - minimus.z)
         for ((index, monster) in ColosseumWaves.reinforcements(wave).withIndex()) {
-            spawnAt(run, monster, ColosseumArena.gate(index))
+            spawnAt(run, monster, ColosseumArena.gate(from, index))
         }
-        run.player.mes("Reinforcements pour into the arena.")
     }
 
-    private fun spawnAt(run: ColosseumRun, monster: ColosseumMonster, point: CoordGrid) {
-        val coords = instances.resolveCoord(run.session, point) ?: return
+    private fun spawnAt(run: ColosseumRun, monster: ColosseumMonster, point: CoordGrid): Npc? {
+        val coords = instances.resolveCoord(run.session, point) ?: return null
         val type =
             if (monster == ColosseumMonster.Minotaur && ColosseumModifier.RedFlag in run.modifiers) {
                 ColosseumMonster.MinotaurRoute.npc
@@ -124,63 +150,79 @@ constructor(
         } else {
             npc.opPlayer2(run.player, aiPlayerInteractions)
         }
+        return npc
     }
 
     suspend fun onDeath(access: StandardNpcAccess, monster: ColosseumMonster) {
         val npc = access.npc
+        val run = runByNpc.remove(npc)
+        // The clear is decided at death, not after the animation, so a late callback cannot pay twice.
+        if (run != null && run.state == RunState.Fighting && run.monsters.remove(npc)) {
+            if (monster == ColosseumMonster.Sol) killCount(run, npc)
+            if (run.monsters.isEmpty()) waveCleared(run)
+        }
         access.noneMode()
         access.hideAllOps()
         access.anim(monster.deathSeq)
         access.delay(monster.deathTicks)
         deps.npcRepo.del(npc, Int.MAX_VALUE)
-        val run = runByNpc.remove(npc) ?: return
-        if (run.state != RunState.Fighting) return
-        if (!run.monsters.remove(npc)) return
-        if (run.monsters.isEmpty() && !run.reinforcementsPending) waveCleared(run)
+    }
+
+    private fun killCount(run: ColosseumRun, npc: Npc) {
+        val varp = npc.paramOrNull(BaseParams.killcount_varp) ?: return
+        val count = run.player.vars[varp] + 1
+        VarPlayerIntMapSetter.set(run.player, varp, count)
+        run.player.mes("Your Sol Heredit kill count is: <col=ff0000>$count</col>.")
     }
 
     private fun waveCleared(run: ColosseumRun) {
+        val player = run.player
         val wave = run.nextWave
+        val duration = deps.mapClock.cycle - run.waveStartTick
         run.cleared = wave
+        run.state = if (wave == ColosseumWaves.SOL_WAVE) RunState.Done else RunState.Waiting
         run.glory += ColosseumRewards.glory(wave, run.modifiers)
         run.pool += ColosseumRewards.forWave(wave) { deps.random.of(it) }
-        val player = run.player
-        if (wave == ColosseumWaves.SOL_WAVE) {
-            player.mes("<col=00ff00>Sol Heredit has fallen.</col>")
-            run.pool += ColosseumRewards.completion { deps.random.of(it) }
-            claim(run)
-            return
-        }
-        run.state = RunState.Waiting
-        player.mes("Wave $wave complete. Glory: ${run.glory}. Speak to Minimus.")
+        player.colosseumWavesCompleted += 1
+        player.mes("Wave $wave completed! Wave duration: <col=e00a19>${clock(duration)}</col>")
+        if (wave != ColosseumWaves.SOL_WAVE) return
+        run.pool += ColosseumRewards.completion { deps.random.of(it) }
+        val total = deps.mapClock.cycle - run.startTick
+        val best = player.colosseumBestTime
+        val record = best == 0 || total < best
+        if (record) player.colosseumBestTime = total
+        // UNVERIFIED: the message when the time is not a personal best (guess)
+        val note = if (record) " (new personal best)" else " (personal best: ${clock(best)})"
+        player.mes("Colosseum duration: <col=e00a19>${clock(total)}</col>$note")
+        claim(run)
     }
 
+    /** Ends the run and opens its reward chest, or just leaves when nothing was earned. */
     fun claim(run: ColosseumRun) {
-        if (run.state == RunState.Done) return
         val player = run.player
-        run.state = RunState.Done
-        payOut(run, player)
-        leave(run, player)
+        if (run.cleared == 0) {
+            forfeit(player, run)
+            leave(run, player)
+            return
+        }
+        commit(run)
+        launcher.launch(player) { chest.get().open(this, run) }
     }
 
     fun forfeit(player: Player, run: ColosseumRun) {
-        if (run.state == RunState.Done) return
-        run.state = RunState.Done
-        player.mes("You have fallen. Your unclaimed rewards are lost.")
+        if (runs[run.session.id] !== run) return
+        commit(run)
+        run.pool.clear()
         end(run.session.id)
     }
 
-    private fun payOut(run: ColosseumRun, player: Player) {
-        for (reward in run.pool) {
-            player.invAddOrDrop(objRepo, reward.obj, reward.count, coords = ColosseumArena.LOBBY)
-        }
-        player.colosseumWavesCompleted += run.cleared
-        if (run.glory > player.colosseumGlory) player.colosseumGlory = run.glory
-        if (run.cleared > 0) player.mes("Minimus hands over your rewards. Glory earned: ${run.glory}.")
+    // The best Glory is committed once, when the run ends.
+    private fun commit(run: ColosseumRun) {
+        if (run.glory > run.player.colosseumGlory) run.player.colosseumGlory = run.glory
+        run.glory = 0
     }
 
     private fun leave(run: ColosseumRun, player: Player) {
-        end(run.session.id)
         deps.worldQueues.add(1) {
             if (instances.sessionForPlayer(player)?.id != run.session.id) return@add
             val exit = instances.leave(player, run.session, deps.mapClock.cycle)
@@ -188,7 +230,13 @@ constructor(
         }
     }
 
+    private fun clock(ticks: Int): String {
+        val seconds = ticks * 3 / 5
+        return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+    }
+
     private companion object {
+        const val WAVE_START_DELAY = 6
         const val RANGED_ATTACK_RANGE = 12
 
         val RANGED_TYPES =

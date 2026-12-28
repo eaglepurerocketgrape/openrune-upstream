@@ -6,6 +6,8 @@ import dev.openrune.types.aconverted.SpotanimType
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.IdentityHashMap
+import kotlin.math.abs
+import kotlin.math.max
 import org.rsmod.api.bosses.runtime.BossDeps
 import org.rsmod.api.player.hit.modifier.NoopPlayerHitModifier
 import org.rsmod.api.player.hit.queueHit

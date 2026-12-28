@@ -5,6 +5,7 @@ import jakarta.inject.Provider
 import jakarta.inject.Singleton
 import java.util.IdentityHashMap
 import org.rsmod.api.bosses.runtime.BossDeps
+import org.rsmod.api.config.refs.BaseParams
 import org.rsmod.api.instances.InstanceId
 import org.rsmod.api.instances.InstanceManager
 import org.rsmod.api.instances.InstanceSession
@@ -23,6 +24,7 @@ import org.rsmod.map.CoordGrid
 
 internal var Player.colosseumGlory by intVarp("varp.colosseum_glory")
 internal var Player.colosseumWavesCompleted by intVarp("varp.total_colosseum_waves_completed")
+
 // UNVERIFIED: unit of the stored best time is game ticks (guess)
 internal var Player.colosseumBestTime by intVarp("varp.colosseum_killtime")
 

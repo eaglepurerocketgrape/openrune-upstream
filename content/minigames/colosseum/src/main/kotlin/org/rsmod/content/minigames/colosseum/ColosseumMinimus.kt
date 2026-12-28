@@ -1,5 +1,6 @@
 package org.rsmod.content.minigames.colosseum
 
+import dev.openrune.types.MesAnimType
 import jakarta.inject.Inject
 import org.rsmod.api.instances.InstanceManager
 import org.rsmod.api.player.dialogue.Dialogue

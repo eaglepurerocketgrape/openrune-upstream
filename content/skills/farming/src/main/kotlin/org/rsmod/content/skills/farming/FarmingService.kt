@@ -37,14 +37,20 @@ constructor(
     private val eventBus: EventBus,
     private val siteAccess: FarmingSiteAccess,
 ) {
-    private class Part(val patch: PatchDef, val varbit: String, val coord: CoordGrid)
+    private class Part(val patch: PatchDef, val loc: String, val varbit: String, val coord: CoordGrid)
 
     private val parts: Map<String, List<Part>> =
         FarmingPatches.all.flatMap { patch ->
             patch.locs.indices.mapNotNull { i ->
-                transmitVarbit(patch.locs[i])?.let { Part(patch, it, patch.coords[i]) }
+                val loc = patch.locs[i]
+                transmitVarbit(loc)?.let { Part(patch, loc, it, patch.coords[i]) }
             }
         }.groupBy(Part::varbit)
+
+    private val scarecrowArt = FarmingPatches.all.asSequence()
+        .filter { it.kind == PatchKind.FLOWER }
+        .flatMap { it.locs.asSequence() }
+        .associateWith { FarmingScarecrow.resolveArt(it) }
 
     fun refresh(player: Player, millis: Long = System.currentTimeMillis()) {
         grow(player, millis)
@@ -161,7 +167,7 @@ constructor(
             crop.kind != patch.kind ->
                 mes("You can only plant ${crop.name} ${if (sapling) "saplings" else "seeds"} in ${article(crop.kind.label)}.")
             !state.cleared -> mes("This patch needs weeding first.")
-            state.crop != null -> mes("There is already something growing in this patch.")
+            state.crop != null || state.scarecrow -> mes("There is already something growing in this patch.")
             player.farmingLvl < crop.level -> mes("You need a Farming level of ${crop.level} to plant ${crop.name}.")
             !inv.contains(tool) -> mes(if (sapling) "You need a spade to do that." else "You need a seed dibber to plant seeds.")
             inv.count(seed) < crop.seedsPerPlant ->
@@ -182,7 +188,7 @@ constructor(
             return
         }
         val current = state(player, patch)
-        if (!current.cleared || current.crop != null || !inv.contains(tool) ||
+        if (!current.cleared || current.crop != null || current.scarecrow || !inv.contains(tool) ||
             player.farmingLvl < crop.level || inv.count(seed) < crop.seedsPerPlant ||
             (sapling && (slot !in inv.indices || inv[slot]?.id != seed.asRSCM(RSCMType.OBJ)))
         ) {
@@ -487,10 +493,13 @@ constructor(
                     nearestDistance = distance
                 }
             }
-            val state = nearest?.let { stored(player, it.patch) }
-            VarPlayerIntMapSetter.set(player, varbit, state?.transmit(state.crop) ?: 0)
+            val value = nearest?.let { transmit(stored(player, it.patch), it.loc) } ?: 0
+            VarPlayerIntMapSetter.set(player, varbit, value)
         }
     }
+
+    internal fun transmit(state: PatchState, loc: String): Int =
+        if (state.scarecrow) scarecrowArt.getValue(loc)[state.weeds] else state.transmit(state.crop)
 
     private fun transmitVarbit(loc: String): String? {
         val type = ServerCacheManager.getObject(loc) ?: return null

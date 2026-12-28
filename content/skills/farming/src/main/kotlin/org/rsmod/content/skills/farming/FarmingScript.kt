@@ -24,6 +24,7 @@ class FarmingScript @Inject constructor(
     private val farming: FarmingService,
     private val compost: FarmingCompostService,
     private val treeChop: FarmingTreeChop,
+    private val scarecrow: FarmingScarecrow,
 ) : PluginScript() {
     override fun ScriptContext.startup() {
         for (patch in FarmingPatches.all) {
@@ -48,8 +49,12 @@ class FarmingScript @Inject constructor(
     private suspend fun ProtectedAccess.op(patch: PatchDef, loc: String, op: Int, bound: BoundLocInfo) {
         val state = farming.state(player, patch)
         val parent = ServerCacheManager.getObject(loc)
-        val shown = parent?.multiLoc?.getOrNull(state.transmit(state.crop))
+        val shown = parent?.transforms?.getOrNull(farming.transmit(state, loc))
         val action = shown?.let(ServerCacheManager::getObject)?.actions?.getOpOrNull(op - 1)?.lowercase()
+        if (action == "remove" && state.scarecrow) {
+            with(scarecrow) { remove(patch) }
+            return
+        }
         with(farming) {
             when {
                 action == "rake" -> rake(patch, bound)
@@ -70,6 +75,13 @@ class FarmingScript @Inject constructor(
         if (compost.handles(obj)) {
             with(compost) { apply(patch, obj, slot) }
             return
+        }
+        if (patch.kind == PatchKind.FLOWER) {
+            when {
+                obj == FarmingScarecrow.SCARECROW -> return with(scarecrow) { place(patch, slot) }
+                obj == SPADE && farming.state(player, patch).scarecrow ->
+                    return with(scarecrow) { remove(patch) }
+            }
         }
         with(farming) {
             when {

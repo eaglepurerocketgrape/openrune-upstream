@@ -56,4 +56,9 @@ class ColosseumWavesTest {
         assertEquals(2, offers.size)
         assertTrue(ColosseumModifier.Quartet !in offers)
     }
+
+    @Test
+    fun `modifier mask is one bit per struct id`() {
+        assertEquals(1 shl 6 or (1 shl 13), ColosseumModifier.mask(setOf(ColosseumModifier.Quartet, ColosseumModifier.RedFlag)))
+    }
 }

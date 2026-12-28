@@ -7,6 +7,7 @@ import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.script.onOpNpc1
+import org.rsmod.api.script.onOpNpc3
 import org.rsmod.game.entity.Player
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
@@ -22,10 +23,15 @@ internal suspend fun Dialogue.minimus(anim: MesAnimType, text: String) =
 
 class ColosseumMinimus
 @Inject
-internal constructor(private val instances: InstanceManager, private val runs: ColosseumRuns) :
-    PluginScript() {
+internal constructor(
+    private val instances: InstanceManager,
+    private val runs: ColosseumRuns,
+    private val chest: ColosseumRewardChest,
+    private val intermission: ColosseumIntermission,
+) : PluginScript() {
     override fun ScriptContext.startup() {
         onOpNpc1(MINIMUS_NPC) { talk() }
+        onOpNpc3(MINIMUS_NPC) { leave() }
         onOpNpc1(MINIMUS_OUTSIDE_NPC) { startDialogue { outside() } }
     }
 
@@ -70,64 +76,25 @@ internal constructor(private val instances: InstanceManager, private val runs: C
         val run = runs.runFor(session) ?: return
         when (run.state) {
             RunState.Fighting -> mes("Finish the wave first.")
-            RunState.Done -> Unit
-            RunState.Waiting -> intermission(run)
+            RunState.Done -> if (run.pool.isNotEmpty()) chest.open(this, run)
+            RunState.Waiting -> intermission.open(this, run)
         }
     }
 
-    private suspend fun ProtectedAccess.intermission(run: ColosseumRun) {
-        // TODO: the live flow is the native intermission interface (loot preview, modifier list and
-        // continue/claim buttons); this reproduces its rules with dialogue choices.
-        val start =
-            if (run.cleared == 0) {
-                choice2("Begin the first wave.", true, "Leave the arena.", false)
-            } else {
+    private suspend fun ProtectedAccess.leave() {
+        val session = instances.sessionForPlayer(player) ?: return
+        val run = runs.runFor(session) ?: return
+        if (run.state != RunState.Waiting) return
+        if (run.pool.isNotEmpty()) {
+            val sure =
                 choice2(
-                    "Fight wave ${run.nextWave}.", true,
-                    "Claim rewards and leave.", false,
-                    title = "Wave ${run.cleared} cleared.",
+                    "Yes, leave the Colosseum.", true,
+                    "No, stay.", false,
+                    title = "Really leave? Unclaimed rewards will be lost.",
                 )
-            }
-        if (!start) {
-            if (run.cleared > 0) {
-                val sure =
-                    choice2(
-                        "Yes, end the run.", true,
-                        "No, keep fighting.", false,
-                        title = "End the run and open the reward chest?",
-                    )
-                if (!sure) return
-            }
-            runs.claim(run)
-            return
+            // The run may have moved on while the choice was open.
+            if (!sure || run.state != RunState.Waiting) return
         }
-        val offers = runs.offers(run)
-        if (offers.isEmpty()) {
-            runs.beginWave(run, null)
-            return
-        }
-        val modifier = pickModifier(offers)
-        if (modifier == null) {
-            mes(CHOICE_REQUIRED)
-            return
-        }
-        runs.beginWave(run, modifier)
-    }
-
-    private suspend fun ProtectedAccess.pickModifier(offers: List<ColosseumModifier>): ColosseumModifier? {
-        val title = "Choose a modifier."
-        val none = "Continue without choosing."
-        return when (offers.size) {
-            1 -> choice2(offers[0].title, offers[0], none, null, title = title)
-            2 -> choice3(offers[0].title, offers[0], offers[1].title, offers[1], none, null, title = title)
-            else ->
-                choice4(
-                    offers[0].title, offers[0],
-                    offers[1].title, offers[1],
-                    offers[2].title, offers[2],
-                    none, null,
-                    title = title,
-                )
-        }
+        runs.abandon(run)
     }
 }

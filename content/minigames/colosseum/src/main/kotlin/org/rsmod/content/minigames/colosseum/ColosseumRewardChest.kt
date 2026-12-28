@@ -89,8 +89,11 @@ constructor(private val prices: MarketPrices, private val pets: PetRewards) : Pl
         sync(access, run, chest)
         access.invTransmit(chest)
         access.ifOpenMainModal(INTERFACE)
-        // TODO: second argument is the client's modifier bitmask; it needs the intermission mapping
-        access.runClientScript(INIT_SCRIPT.asRSCM(RSCMType.CLIENTSCRIPT), run.cleared, 0)
+        access.runClientScript(
+            INIT_SCRIPT.asRSCM(RSCMType.CLIENTSCRIPT),
+            run.cleared,
+            ColosseumModifier.mask(run.modifiers),
+        )
         refreshValue(access, chest)
         access.ifSetEvents(ITEMS, 0..30, IfEvent.Op1, IfEvent.Op2, IfEvent.Op3, IfEvent.Op4, IfEvent.Op5)
     }

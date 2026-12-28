@@ -3,6 +3,10 @@ npc = "npc.colosseum_duelist_flavour"
 coords = "0_28_148_33_57"
 
 [[spawn]]
+npc = "npc.colosseum_master_outside"
+coords = "0_28_148_13_36"
+
+[[spawn]]
 npc = "npc.colosseum_glory"
 coords = "0_28_148_11_40"
 

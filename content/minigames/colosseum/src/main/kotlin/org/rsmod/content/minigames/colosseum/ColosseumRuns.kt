@@ -25,6 +25,12 @@ import org.rsmod.map.CoordGrid
 internal var Player.colosseumGlory by intVarp("varp.colosseum_glory")
 internal var Player.colosseumWavesCompleted by intVarp("varp.total_colosseum_waves_completed")
 
+// Read by the intermission interface's glory and time summaries.
+internal var Player.colosseumCurrentGlory by intVarp("varp.colosseum_current_glory")
+internal var Player.colosseumLastWaveDuration by intVarp("varp.colosseum_last_wave_duration")
+internal var Player.colosseumTotalDuration by intVarp("varp.colosseum_total_duration")
+internal var Player.colosseumLastModifierGlory by intVarp("varp.colosseum_last_modifier_glory")
+
 // UNVERIFIED: unit of the stored best time is game ticks (guess)
 internal var Player.colosseumBestTime by intVarp("varp.colosseum_killtime")
 
@@ -42,6 +48,11 @@ internal class ColosseumRun(val player: Player, val session: InstanceSession) {
     var waveStartTick = 0
     val modifiers: MutableSet<ColosseumModifier> = linkedSetOf()
     val pool: MutableList<ColosseumRewards.Reward> = ArrayList()
+
+    /** The next wave's offered modifiers and reward, rolled once when first shown and kept until used. */
+    var offered: List<ColosseumModifier>? = null
+    var preview: List<ColosseumRewards.Reward>? = null
+    var previous: List<ColosseumRewards.Reward> = emptyList()
     val monsters: MutableSet<Npc> = java.util.Collections.newSetFromMap(IdentityHashMap())
 
     val nextWave: Int get() = cleared + 1
@@ -64,6 +75,8 @@ constructor(
     fun runFor(session: InstanceSession): ColosseumRun? = runs[session.id]
 
     fun start(player: Player, session: InstanceSession) {
+        // A run lost to a server stop leaves the flag set, which would skip the next first open.
+        player.colosseumLootOpened = false
         runs[session.id] = ColosseumRun(player, session)
     }
 
@@ -71,19 +84,30 @@ constructor(
         val run = runs.remove(id) ?: return
         run.state = RunState.Done
         run.monsters.forEach { runByNpc.remove(it) }
+        chest.get().reset(run.player, run)
     }
 
     fun offers(run: ColosseumRun): List<ColosseumModifier> =
-        if (run.nextWave > ColosseumWaves.FINAL_REGULAR_WAVE) {
-            emptyList()
-        } else {
-            ColosseumModifier.offers(run.modifiers) { deps.random.of(it) }
-        }
+        run.offered
+            ?: (if (run.nextWave > ColosseumWaves.FINAL_REGULAR_WAVE) {
+                    emptyList()
+                } else {
+                    ColosseumModifier.offers(run.modifiers) { deps.random.of(it) }
+                })
+                .also { run.offered = it }
+
+    fun preview(run: ColosseumRun): List<ColosseumRewards.Reward> =
+        run.preview
+            ?: ColosseumRewards.forWave(run.nextWave) { deps.random.of(it) }.also { run.preview = it }
 
     /** Starts the next wave. A wave that has modifiers on offer needs one chosen. */
     fun beginWave(run: ColosseumRun, modifier: ColosseumModifier?) {
         if (run.state != RunState.Waiting) return
-        if (modifier != null) run.modifiers += modifier
+        run.offered = null
+        if (modifier != null) {
+            run.modifiers += modifier
+            run.player.colosseumLastModifierGlory = modifier.glory
+        }
         run.state = RunState.Fighting
         val wave = run.nextWave
         if (run.startTick < 0) run.startTick = deps.mapClock.cycle
@@ -184,8 +208,14 @@ constructor(
         run.cleared = wave
         run.state = if (wave == ColosseumWaves.SOL_WAVE) RunState.Done else RunState.Waiting
         run.glory += ColosseumRewards.glory(wave, run.modifiers)
-        run.pool += ColosseumRewards.forWave(wave) { deps.random.of(it) }
+        val reward = preview(run)
+        run.pool += reward
+        run.previous = reward
+        run.preview = null
         player.colosseumWavesCompleted += 1
+        player.colosseumCurrentGlory = run.glory
+        player.colosseumLastWaveDuration = duration
+        player.colosseumTotalDuration = deps.mapClock.cycle - run.startTick
         player.mes("Wave $wave completed! Wave duration: <col=e00a19>${clock(duration)}</col>")
         if (wave != ColosseumWaves.SOL_WAVE) return
         run.pool += ColosseumRewards.completion { deps.random.of(it) }
@@ -207,8 +237,19 @@ constructor(
             leave(run, player)
             return
         }
+        run.state = RunState.Done
         commit(run)
-        launcher.launch(player) { chest.get().open(this, run) }
+        if (!launcher.launch(player) { chest.get().open(this, run) }) {
+            // UNVERIFIED: reminder text when the chest cannot open at once (guess)
+            player.mes("Speak to Minimus to collect your rewards.")
+        }
+    }
+
+    /** Gives up the run from the intermission: loot is lost and the player leaves the arena. */
+    fun abandon(run: ColosseumRun) {
+        if (runs[run.session.id] !== run) return
+        forfeit(run.player, run)
+        leave(run, run.player)
     }
 
     fun forfeit(player: Player, run: ColosseumRun) {

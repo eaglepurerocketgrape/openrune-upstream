@@ -31,14 +31,18 @@ class BoatRouteScript : PluginScript() {
         for ((key, routes) in byTarget) {
             val (target, op) = key
             if (target.startsWith("npc.")) {
-                onNpcOp(target, op) { sail(routes) }
+                val barnaby = target in BARNABY_TARGETS
+                onNpcOp(target, op) { sail(routes, barnaby) }
             } else {
                 onLocOp(target, op) { sail(routes) }
             }
         }
     }
 
-    private suspend fun ProtectedAccess.sail(routes: List<TeleportRouteRow>) {
+    private suspend fun ProtectedAccess.sail(
+        routes: List<TeleportRouteRow>,
+        barnaby: Boolean = false,
+    ) {
         val here = routes.filter { it.origin.chebyshevDistance(coords) <= NEARBY }
         if (here.isEmpty()) {
             mes("Nothing sails from here.")
@@ -66,8 +70,15 @@ class BoatRouteScript : PluginScript() {
             if (!invDel(inv, "obj.coins", fare, ignoreVirtualStorage = true).success) {
                 return
             }
+            // Barnaby's payment message must reach the client before the tracking varp.
+            if (barnaby) {
+                // UNVERIFIED: payment wording at the discounted fare (wiki description)
+                mes("You pay Captain Barnaby $fare coins.")
+            }
             vars["varp.tracking_coins_lost"] += fare
-            mes("You pay the boarding charge of $fare coins.")
+            if (!barnaby) {
+                mes("You pay the boarding charge of $fare coins.")
+            }
         }
         ride(route.destination(), DEPART_MESSAGE)
     }
@@ -129,5 +140,11 @@ class BoatRouteScript : PluginScript() {
         private const val MENU_TITLE = "Where would you like to go?"
         private const val CANCEL = "Cancel"
         private const val DEPART_MESSAGE = "You set off across the water."
+        private val BARNABY_TARGETS =
+            setOf(
+                "npc.captain_barnaby_ardougne_model",
+                "npc.captain_barnaby_karamja",
+                "npc.captain_barnaby_rimmington",
+            )
     }
 }

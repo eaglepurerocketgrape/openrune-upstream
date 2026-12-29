@@ -7603,7 +7603,9 @@ respawnRate = 90
 "param.attack_anim"="seq.dog_update_small_dog_attack"
 "param.attack_sound"="synth.dog_attack"
 "param.defend_anim"="seq.dog_update_jackal_defend"
+"param.defend_sound"="synth.dog_hit"
 "param.death_anim"="seq.dog_update_hellhound_godwars_death"
+"param.death_sound"="synth.dog_death"
 "param.npc_attack_type"="category.attacktype_stab"
 
 [[npc]]
@@ -7617,7 +7619,9 @@ respawnRate = 16
 "param.attack_anim"="seq.dog_update_small_dog_attack"
 "param.attack_sound"="synth.dog_attack"
 "param.defend_anim"="seq.dog_update_jackal_defend"
+"param.defend_sound"="synth.dog_hit"
 "param.death_anim"="seq.dog_update_hellhound_godwars_death"
+"param.death_sound"="synth.dog_death"
 "param.npc_attack_type"="category.attacktype_stab"
 
 [[npc]]
@@ -10638,7 +10642,9 @@ respawnRate = 30
 "param.attack_sound"="synth.moss_giant_attack"
 "param.attackrate"=6
 "param.defend_anim"="seq.giant_update_moss_defend"
+"param.defend_sound"="synth.giant_hit"
 "param.death_anim"="seq.giant_update_moss_death"
+"param.death_sound"="synth.giant_death"
 
 [[npc]]
 id = "npc.mossgiant2"
@@ -10651,7 +10657,9 @@ respawnRate = 30
 "param.attack_sound"="synth.moss_giant_attack"
 "param.attackrate"=6
 "param.defend_anim"="seq.giant_update_moss_defend"
+"param.defend_sound"="synth.giant_hit"
 "param.death_anim"="seq.giant_update_moss_death"
+"param.death_sound"="synth.giant_death"
 
 [[npc]]
 id = "npc.mossgiant3"
@@ -10664,7 +10672,9 @@ respawnRate = 30
 "param.attack_sound"="synth.moss_giant_attack"
 "param.attackrate"=6
 "param.defend_anim"="seq.giant_update_moss_defend"
+"param.defend_sound"="synth.giant_hit"
 "param.death_anim"="seq.giant_update_moss_death"
+"param.death_sound"="synth.giant_death"
 
 [[npc]]
 id = "npc.mossgiant4"
@@ -10677,7 +10687,9 @@ respawnRate = 30
 "param.attack_sound"="synth.moss_giant_attack"
 "param.attackrate"=6
 "param.defend_anim"="seq.giant_update_moss_defend"
+"param.defend_sound"="synth.giant_hit"
 "param.death_anim"="seq.giant_update_moss_death"
+"param.death_sound"="synth.giant_death"
 
 [[npc]]
 id = "npc.jogre"
@@ -15211,7 +15223,9 @@ inherit = "npc.kourend_hellhound"
 "param.attack_anim"="seq.dog_update_small_dog_attack"
 "param.attack_sound"="synth.dog_attack"
 "param.defend_anim"="seq.dog_update_jackal_defend"
+"param.defend_sound"="synth.dog_hit"
 "param.death_anim"="seq.dog_update_hellhound_godwars_death"
+"param.death_sound"="synth.dog_death"
 "param.npc_attack_type"="category.attacktype_stab"
 
 [[npc]]
@@ -15282,7 +15296,9 @@ respawnRate = 30
 "param.attack_sound"="synth.moss_giant_attack"
 "param.attackrate"=6
 "param.defend_anim"="seq.giant_update_moss_defend"
+"param.defend_sound"="synth.giant_hit"
 "param.death_anim"="seq.giant_update_moss_death"
+"param.death_sound"="synth.giant_death"
 
 [[npc]]
 id = "npc.kourend_ghost1"

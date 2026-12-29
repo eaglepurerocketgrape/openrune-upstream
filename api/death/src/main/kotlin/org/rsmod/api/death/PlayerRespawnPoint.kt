@@ -32,6 +32,6 @@ constructor(respawnHooks: Set<PlayerRespawnHook>) {
     }
 
     public companion object {
-        public val DEFAULT: CoordGrid = CoordGrid(0, 50, 50, 21, 18)
+        public val DEFAULT: CoordGrid = CoordGrid(0, 50, 50, 21, 19)
     }
 }

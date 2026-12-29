@@ -13,6 +13,7 @@ import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.rsmod.api.death.PlayerRespawnHook
+import org.rsmod.api.death.PlayerRespawnPoint
 import org.rsmod.api.death.plugin.DeathDropHooksModule
 import org.rsmod.api.death.plugin.PlayerDeathScript
 import org.rsmod.api.music.MusicRepository
@@ -117,6 +118,6 @@ class KrystiliaRespawnTest {
         const val EDGEVILLE_UNLOCKED = "varbit.slayer_krystilia_edgeville_spawn_unlocked"
 
         val EDGEVILLE = CoordGrid(3094, 3470)
-        val LUMBRIDGE = CoordGrid(3221, 3218)
+        val LUMBRIDGE = PlayerRespawnPoint.DEFAULT
     }
 }

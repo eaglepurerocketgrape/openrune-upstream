@@ -25,6 +25,10 @@ object ThievingTable {
     const val COL_OP = 18
     const val COL_POCKET_NAME = 19
     const val COL_ROGUE_BONUS_COINS = 20
+    const val COL_ANNOUNCE_LOOT = 21
+    const val COL_ATTACK_ON_CATCH = 22
+    const val COL_RESET_ANIM_ON_CATCH = 23
+    const val COL_ATTACK_ON_CATCH_CATEGORIES = 24
 
     const val COL_STALL_LOC = 0
     const val COL_STALL_EMPTY_LOC = 1
@@ -71,6 +75,14 @@ object ThievingTable {
             column("op", COL_OP, VarType.INT)
             column("pocket_name", COL_POCKET_NAME, VarType.STRING)
             column("rogue_bonus_coins", COL_ROGUE_BONUS_COINS, VarType.INT)
+            column("announce_loot", COL_ANNOUNCE_LOOT, VarType.BOOLEAN)
+            column("attack_on_catch", COL_ATTACK_ON_CATCH, VarType.BOOLEAN)
+            column("reset_anim_on_catch", COL_RESET_ANIM_ON_CATCH, VarType.BOOLEAN)
+            column(
+                "attack_on_catch_categories",
+                COL_ATTACK_ON_CATCH_CATEGORIES,
+                VarType.CATEGORY,
+            )
 
             fun target(
                 row: String,
@@ -93,6 +105,10 @@ object ThievingTable {
                 op: Int = DEFAULT_OP,
                 pocketName: String? = null,
                 rogueBonusCoins: Int? = null,
+                announceLoot: Boolean = false,
+                attackOnCatch: Boolean = false,
+                resetAnimOnCatch: Boolean = false,
+                attackOnCatchCategories: List<String> = emptyList(),
             ) =
                 row(row) {
                     column(COL_LOOT_TABLE, lootTable)
@@ -120,6 +136,15 @@ object ThievingTable {
                     column(COL_OP, op)
                     if (pocketName != null) column(COL_POCKET_NAME, pocketName)
                     if (rogueBonusCoins != null) column(COL_ROGUE_BONUS_COINS, rogueBonusCoins)
+                    column(COL_ANNOUNCE_LOOT, announceLoot)
+                    column(COL_ATTACK_ON_CATCH, attackOnCatch)
+                    column(COL_RESET_ANIM_ON_CATCH, resetAnimOnCatch)
+                    if (attackOnCatchCategories.isNotEmpty()) {
+                        columnRSCM(
+                            COL_ATTACK_ON_CATCH_CATEGORIES,
+                            *attackOnCatchCategories.toTypedArray(),
+                        )
+                    }
                 }
 
             target(
@@ -156,6 +181,7 @@ object ThievingTable {
                 pouch = "obj.pickpocket_coin_pouch_citizen",
                 pouchCoins = 3..3,
                 lowercaseName = true,
+                attackOnCatchCategories = listOf("category.man", "category.woman"),
             )
             target(
                 "dbrow.thieving_pickpocket_farmer",
@@ -308,6 +334,8 @@ object ThievingTable {
                         "category.kastori_master_farmer",
                     ),
                 caughtShout = "Cor blimey mate, what are ye doing in me pockets?",
+                announceLoot = true,
+                resetAnimOnCatch = true,
             )
             target(
                 "dbrow.thieving_pickpocket_guard",
@@ -329,6 +357,7 @@ object ThievingTable {
                 pouch = "obj.pickpocket_coin_pouch_guard",
                 pouchCoins = 30..30,
                 lowercaseName = true,
+                attackOnCatch = true,
             )
             target(
                 "dbrow.thieving_pickpocket_fremennik_citizen",
@@ -577,6 +606,7 @@ object ThievingTable {
                 pouchCoins = 85..85,
                 lowercaseName = true,
                 op = 1,
+                attackOnCatch = true,
             )
             target(
                 "dbrow.thieving_pickpocket_pollnivneach_bandit",
@@ -660,7 +690,7 @@ object ThievingTable {
                 emptyLoc = "loc.rag_market_stall_empty",
                 owners = listOf("npc.rag_wine_merchant"),
                 guards = DRAYNOR_MARKET_GUARDS,
-                attemptMessage = "You attempt to steal something from the wine merchant's stall.",
+                attemptMessage = "You attempt to steal some wine from the wine merchant's stall.",
             )
             stall(
                 "dbrow.thieving_stall_ardougne_baker",

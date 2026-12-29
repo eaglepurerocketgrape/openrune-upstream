@@ -93,7 +93,7 @@ constructor(
                     npc.recordDamage(source, hit.damage)
                 }
                 for (contributor in damageContributors) {
-                    contributor.onPlayerDamageNpc(npc, source, hit.damage)
+                    contributor.onPlayerDamageNpc(npc, source, hit.damage, hit.directAttack)
                 }
             }
         }

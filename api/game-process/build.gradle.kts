@@ -39,6 +39,7 @@ dependencies {
     implementation(projects.engine.routefinder)
 
     testImplementation(projects.api.areaChecker)
+    testImplementation(projects.api.combat.combatCommons)
     testImplementation(projects.api.market)
     testImplementation(projects.engine.coroutine)
 }

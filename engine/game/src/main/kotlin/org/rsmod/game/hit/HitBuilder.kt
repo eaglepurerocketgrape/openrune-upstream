@@ -32,6 +32,8 @@ public class HitBuilder(
 
     public var origin: HitOrigin? = null
 
+    public var directAttack: Boolean = false
+
     public fun isRighthandObj(type: ItemServerType): Boolean = type.id == righthandType
 
     public fun isSecondaryObj(type: ItemServerType): Boolean = type.id == secondaryType
@@ -51,6 +53,7 @@ public class HitBuilder(
             righthandObj = righthandType,
             secondaryObj = secondaryType,
             origin = origin,
+            directAttack = directAttack,
         )
     }
 

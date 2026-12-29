@@ -2199,6 +2199,10 @@ public class ProtectedAccess(
         player.ifMesbox(pgText, pauseText = "", lineHeight, context.eventBus)
     }
 
+    public fun mesboxBlank() {
+        player.ifMesbox(text = "", pauseText = "", lineHeight = 0, context.eventBus)
+    }
+
     /**
      * @throws ProtectedAccessLostException if the player could not retain protected access after
      *   the coroutine suspension.
@@ -2213,11 +2217,12 @@ public class ProtectedAccess(
      *   the coroutine suspension.
      * @see [resumePauseButtonWithProtectedAccess]
      */
-    public suspend fun objbox(obj: String, zoom: Int, text: String) {
+    public suspend fun objbox(obj: String, zoom: Int, text: String, afterLog: () -> Unit = {}) {
         val alignment = context.alignment
         val pages = alignment.generateChatPageList(text)
-        for (page in pages) {
-            objboxPage(obj, zoom, page.text, constants.cm_pausebutton, context.eventBus)
+        for ((index, page) in pages.withIndex()) {
+            val logged = if (index == 0) afterLog else ({})
+            objboxPage(obj, zoom, page.text, constants.cm_pausebutton, context.eventBus, logged)
         }
     }
 
@@ -2227,8 +2232,9 @@ public class ProtectedAccess(
         text: String,
         pauseText: String,
         eventBus: EventBus,
+        afterLog: () -> Unit,
     ) {
-        player.ifObjbox(text, obj.asRSCM(RSCMType.OBJ), zoom, pauseText, eventBus)
+        player.ifObjbox(text, obj.asRSCM(RSCMType.OBJ), zoom, pauseText, eventBus, afterLog)
         val modal = player.ui.getModalOrNull("component.chatbox:chatmodal")
         val input = coroutine.pause(ResumePauseButtonInput::class)
         resumePauseButtonWithProtectedAccess(input, modal, "component.objectbox:universe")
@@ -3327,12 +3333,12 @@ public class ProtectedAccess(
         Cinematic.closeToplevelTabs(player, context.eventBus)
     }
 
-    public fun closeTopLevelTabsLenient() {
-        Cinematic.closeToplevelTabsLenient(player, context.eventBus)
+    public fun closeTopLevelTabsLenient(afterXpDrops: () -> Unit = {}) {
+        Cinematic.closeToplevelTabsLenient(player, context.eventBus, afterXpDrops)
     }
 
-    public fun openTopLevelTabs() {
-        Cinematic.openTopLevelTabs(player, context.eventBus)
+    public fun openTopLevelTabs(afterXpDrops: () -> Unit = {}) {
+        Cinematic.openTopLevelTabs(player, context.eventBus, afterXpDrops)
     }
 
     public fun fadeOverlay(

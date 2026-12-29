@@ -6,7 +6,6 @@ import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import org.rsmod.api.music.Music
 import org.rsmod.api.music.MusicRepository
-import org.rsmod.api.player.chatMesColorTag
 import org.rsmod.api.player.midiSong
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.ui.ifSetText
@@ -75,17 +74,25 @@ internal constructor(private val random: GameRandom, private val repo: MusicRepo
     private fun play(player: Player, music: Music) {
         val currMusicId = player.currMusicId
 
-        // Attempting to play music that is already playing does not restart the midi.
-        val alreadyPlaying = currMusicId == music.id
-        if (!alreadyPlaying) {
-            player.musicClocks = 0
-            player.musicDuration = music.duration
-        }
-        player.currMusicId = music.id
+        setCurrent(player, music)
 
         val fadeSpeed = if (currMusicId == 0) 0 else MUSIC_PLAY_FADE
         player.midiSong(music.midi, fadeOutSpeed = fadeSpeed, fadeInDelay = fadeSpeed)
         player.ifSetText("component.music:now_playing_text", music.displayName)
+    }
+
+    /** For callers that send the midi themselves, so the music timer does not cut it off. */
+    public fun setCurrent(player: Player, musicRow: MusicRow) {
+        setCurrent(player, getOrThrow(musicRow))
+    }
+
+    private fun setCurrent(player: Player, music: Music) {
+        // Music that is already playing does not restart.
+        if (player.currMusicId != music.id) {
+            player.musicClocks = 0
+            player.musicDuration = music.duration
+        }
+        player.currMusicId = music.id
     }
 
     public fun resume(player: Player) {
@@ -121,8 +128,8 @@ internal constructor(private val random: GameRandom, private val repo: MusicRepo
             return
         }
         val unlockValue = player.vars[varp] or music.unlockBitflag
-        player.sendUnlockMessage(music)
         VarPlayerIntMapSetter.set(player, varp, unlockValue)
+        player.sendUnlockMessage(music)
     }
 
     public fun hasUnlocked(player: Player, musicRow: MusicRow): Boolean {
@@ -144,8 +151,7 @@ internal constructor(private val random: GameRandom, private val repo: MusicRepo
         if (unlockMessageDisabled) {
             return
         }
-        val color = chatMesColorTag(opaque = "e00a19", transparent = "ff3045")
-        mes("You have unlocked a new music track: $color${music.displayName}")
+        mes("You have unlocked a new music track: @mes_hl_red@${music.displayName}")
     }
 
     private fun getUnlockableOrThrow(row: MusicRow): Music {

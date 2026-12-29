@@ -8,6 +8,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import net.rsprot.protocol.game.outgoing.interfaces.IfCloseSub
 import net.rsprot.protocol.game.outgoing.interfaces.IfOpenSub
+import net.rsprot.protocol.game.outgoing.misc.player.MessageGame
 import net.rsprot.protocol.game.outgoing.misc.player.RunClientScript
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeAll
@@ -72,6 +73,41 @@ class ProtectedAccessMesboxTest {
         player.ifClose(events)
 
         assertEquals(listOf(close, reset), client.outgoingMessages.filter { it is IfCloseSub || it is RunClientScript })
+    }
+
+    @Test
+    fun `a blank messagebox passes an empty chat state and no chat line`() {
+        ProtectedAccess(player, coroutine, context).mesboxBlank()
+
+        assertEquals(
+            listOf(RunClientScript(1508, listOf(""))),
+            client.outgoingMessages.filter { it is RunClientScript && it.id == 1508 },
+        )
+        assertEquals(0, client.countOf<MessageGame>())
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `replacing a blank messagebox resets chat state once without a close`(blank: Boolean) {
+        val access = ProtectedAccess(player, coroutine, context)
+        access.mesboxBlank()
+        client.clearOutgoing()
+
+        if (blank) {
+            access.mesboxBlank()
+        } else {
+            player.ifOpenSub("interface.chat_left", CHAT_MODAL, IfSubType.Modal, events)
+        }
+
+        val sent =
+            client.outgoingMessages.filter {
+                it is RunClientScript && it.id == 1508 || it is IfOpenSub || it is IfCloseSub
+            }
+        assertEquals(reset, sent[0])
+        assertEquals(1, sent.count { it == reset })
+        assertEquals(if (blank) 3 else 2, sent.size)
+        assertEquals(IfOpenSub::class, sent[1]::class)
+        if (blank) assertEquals(RunClientScript(1508, listOf("")), sent[2])
     }
 
     private fun openMessagebox(after: () -> Unit = {}) {

@@ -1,0 +1,49 @@
+[[npc]]
+id = "npc.general_khazard"
+inherit = "npc.general_khazard"
+[npc.params]
+"param.attack_anim" = "seq.mahjarrat_attack_melee_slash01"
+"param.defend_anim" = "seq.human_sword_block"
+"param.npc_attack_type" = "category.attacktype_slash"
+"param.attack_sound" = "synth.2h_slash"
+"param.boss_hp_bar_mode" = 1
+
+[[npc]]
+id = "npc.arena_guard1"
+inherit = "npc.arena_guard1"
+[npc.params]
+"param.attack_anim" = "seq.human_sword_slash"
+"param.defend_anim" = "seq.human_sword_block"
+"param.npc_attack_type" = "category.attacktype_slash"
+
+[[npc]]
+id = "npc.arena_guard4"
+inherit = "npc.arena_guard4"
+[npc.params]
+"param.attack_anim" = "seq.human_sword_slash"
+"param.defend_anim" = "seq.human_sword_block"
+"param.npc_attack_type" = "category.attacktype_slash"
+
+[[npc]]
+id = "npc.arena_guard5"
+inherit = "npc.arena_guard5"
+[npc.params]
+"param.attack_anim" = "seq.human_sword_slash"
+"param.defend_anim" = "seq.human_sword_block"
+"param.npc_attack_type" = "category.attacktype_slash"
+
+[[npc]]
+id = "npc.arena_guard6"
+inherit = "npc.arena_guard6"
+[npc.params]
+"param.attack_anim" = "seq.human_sword_slash"
+"param.defend_anim" = "seq.human_sword_block"
+"param.npc_attack_type" = "category.attacktype_slash"
+
+[[npc]]
+id = "npc.arena_guard7"
+inherit = "npc.arena_guard7"
+[npc.params]
+"param.attack_anim" = "seq.human_sword_slash"
+"param.defend_anim" = "seq.human_sword_block"
+"param.npc_attack_type" = "category.attacktype_slash"

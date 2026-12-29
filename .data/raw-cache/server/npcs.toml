@@ -9785,6 +9785,10 @@ inherit = "npc.arena_scorpion"
 "param.defend_anim"="seq.scorpion_update_defend"
 "param.death_anim"="seq.scorpion_update_death"
 "param.npc_attack_type"="category.attacktype_stab"
+"param.attack_sound"="synth.scorpion_attack"
+"param.defend_sound"="synth.scorpion_hit"
+"param.death_sound"="synth.scorpion_death"
+"param.boss_hp_bar_mode"=1
 
 [[npc]]
 id = "npc.ramsheered"
@@ -20734,6 +20738,10 @@ inherit = "npc.arena_bouncer"
 "param.defend_anim"="seq.dog_update_fight_arena_defend"
 "param.death_anim"="seq.dog_update_hellhound_godwars_death"
 "param.npc_attack_type"="category.attacktype_stab"
+"param.attack_sound"="synth.dog_attack"
+"param.defend_sound"="synth.dog_hit"
+"param.death_sound"="synth.dog_death"
+"param.boss_hp_bar_mode"=1
 
 [[npc]]
 id = "npc.nzone_arena_bouncer_normal"
@@ -23137,6 +23145,11 @@ inherit = "npc.arena_ogre"
 "param.defend_anim"="seq.ogre_block"
 "param.death_anim"="seq.ogre_death"
 "param.deathanim_delay"=2
+"param.npc_attack_type"="category.attacktype_crush"
+"param.attack_sound"="synth.giant_attack"
+"param.defend_sound"="synth.giant_hit"
+"param.death_sound"="synth.giant_death"
+"param.boss_hp_bar_mode"=1
 
 [[npc]]
 id = "npc.dwarf_city_black_guard2"

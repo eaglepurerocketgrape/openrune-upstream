@@ -115,7 +115,11 @@ public object Cinematic {
         player.ifCloseOverlay("interface.music", eventBus)
     }
 
-    public fun closeToplevelTabsLenient(player: Player, eventBus: EventBus) {
+    public fun closeToplevelTabsLenient(
+        player: Player,
+        eventBus: EventBus,
+        afterXpDrops: () -> Unit = {},
+    ) {
         player.ifOpenSub(
             "interface.orbs",
             "component.toplevel_osrs_stretch:orbs",
@@ -123,6 +127,7 @@ public object Cinematic {
             eventBus,
         )
         player.ifCloseOverlay("interface.xp_drops", eventBus)
+        afterXpDrops()
         player.ifCloseOverlay("interface.combat_interface", eventBus)
         player.ifCloseOverlay("interface.stats", eventBus)
         player.ifCloseOverlay("interface.side_journal", eventBus)
@@ -152,13 +157,18 @@ public object Cinematic {
         )
     }
 
-    public fun openTopLevelTabs(player: Player, eventBus: EventBus) {
+    public fun openTopLevelTabs(
+        player: Player,
+        eventBus: EventBus,
+        afterXpDrops: () -> Unit = {},
+    ) {
         player.ifOpenSub(
             "interface.xp_drops",
             "component.toplevel_osrs_stretch:xp_drops",
             IfSubType.Overlay,
             eventBus,
         )
+        afterXpDrops()
 
         player.ifOpenSub(
             "interface.combat_interface",

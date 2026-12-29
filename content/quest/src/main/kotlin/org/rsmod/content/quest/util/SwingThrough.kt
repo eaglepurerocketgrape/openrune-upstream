@@ -73,17 +73,22 @@ private suspend fun ProtectedAccess.stepInFront(near: CoordGrid) {
     if (coords != near) forcedWalk(near, 1)
 }
 
-private fun LocRepository.swing(
+/** [leafFirst] adds the open leaf before it covers the closed tile; live does both orders. */
+internal fun LocRepository.swing(
     coords: CoordGrid,
     shape: LocShape,
     angle: LocAngle,
     openLeaf: String,
     turns: Int,
     openTicks: Int = DOOR_OPEN_TICKS,
+    cover: String = INVISIBLE_WALL,
+    leafFirst: Boolean = false,
 ) {
-    add(coords, INVISIBLE_WALL, openTicks, angle, shape)
     val opened = DoorTranslations.translateOpen(coords, shape, angle)
-    add(opened, openLeaf, openTicks, angle.turn(turns), shape)
+    fun addLeaf() = add(opened, openLeaf, openTicks, angle.turn(turns), shape)
+    if (leafFirst) addLeaf()
+    add(coords, cover, openTicks, angle, shape)
+    if (!leafFirst) addLeaf()
 }
 
 private const val INVISIBLE_WALL = "loc.inviswall"

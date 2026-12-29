@@ -1,0 +1,12 @@
+[[varbit]]
+isServerOnly = true
+id = "varbit.fight_arena_progress"
+varp = "varp.arenaquest"
+startBit = 0
+endBit = 3
+
+[[varp]]
+isServerOnly = true
+id = "varp.fight_arena_khazard_beaten"
+scope = "Perm"
+transmit = "Never"

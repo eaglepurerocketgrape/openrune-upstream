@@ -12,12 +12,14 @@ kotlin {
 
 dependencies {
     implementation(projects.api.instances)
+    testImplementation(projects.api.deathPlugin)
     testImplementation(projects.api.invPlugin)
     testImplementation(projects.api.objCharges)
     testImplementation(projects.api.gameProcess)
     testImplementation(projects.api.net)
     testImplementation(projects.api.realm)
     testImplementation(projects.api.invStorage)
+    testImplementation(projects.api.music)
     testImplementation(projects.api.registry)
     implementation(projects.content.bosses.moonsOfPeril)
     implementation(projects.content.other.sawmill)

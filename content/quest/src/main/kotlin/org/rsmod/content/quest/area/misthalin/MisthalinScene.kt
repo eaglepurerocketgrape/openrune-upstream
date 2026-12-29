@@ -1,7 +1,15 @@
 package org.rsmod.content.quest.area.misthalin
 
 import com.github.michaelbull.logging.InlineLogger
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
+import org.rsmod.api.player.cinematic.Cinematic
+import org.rsmod.api.player.cinematic.MinimapState
+import org.rsmod.api.player.output.ClientScripts.highlightingOff
+import org.rsmod.api.player.output.ClientScripts.highlightingOn
+import org.rsmod.api.player.output.runClientScript
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.map.CoordGrid
 
 private val logger = InlineLogger()
@@ -28,6 +36,8 @@ internal const val SceneFadeDuration = 50
 
 private const val OVERLAPPING_EXIT_FADE_TICKS = 3
 
+private const val SCENE_AREA_SOUND_VOLUME = 25
+
 suspend fun ProtectedAccess.lockedScene(
     vantage: CoordGrid,
     faceAt: CoordGrid,
@@ -41,16 +51,24 @@ suspend fun ProtectedAccess.lockedScene(
     exitCut: Boolean = false,
     afterPositioning: suspend () -> Unit = {},
     overlapFades: Boolean = false,
+    overlayUp: Boolean = false,
+    onReveal: () -> Unit = {},
+    underFadeExit: (suspend ProtectedAccess.() -> Unit)? = null,
+    arenaPacketOrder: Boolean = false,
+    holdMinimapOnExit: Boolean = false,
+    onExitReveal: () -> Unit = {},
+    beforeTabs: () -> Unit = {},
+    rooftops: Int = 1,
     body: suspend ProtectedAccess.() -> Unit,
 ) {
     var finished = false
     try {
-        beginScene(vantage, faceAt, camera, underFade, fadeOutDuration, fadeInDuration, reveal, afterPositioning, overlapFades)
+        beginScene(vantage, faceAt, camera, underFade, fadeOutDuration, fadeInDuration, reveal, afterPositioning, overlapFades, overlayUp, onReveal, arenaPacketOrder, beforeTabs, rooftops)
         body()
         finished = true
     } finally {
         if (finished) {
-            endScene(returnTo, teardown, fadeOutDuration, fadeInDuration, exitCut, overlapFades)
+            endScene(returnTo, teardown, fadeOutDuration, fadeInDuration, exitCut, overlapFades, underFadeExit, arenaPacketOrder, holdMinimapOnExit, onExitReveal)
         } else {
             try {
                 teardown()
@@ -59,7 +77,7 @@ suspend fun ProtectedAccess.lockedScene(
             }
             if (returnTo != null) telejump(returnTo)
             rebuildAppearance()
-            restoreSceneState()
+            restoreSceneState(arenaPacketOrder = arenaPacketOrder)
             closeFadeOverlayNow()
             player.delay = player.processedMapClock
         }
@@ -76,33 +94,59 @@ internal suspend fun ProtectedAccess.beginScene(
     reveal: (suspend ProtectedAccess.() -> Unit)? = null,
     afterPositioning: suspend () -> Unit = {},
     overlapFades: Boolean = false,
+    overlayUp: Boolean = false,
+    onReveal: () -> Unit = {},
+    arenaPacketOrder: Boolean = false,
+    beforeTabs: () -> Unit = {},
+    rooftops: Int = 1,
 ) {
-    fadeOverlay(
-        startColour = 0,
-        startTransparency = 255,
-        endColour = 0,
-        endTransparency = 0,
-        clientDuration = fadeOutDuration,
-    )
-    if (!overlapFades) delay(2)
+    if (!overlayUp) {
+        fadeOverlay(
+            startColour = 0,
+            startTransparency = 255,
+            endColour = 0,
+            endTransparency = 0,
+            clientDuration = fadeOutDuration,
+        )
+        if (arenaPacketOrder) clearHealthHud()
+        if (!overlapFades) delay(2)
+    }
 
-    hideEntityOps()
-    hideTopLevel()
-    hideHealthHud()
-    clearHealthHud()
+    // The arena writes the minimap state here; its afterPositioning sends the toggle after the track.
+    if (arenaPacketOrder) {
+        camModeFixed()
+        hideTopLevel()
+        hideEntityOps()
+        writeMinimapState(MinimapState.MinimapHidden)
+        hideHealthHud()
+    } else {
+        hideEntityOps()
+        hideTopLevel()
+        hideHealthHud()
+        clearHealthHud()
+        minimapHideMap()
+        camModeClose()
+    }
 
-    minimapHideMap()
-    camModeClose()
-
+    if (arenaPacketOrder) writeAreaSounds(volume = SCENE_AREA_SOUND_VOLUME, override = 1)
     maxDrawDistance(enabled = true)
+    if (arenaPacketOrder) writeRooftops(rooftops)
 
     tempDisableAcceptAid()
-    closeTopLevelTabsLenient()
+    if (arenaPacketOrder) {
+        beforeTabs()
+        camShakeResetAll()
+        closeTopLevelTabsLenient(afterXpDrops = ::syncDrawDistance)
+        refreshNowPlaying()
+        highlightingOff(player)
+    } else {
+        closeTopLevelTabsLenient()
 
-    // Run viewport-dependent camera scripts after closing the top-level tabs.
-    syncDrawDistance()
+        // Run viewport-dependent camera scripts after closing the top-level tabs.
+        syncDrawDistance()
 
-    camShakeResetAll()
+        camShakeResetAll()
+    }
 
     telejump(vantage)
     rebuildAppearance()
@@ -135,6 +179,8 @@ internal suspend fun ProtectedAccess.beginScene(
         endTransparency = 255,
         clientDuration = fadeInDuration,
     )
+    if (arenaPacketOrder) clearHealthHud()
+    onReveal()
 
     if (!overlapFades) {
         delay(SceneFadeTicks)
@@ -150,6 +196,10 @@ internal suspend fun ProtectedAccess.endScene(
     fadeInDuration: Int = SceneFadeDuration,
     exitCut: Boolean = false,
     overlapFades: Boolean = false,
+    underFadeExit: (suspend ProtectedAccess.() -> Unit)? = null,
+    arenaPacketOrder: Boolean = false,
+    holdMinimapOnExit: Boolean = false,
+    onExitReveal: () -> Unit = {},
 ) {
     var teardownRan = false
     fun runTeardown() {
@@ -171,7 +221,15 @@ internal suspend fun ProtectedAccess.endScene(
             endTransparency = 0,
             clientDuration = if (exitCut) 0 else fadeOutDuration,
         )
-        if (!overlapFades) delay(if (exitCut) 1 else SceneFadeTicks)
+        if (arenaPacketOrder) clearHealthHud()
+        if (holdMinimapOnExit) {
+            delay(1)
+            // Toggle only: writing the unchanged state would resend its varp.
+            toggleMinimap()
+            delay(1)
+        } else if (!overlapFades) {
+            delay(if (exitCut) 1 else SceneFadeTicks)
+        }
 
         runTeardown()
 
@@ -179,7 +237,16 @@ internal suspend fun ProtectedAccess.endScene(
             telejump(returnTo)
         }
         rebuildAppearance()
-        restoreSceneState(closeInterfaces = !overlapFades)
+        // An exit that keeps working under the black screen closes its own chat box and sends
+        // its own minimap state, which has to follow the camera and tabs. With a held minimap
+        // it also writes the restored state, before closing the box.
+        restoreSceneState(
+            closeInterfaces = !overlapFades && underFadeExit == null,
+            restoreMinimap = underFadeExit == null,
+            arenaPacketOrder = arenaPacketOrder,
+            holdMinimap = holdMinimapOnExit,
+        )
+        underFadeExit?.invoke(this)
 
         if (exitCut) {
             delay(1)
@@ -192,6 +259,9 @@ internal suspend fun ProtectedAccess.endScene(
             endTransparency = 255,
             clientDuration = fadeInDuration,
         )
+        if (arenaPacketOrder) clearHealthHud()
+        onExitReveal()
+        if (holdMinimapOnExit) toggleMinimap()
 
         delay(if (overlapFades) OVERLAPPING_EXIT_FADE_TICKS else SceneFadeTicks)
         if (!overlapFades) closeFadeOverlayNow()
@@ -201,26 +271,72 @@ internal suspend fun ProtectedAccess.endScene(
             telejump(returnTo)
         }
         rebuildAppearance()
-        restoreSceneState()
+        restoreSceneState(arenaPacketOrder = arenaPacketOrder)
         closeFadeOverlayNow()
         player.delay = player.processedMapClock
         throw cancelled
     }
 }
 
-private fun ProtectedAccess.restoreSceneState(closeInterfaces: Boolean = true) {
+internal fun ProtectedAccess.refreshNowPlaying() {
+    player.runClientScript("clientscript.[proc,script3932]".asRSCM(RSCMType.CLIENTSCRIPT))
+}
+
+/** Writes the varbit alone, for the arena scenes that send the toggle later. */
+internal fun ProtectedAccess.writeMinimapState(state: MinimapState) {
+    VarPlayerIntMapSetter.set(player, "varbit.minimap_state", state.varValue)
+}
+
+internal fun ProtectedAccess.writeRooftops(value: Int) {
+    VarPlayerIntMapSetter.set(player, "varbit.option_hide_rooftops_override", value)
+}
+
+private fun ProtectedAccess.writeAreaSounds(volume: Int, override: Int) {
+    VarPlayerIntMapSetter.set(player, "varp.option_areasounds_override", volume)
+    VarPlayerIntMapSetter.set(player, "varp.areasounds_override", override)
+}
+
+internal fun ProtectedAccess.toggleMinimap() {
+    Cinematic.syncMinimapState(player)
+}
+
+private fun ProtectedAccess.restoreSceneState(
+    closeInterfaces: Boolean = true,
+    restoreMinimap: Boolean = true,
+    arenaPacketOrder: Boolean = false,
+    holdMinimap: Boolean = false,
+) {
     if (closeInterfaces) ifClose()
 
+    if (arenaPacketOrder) writeRooftops(0)
     showEntityOps()
     restoreLastAcceptAid()
-    maxDrawDistance(enabled = false)
+    if (!arenaPacketOrder) maxDrawDistance(enabled = false)
 
-    minimapReset()
+    // An arena scene that defers the toggle still writes the state here.
+    val writeOnly = arenaPacketOrder && !restoreMinimap
+    if (restoreMinimap) minimapReset()
+    if (writeOnly) writeMinimapState(MinimapState.Normal)
     camModeReset()
     showTopLevel()
+    if (arenaPacketOrder) writeAreaSounds(volume = 0, override = 0)
     showHealthHud()
-    camReset()
-    openTopLevelTabs()
+    if (arenaPacketOrder) maxDrawDistance(enabled = false)
+    if (writeOnly && holdMinimap) writeMinimapState(MinimapState.MinimapHidden)
+    if (arenaPacketOrder) {
+        openTopLevelTabs(
+            afterXpDrops = {
+                syncDrawDistance()
+                camUnlock(false)
+                camReset()
+            }
+        )
+        refreshNowPlaying()
+        highlightingOn(player)
+    } else {
+        camReset()
+        openTopLevelTabs()
 
-    syncDrawDistance()
+        syncDrawDistance()
+    }
 }

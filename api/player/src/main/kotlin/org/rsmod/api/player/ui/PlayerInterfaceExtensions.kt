@@ -326,6 +326,14 @@ private fun Player.openModal(interf: String, internal: String, eventBus: EventBu
     val idInterface =
         ServerCacheManager.getInterface(interfaceID)?.toIdInterface()
             ?: error("Could not find interface $interf")
+    // A replaced messagebox gets no close packet, but its chat state still has to reset.
+    if (
+        idComponent in ui.modals &&
+            idComponent.packed !in ui.closeQueue &&
+            ui.modals[idComponent].isType("interface.messagebox")
+    ) {
+        resetMessageboxChatState()
+    }
     triggerCloseSubs(idComponent, eventBus)
     ui.removeQueuedCloseSub(target)
     ui.modals[idComponent] = idInterface
@@ -555,17 +563,17 @@ internal fun Player.ifMesbox(
     eventBus: EventBus,
     synth: String? = null,
 ) {
-    mes(chatLogText(text), ChatType.Mesbox)
+    if (text.isNotEmpty()) mes(chatLogText(text), ChatType.Mesbox)
     if (synth != null) soundSynth(synth)
     openModal("interface.messagebox", "component.chatbox:chatmodal", eventBus)
     ifSetText("component.messagebox:text", text)
     ifSetTextAlign(this, "component.messagebox:text", alignH = 1, alignV = 1, lineHeight)
     ifSetPauseText("component.messagebox:continue", pauseText)
-    resetMessageboxChatState()
+    resetMessageboxChatState(if (text.isEmpty()) "" else "0")
 }
 
-internal fun Player.resetMessageboxChatState() {
-    runClientScript("clientscript.[clientscript,script1508]".asRSCM(RSCMType.CLIENTSCRIPT), "0")
+internal fun Player.resetMessageboxChatState(value: String = "0") {
+    runClientScript("clientscript.[clientscript,script1508]".asRSCM(RSCMType.CLIENTSCRIPT), value)
 }
 
 internal fun Player.ifObjbox(
@@ -574,8 +582,10 @@ internal fun Player.ifObjbox(
     zoom: Int,
     pauseText: String,
     eventBus: EventBus,
+    afterLog: () -> Unit = {},
 ) {
     mes(chatLogText(text), ChatType.Mesbox)
+    afterLog()
     ifOpenChat("interface.objectbox", constants.modal_fixedwidthandheight, eventBus)
     objboxSetButtons(this, pauseText)
     if (pauseText.isNotBlank()) {

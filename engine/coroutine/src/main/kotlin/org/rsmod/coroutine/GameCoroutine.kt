@@ -38,7 +38,10 @@ public class GameCoroutine(public val debugName: String? = null) {
     }
 
     public fun cancel(exception: CancellationException = CancellationException()) {
-        suspension?.continuation?.resumeWithException(exception)
+        val current = suspension ?: return
+        // Cleanup run by the resume may cancel this coroutine again.
+        suspension = null
+        current.continuation.resumeWithException(exception)
         suspension = null
     }
 

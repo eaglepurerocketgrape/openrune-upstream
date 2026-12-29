@@ -26,6 +26,7 @@ dependencies {
     implementation(libs.rsprot.shared)
     implementation(projects.api.account)
     implementation(projects.api.db)
+    implementation(projects.api.dbGateway)
     implementation(projects.api.social)
     implementation(projects.api.attr)
     implementation(projects.api.config)

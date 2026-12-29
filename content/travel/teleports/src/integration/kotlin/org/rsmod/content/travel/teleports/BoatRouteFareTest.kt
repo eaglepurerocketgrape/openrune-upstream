@@ -1,6 +1,7 @@
 package org.rsmod.content.travel.teleports
 
 import dev.openrune.util.Wearpos
+import net.rsprot.protocol.game.outgoing.misc.player.MessageGame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
@@ -20,8 +21,11 @@ class BoatRouteFareTest {
             runGameTest(BoatRouteScript::class) {
                 prepare(PORT_SARIM, coins)
                 sail("npc.captain_tobias", InteractionOp.Op4)
-                advance(ticks = 7)
                 val paid = coins >= 30
+                if (paid) {
+                    assertMessageSent("You pay the boarding charge of 30 coins.")
+                }
+                advance(ticks = 7)
                 assertEquals(if (paid) coins - 30 else coins, player.inv.count("obj.coins"))
                 assertEquals(if (paid) PANDEMONIUM else PORT_SARIM, player.coords)
                 assertEquals(if (paid) 30 else 0, player.vars[COINS_LOST])
@@ -105,6 +109,56 @@ class BoatRouteFareTest {
             assertEquals(27, player.inv.count("obj.kebab"))
         }
 
+    @Test
+    fun GameTestState.`Barnaby collects the direct fare without taking excess coins`() {
+        val legs =
+            listOf(
+                Leg("npc.captain_barnaby", InteractionOp.Op3, ARDOUGNE, BRIMHAVEN, 30),
+                Leg("npc.captain_barnaby", InteractionOp.Op4, ARDOUGNE, RIMMINGTON, 30),
+                Leg("npc.captain_barnaby_karamja", InteractionOp.Op3, BRIMHAVEN, ARDOUGNE, 30),
+                Leg("npc.captain_barnaby_karamja", InteractionOp.Op4, BRIMHAVEN, RIMMINGTON, 30),
+                Leg("npc.captain_barnaby_rimmington", InteractionOp.Op3, RIMMINGTON, ARDOUGNE, 30),
+                Leg("npc.captain_barnaby_rimmington", InteractionOp.Op4, RIMMINGTON, BRIMHAVEN, 30),
+            )
+        for (leg in legs) {
+            for (gloves in listOf(false, true)) {
+                val fare = if (gloves) leg.fare / 2 else leg.fare
+                val enough = if (gloves) fare else fare + 1
+                for (coins in listOf(fare - 1, enough)) {
+                    runGameTest(BoatRouteScript::class) {
+                        allocZoneCollision(leg.origin)
+                        allocZoneCollision(leg.destination)
+                        prepare(leg.origin, coins)
+                        player.withProtectedAccess { vars["varbit.myarm_barnabyswap"] = 0 }
+                        player.worn[Wearpos.Ring.slot] = InvObj("obj.ring_of_charos_unlocked")
+                        if (gloves) {
+                            player.worn[Wearpos.Hands.slot] = InvObj("obj.atjun_gloves_elite")
+                        }
+                        val before = player.inv.objs.toList()
+                        sail(leg.npc, leg.op)
+                        val paid = coins >= fare
+                        if (paid && !gloves) {
+                            assertMessageSent("You pay Captain Barnaby 30 coins.")
+                        } else if (!paid) {
+                            assertEquals(
+                                0,
+                                client.countOf<MessageGame> { it.message.startsWith("You pay ") },
+                            )
+                        }
+                        advance(ticks = 7)
+                        assertEquals(if (paid) leg.destination else leg.origin, player.coords)
+                        assertEquals(if (paid) coins - fare else coins, player.inv.count("obj.coins"))
+                        assertEquals(if (paid) fare else 0, player.vars[COINS_LOST])
+                        assertEquals(27, player.inv.count("obj.kebab"))
+                        if (!paid) {
+                            assertEquals(before, player.inv.objs.toList())
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun GameTestScope.prepare(origin: CoordGrid, coins: Int) {
         allocZoneCollision(PORT_SARIM)
         allocZoneCollision(MUSA_POINT)
@@ -139,6 +193,9 @@ class BoatRouteFareTest {
         val PORT_SARIM = CoordGrid(3029, 3217)
         val MUSA_POINT = CoordGrid(2956, 3146)
         val PANDEMONIUM = CoordGrid(3064, 3003)
+        val ARDOUGNE = CoordGrid(2683, 3271)
+        val BRIMHAVEN = CoordGrid(2772, 3234)
+        val RIMMINGTON = CoordGrid(2915, 3225)
         val GLOVES =
             listOf(
                 "obj.atjun_gloves_easy",

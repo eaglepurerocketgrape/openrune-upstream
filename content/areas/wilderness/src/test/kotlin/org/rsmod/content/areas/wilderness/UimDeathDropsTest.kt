@@ -175,6 +175,31 @@ class UimDeathDropsTest {
     }
 
     @Test
+    fun `a skulled revenant cave death drops every item it does not protect`() {
+        for (protectItem in listOf(false, true)) {
+            val f = Fixture()
+            f.player.inv[CARRIED.keys.indexOf(UNTRADEABLE)] = null
+            val context =
+                f.context.copy(
+                    gamemode = PlayerGamemode.NORMAL,
+                    inWilderness = true,
+                    inRevenantCaves = true,
+                    isSkulled = true,
+                    hasProtectItem = protectItem,
+                )
+            f.die(context)
+            val kept = f.player.inv.filterNotNull { true }.associate { it.id to it.count }
+            val expectedKept = if (protectItem) mapOf(GEAR.id to 1) else emptyMap()
+            assertEquals(expectedKept, kept, "$context")
+            assertTrue(f.player.worn.filterNotNull { true }.isEmpty(), "$context")
+            val dropped =
+                f.ground().groupBy { it.type }.mapValues { (_, o) -> o.sumOf { it.count } }
+            val carried = (CARRIED - UNTRADEABLE + (WORN to 1)).mapKeys { it.key.id }
+            assertEquals(carried - expectedKept.keys, dropped, "$context")
+        }
+    }
+
+    @Test
     fun `other accounts keep their own death rules`() {
         val f = Fixture()
         val normal = f.context.copy(gamemode = PlayerGamemode.NORMAL, hasProtectItem = false)
@@ -320,10 +345,11 @@ class UimDeathDropsTest {
         private const val COINS = "obj.coins"
         private const val FEATHERS = "obj.feather"
         private const val WORN = "obj.rune_scimitar"
+        private const val UNTRADEABLE = "obj.tzhaar_cape_fire"
         private val CARRIED =
             mapOf(
                 GEAR to 1,
-                "obj.tzhaar_cape_fire" to 1,
+                UNTRADEABLE to 1,
                 SUPPLY to 1,
                 COINS to 5000,
                 FEATHERS to 200,

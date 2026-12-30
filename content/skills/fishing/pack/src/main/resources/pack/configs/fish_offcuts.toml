@@ -1,0 +1,4 @@
+[[varp]]
+id = "varp.fishing_offcuts_next_cut"
+scope = "Temp"
+transmit = "Never"

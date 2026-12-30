@@ -5,6 +5,10 @@ fishing_spot_def =65475
 
 [gamevals.queue]
 fishing_catch=65527
+fishing_cut_offcuts=64450
+
+[gamevals.varp]
+fishing_offcuts_next_cut=64460
 
 [gamevals.enum]
 tackle_box_storable=65472

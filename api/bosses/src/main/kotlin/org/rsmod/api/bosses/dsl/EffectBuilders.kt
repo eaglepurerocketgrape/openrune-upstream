@@ -103,7 +103,8 @@ fun npcMaxHit(
     meleeAttackType: MeleeAttackType? = null,
     scale: Double = 1.0,
     minHit: Int = 0,
-): DamageExpr.NpcMaxHit = DamageExpr.NpcMaxHit(meleeAttackType, scale, minHit)
+    stats: HitType? = null,
+): DamageExpr.NpcMaxHit = DamageExpr.NpcMaxHit(meleeAttackType, scale, minHit, stats)
 
 fun projectile(
     spotanim: String,
@@ -325,6 +326,19 @@ fun locAnim(at: TargetExpr.Single, anim: String): Effect = Effect.LocAnim(at, an
 
 fun knockback(anim: String, within: Area): Effect = Effect.Knockback(anim, within)
 
+fun pushBack(
+    anim: String,
+    tiles: Int,
+    stunTicks: Int,
+    startCycle: Int = 0,
+    endCycle: Int = 30,
+): Effect = Effect.PushBack(anim, tiles, stunTicks, startCycle, endCycle)
+
+fun playerAnim(seq: String, delay: Int = 0, target: TargetExpr = TargetExpr.CurrentTarget): Effect =
+    Effect.PlayerAnim(seq, delay, target)
+
+fun approach(ticks: Int): Effect = Effect.Approach(ticks)
+
 fun hitNpcs(
     on: List<TargetExpr.Single>,
     damage: DamageExpr,
@@ -354,6 +368,9 @@ fun bearingTo(to: TargetExpr.Single, from: TargetExpr.Single = TargetExpr.Centre
 
 fun toward(from: TargetExpr.Single, to: TargetExpr.Single, distance: Double): TargetExpr.Single =
     TargetExpr.Toward(from, to, distance)
+
+fun lineStep(from: TargetExpr.Single, to: TargetExpr.Single, step: Int): TargetExpr.Single =
+    TargetExpr.LineStep(from, to, step)
 
 fun targetWithin(distance: Int, of: TargetExpr.Single = TargetExpr.Centre): Condition =
     Condition.TargetWithin(distance, of)
@@ -517,7 +534,12 @@ val Dragonfire: HitType = HitType.Dragonfire
 val DragonfireMetal: HitType = HitType.DragonfireMetal
 val DragonfireElvarg: HitType = HitType.DragonfireElvarg
 val DragonfireVorkath: HitType = HitType.DragonfireVorkath
+val DragonfireKing: HitType = HitType.DragonfireKing
+val DragonfireKingSpecial: HitType = HitType.DragonfireKingSpecial
 val WyvernIce: HitType = HitType.WyvernIce
 val Typeless: HitType = HitType.Typeless
 val MagicalRanged: AccuracyKind = AccuracyKind.MagicalRanged
 val MagicAccuracy: AccuracyKind = AccuracyKind.Magic
+val RangedAccuracy: AccuracyKind = AccuracyKind.Ranged
+val RangedMelee: AccuracyKind = AccuracyKind.RangedMelee
+val MagicalMelee: AccuracyKind = AccuracyKind.MagicalMelee

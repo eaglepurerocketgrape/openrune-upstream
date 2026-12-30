@@ -188,7 +188,11 @@ class UimDeathDropsTest {
                     hasProtectItem = protectItem,
                 )
             f.die(context)
-            val kept = f.player.inv.filterNotNull { true }.associate { it.id to it.count }
+            val kept =
+                f.player.inv
+                    .filterNotNull { true }
+                    .groupBy { it.id }
+                    .mapValues { (_, o) -> o.sumOf { it.count } }
             val expectedKept = if (protectItem) mapOf(GEAR.id to 1) else emptyMap()
             assertEquals(expectedKept, kept, "$context")
             assertTrue(f.player.worn.filterNotNull { true }.isEmpty(), "$context")

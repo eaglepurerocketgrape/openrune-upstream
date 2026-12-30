@@ -16,6 +16,7 @@ import org.rsmod.api.death.NpcDeathDropHook
 import org.rsmod.api.death.NpcDropReceiveHook
 import org.rsmod.api.droptable.toml.DropTableTomlResolver
 import org.rsmod.api.net.rsprot.handlers.ResumePauseButtonHandler
+import org.rsmod.api.player.queueDeath
 import org.rsmod.api.registry.obj.ObjRegistry
 import org.rsmod.api.testing.GameTestState
 import org.rsmod.api.testing.scope.GameTestScope
@@ -74,6 +75,26 @@ class GrubbyChestTest {
             resume(OPTIONS, 2)
             assertMessageSent("You don't have a key which can open this chest.")
             assertEquals(27, player.inv.count("obj.logs"))
+            assertEquals(0, player.vars[COUNT])
+            assertEquals(0, player.vars[WARNING])
+            assertTrue(ground.findAll(player.coords).none())
+        }
+
+    @Test
+    fun GameTestState.`death while the menu is open closes it and leaves the chest unopened`() =
+        withChest { chest, ground ->
+            player.fillInv(InvObj("obj.logs"))
+            player.inv[0] = InvObj(KEY)
+            val before = player.inv.objs.toList()
+
+            openWarning(chest)
+            player.queueDeath()
+            advance(2)
+            assertFalse(player.ui.containsModal("interface.chatmenu"))
+            resume(OPTIONS, 2)
+            advance(2)
+
+            assertEquals(before, player.inv.objs.toList())
             assertEquals(0, player.vars[COUNT])
             assertEquals(0, player.vars[WARNING])
             assertTrue(ground.findAll(player.coords).none())

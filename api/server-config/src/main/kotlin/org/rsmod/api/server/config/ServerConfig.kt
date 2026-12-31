@@ -120,6 +120,21 @@ public data class ServerConfig(
     @JsonProperty("login-timing-logs") val loginTimingLogs: Boolean = false,
     @JsonProperty("social-pm-trace-logs") val socialPmTraceLogs: Boolean = false,
     @JsonProperty("websocket") val webSocket: WebSocketBridgeConfig = WebSocketBridgeConfig(),
+    val mcp: McpConfig = McpConfig(),
+)
+
+/**
+ * MCP server and dashboard for developers. It controls the live world without asking for a login,
+ * so it is off by default and only ever answers on this machine.
+ */
+@JsonIgnoreProperties(ignoreUnknown = true)
+public data class McpConfig(
+    val enabled: Boolean = false,
+    val port: Int = 7770,
+    /** Where a client on this machine runs OpenRune-DeveloperTools, for the dashboard. */
+    @JsonProperty("client-port") val clientPort: Int = 7780,
+    /** Download every RSProx recording bin on MCP start. Off by default; the API is used instead. */
+    @JsonProperty("download-recordings") val downloadRecordings: Boolean = false,
 )
 
 /**
@@ -136,6 +151,12 @@ public data class WebSocketBridgeConfig(
     val enabled: Boolean = false,
     val port: Int = 8091,
     val host: String = "0.0.0.0",
+    @JsonProperty("proxy-protocol") val proxyProtocol: Boolean = true,
+    @JsonProperty("trusted-proxies") val trustedProxies: List<String> = emptyList(),
+    @JsonProperty("allowed-origins") val allowedOrigins: List<String> = emptyList(),
+    @JsonProperty("max-connections") val maxConnections: Int = 0,
+    @JsonProperty("max-connections-per-address") val maxConnectionsPerAddress: Int = 20,
+    @JsonProperty("direct-pipeline") val directPipeline: Boolean = false,
     val tls: WebSocketTlsConfig? = null,
 )
 
@@ -147,10 +168,10 @@ public data class WebSocketBridgeConfig(
  * Two ways to get a certificate — pick one:
  *  - Leave [certPath]/[keyPath] unset and set [domain] + [email]: a certificate is obtained and
  *    renewed automatically from the ACME CA at [caDirectoryUrl] (Let's Encrypt by default) via
- *    the HTTP-01 challenge, which briefly needs port 80 reachable from the public internet during
- *    each check — nothing else has to run there, and it's only bound for the duration of a check.
+ *    the HTTP-01 challenge, which briefly needs [challengePort] reachable from the public internet
+ *    during each check — nothing else has to run there, and it's only bound for the check itself.
  *  - Or set [certPath]/[keyPath] to your own PEM certificate chain + unencrypted PKCS#8 private
- *    key, if you already have a certificate or can't expose port 80.
+ *    key, if you already have a certificate or can't expose a challenge port.
  *
  * See `WebSocketTlsManager`/`AcmeCertificateProvisioner` in `api:net` for what actually does this.
  */
@@ -163,6 +184,7 @@ public data class WebSocketTlsConfig(
     @JsonProperty("key-path") val keyPath: String? = null,
     @JsonProperty("cert-dir") val certDir: String = ".data/tls",
     @JsonProperty("ca-directory-url") val caDirectoryUrl: String = "acme://letsencrypt.org",
+    @JsonProperty("challenge-port") val challengePort: Int = 80,
 )
 
 /** Masks a secret for `toString()`; an empty value stays visible so "unset" is still obvious. */

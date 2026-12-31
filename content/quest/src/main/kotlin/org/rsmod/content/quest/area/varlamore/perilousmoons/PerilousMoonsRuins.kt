@@ -1,5 +1,7 @@
 package org.rsmod.content.quest.area.varlamore.perilousmoons
 
+import dev.openrune.rscm.RSCM
+import dev.openrune.rscm.RSCMType
 import dev.openrune.types.MoveRestrict
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -49,11 +51,14 @@ private fun PmoonRuinsPartsRow.template(): RegionTemplate =
         }
     }
 
+private fun PmoonRuinsPartsRow.campVarbitName(): String =
+    RSCM.getReverseMapping(RSCMType.VARBIT, checkNotNull(campVarbit))
+
 private fun PmoonRuinsPartsRow.built(player: Player): Boolean =
-    player.vars[checkNotNull(campVarbit)] == 1
+    player.vars[campVarbitName()] == 1
 
 private fun PmoonRuinsPartsRow.markBuilt(player: Player) =
-    VarPlayerIntMapSetter.set(player, checkNotNull(campVarbit), 1)
+    VarPlayerIntMapSetter.set(player, campVarbitName(), 1)
 
 private class RuinsCopy(val part: PmoonRuinsPartsRow, val region: Region) {
     val npcs = mutableListOf<Npc>()
@@ -253,9 +258,11 @@ constructor(
             furnishAntechamber(player, copy)
         }
         for (spawn in RuinsParts.SPAWNS.filter { it.part.rowId == part.rowId }) {
-            val npc = Npc(spawn.npc, copy.toRegion(spawn.tile))
-            npcRepo.add(npc, Int.MAX_VALUE)
-            copy.npcs += npc
+            for (tile in spawn.tiles) {
+                val npc = Npc(spawn.npc, copy.toRegion(tile))
+                npcRepo.add(npc, Int.MAX_VALUE)
+                copy.npcs += npc
+            }
         }
         if (part.campVarbit != null && !part.built(player)) {
             unbuildCamp(copy, part)

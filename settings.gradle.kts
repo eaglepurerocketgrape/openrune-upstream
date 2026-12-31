@@ -44,6 +44,7 @@ include(
     "or-cache",
     "example-plugin",
     "tools:osrs-mcp",
+    "tools:safespot",
     "tools:wiki-dumping",
 )
 

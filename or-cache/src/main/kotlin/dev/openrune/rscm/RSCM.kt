@@ -62,7 +62,7 @@ object RSCM {
     private val PREFIX_SET = RSCM_PREFIXES.toHashSet()
 
     // Cache for resolved mappings
-    private val cache = HashMap<String, Int>(1024)
+    private val cache = ConcurrentHashMap<String, Int>(1024)
 
     // `ConstantProvider.getReverseMapping` is a linear scan of the whole table, so id -> symbol is
     // memoised on the packed (table, id) pair the same way the symbol -> id direction is.
@@ -78,9 +78,8 @@ object RSCM {
     fun String.asRSCM(): Int = getRSCM(this)
 
     fun String.asRSCM(type: RSCMType): Int {
-        val prefix = extractPrefix(this)
-        require(prefix == type.prefix) {
-            "Invalid RSCM key. Expected prefix '${type.prefix}', got '$prefix'"
+        require(hasPrefix(this, type.prefix)) {
+            "Invalid RSCM key. Expected prefix '${type.prefix}', got '${extractPrefix(this)}'"
         }
         return getRSCM(this)
     }
@@ -88,8 +87,8 @@ object RSCM {
     fun requireRSCM(type: RSCMType, vararg entities: String) {
         for (entity in entities) {
             if (entity != NONE) {
-                val prefix = extractPrefix(entity)
-                if (prefix != type.prefix) {
+                if (!hasPrefix(entity, type.prefix)) {
+                    val prefix = extractPrefix(entity)
                     error("Invalid RSCM key. Expected '${type.prefix}', got '$prefix'")
                 }
             }
@@ -137,9 +136,13 @@ object RSCM {
     }
 
     fun getRSCMOrNull(entity: String, type: RSCMType): Int? {
-        if (extractPrefix(entity) != type.prefix) return null
+        if (!hasPrefix(entity, type.prefix)) return null
         return cache[entity] ?: ConstantProvider.getMappingOrNull(entity)?.also { cache[entity] = it }
     }
+
+    private fun hasPrefix(entity: String, prefix: String): Boolean =
+        entity.startsWith(prefix) &&
+            (entity.length == prefix.length || entity[prefix.length] == '.')
 
     private fun extractPrefix(entity: String): String {
         val idx = entity.indexOf('.')

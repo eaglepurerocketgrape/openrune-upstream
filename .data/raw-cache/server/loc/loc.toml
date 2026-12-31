@@ -420,54 +420,6 @@ contentGroup = "content.tree"
 "param.next_loc_stage" = "loc.deadtree2_stump_dark"
 
 [[object]]
-id = "loc.castledoubledoorl"
-inherit = "loc.castledoubledoorl"
-contentGroup = "content.closed_left_door"
-
-[object.params]
-"param.next_loc_stage" = "loc.opencastledoubledoorl"
-
-[[object]]
-id = "loc.opencastledoubledoorl"
-inherit = "loc.opencastledoubledoorl"
-contentGroup = "content.opened_left_door"
-
-[object.params]
-"param.next_loc_stage" = "loc.castledoubledoorl"
-
-[[object]]
-id = "loc.castledoubledoorr"
-inherit = "loc.castledoubledoorr"
-contentGroup = "content.closed_right_door"
-
-[object.params]
-"param.next_loc_stage" = "loc.opencastledoubledoorr"
-
-[[object]]
-id = "loc.opencastledoubledoorr"
-inherit = "loc.opencastledoubledoorr"
-contentGroup = "content.opened_right_door"
-
-[object.params]
-"param.next_loc_stage" = "loc.castledoubledoorr"
-
-[[object]]
-id = "loc.poordoor"
-inherit = "loc.poordoor"
-contentGroup = "content.closed_single_door"
-
-[object.params]
-"param.next_loc_stage" = "loc.poordooropen"
-
-[[object]]
-id = "loc.poordooropen"
-inherit = "loc.poordooropen"
-contentGroup = "content.opened_single_door"
-
-[object.params]
-"param.next_loc_stage" = "loc.poordoor"
-
-[[object]]
 id = "loc.fai_wiztower_poor_door"
 inherit = "loc.fai_wiztower_poor_door"
 contentGroup = "content.closed_single_door"
@@ -484,24 +436,6 @@ contentGroup = "content.opened_single_door"
 "param.next_loc_stage" = "loc.fai_wiztower_poor_door"
 
 [[object]]
-id = "loc.poshdoor"
-inherit = "loc.poshdoor"
-contentGroup = "content.closed_single_door"
-
-[object.params]
-"param.next_loc_stage" = "loc.poshdooropen"
-"param.opensound" = "synth.nicedoor_open"
-
-[[object]]
-id = "loc.poshdooropen"
-inherit = "loc.poshdooropen"
-contentGroup = "content.opened_single_door"
-
-[object.params]
-"param.closesound" = "synth.nicedoor_close"
-"param.next_loc_stage" = "loc.poshdoor"
-
-[[object]]
 id = "loc.elfdoor"
 inherit = "loc.elfdoor"
 contentGroup = "content.closed_single_door"
@@ -516,42 +450,6 @@ contentGroup = "content.opened_single_door"
 
 [object.params]
 "param.next_loc_stage" = "loc.elfdoor"
-
-[[object]]
-id = "loc.fencegate_l"
-inherit = "loc.fencegate_l"
-contentGroup = "content.closed_left_picketgate"
-
-[object.params]
-"param.next_loc_stage" = "loc.openfencegate_l"
-"param.opensound" = "synth.gate_open"
-
-[[object]]
-id = "loc.openfencegate_l"
-inherit = "loc.openfencegate_l"
-contentGroup = "content.opened_left_picketgate"
-
-[object.params]
-"param.closesound" = "synth.gate_close"
-"param.next_loc_stage" = "loc.fencegate_l"
-
-[[object]]
-id = "loc.fencegate_r"
-inherit = "loc.fencegate_r"
-contentGroup = "content.closed_right_picketgate"
-
-[object.params]
-"param.next_loc_stage" = "loc.openfencegate_r"
-"param.opensound" = "synth.gate_open"
-
-[[object]]
-id = "loc.openfencegate_r"
-inherit = "loc.openfencegate_r"
-contentGroup = "content.opened_right_picketgate"
-
-[object.params]
-"param.closesound" = "synth.gate_close"
-"param.next_loc_stage" = "loc.fencegate_r"
 
 [[object]]
 id = "loc.achey_tree"
@@ -757,11 +655,6 @@ contentGroup = "content.tree"
 "param.skill_productitem" = "obj.logs"
 "param.skill_xp" = 250
 "param.next_loc_stage" = "loc.mdaughter_passable_tree_stump"
-
-[[object]]
-id = "loc.fai_varrock_posh_bookcase_short_east_offset"
-inherit = "loc.fai_varrock_posh_bookcase_short_east_offset"
-contentGroup = "content.bookcase"
 
 [[object]]
 id = "loc.fat_cow"
@@ -1091,11 +984,6 @@ contentGroup = "content.ladder_down"
 id = "loc.ladder_directional"
 inherit = "loc.ladder_directional"
 contentGroup = "content.ladder_up"
-
-[[object]]
-id = "loc.ladder_from_cellar"
-inherit = "loc.ladder_from_cellar"
-contentGroup = "content.dungeonladder_up"
 
 [[object]]
 id = "loc.fai_wiztower_spiralstairs"
@@ -1536,6 +1424,11 @@ inherit = "loc.range"
 contentGroup = "content.cooking_range_standard"
 
 [[object]]
+id = "loc.aluft_gnome_cooker"
+inherit = "loc.aluft_gnome_cooker"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
 id = "loc.lunar_pirate_cooking_range"
 inherit = "loc.lunar_pirate_cooking_range"
 contentGroup = "content.cooking_range_standard"
@@ -1558,6 +1451,141 @@ contentGroup = "content.cooking_range_standard"
 [[object]]
 id = "loc.ds2_guild_cooking_range"
 inherit = "loc.ds2_guild_cooking_range"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.100_dave_stove"
+inherit = "loc.100_dave_stove"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.ahoy_range"
+inherit = "loc.ahoy_range"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.aluft_gnome_cooker"
+inherit = "loc.aluft_gnome_cooker"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.cam_torum_stove"
+inherit = "loc.cam_torum_stove"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.con_contract_falador_south_range_fixed"
+inherit = "loc.con_contract_falador_south_range_fixed"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.darkm_middle_range"
+inherit = "loc.darkm_middle_range"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.darkm_poor_range"
+inherit = "loc.darkm_poor_range"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.darkm_rich_range"
+inherit = "loc.darkm_rich_range"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.elf_village_range"
+inherit = "loc.elf_village_range"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.elid_clay_oven"
+inherit = "loc.elid_clay_oven"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.fairy_range"
+inherit = "loc.fairy_range"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.fortis_stove"
+inherit = "loc.fortis_stove"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.fossil_range_built"
+inherit = "loc.fossil_range_built"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.furnace_clay01_twilight"
+inherit = "loc.furnace_clay01_twilight"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.iznot_clay_range"
+inherit = "loc.iznot_clay_range"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.kr_sin_range"
+inherit = "loc.kr_sin_range"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.lunar_moonclan_cooker_small"
+inherit = "loc.lunar_moonclan_cooker_small"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.mah3_base_range"
+inherit = "loc.mah3_base_range"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.piscarilius_range"
+inherit = "loc.piscarilius_range"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.range_lassar01_default01"
+inherit = "loc.range_lassar01_default01"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.range_lassar01_default01_shadow"
+inherit = "loc.range_lassar01_default01_shadow"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.slp_poor_stove"
+inherit = "loc.slp_poor_stove"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.slp_stove"
+inherit = "loc.slp_stove"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.sorceress_range"
+inherit = "loc.sorceress_range"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.stove_clay01_talkasti01"
+inherit = "loc.stove_clay01_talkasti01"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.stove_clay01_talkasti01_noop"
+inherit = "loc.stove_clay01_talkasti01_noop"
+contentGroup = "content.cooking_range_standard"
+
+[[object]]
+id = "loc.swan_stove"
+inherit = "loc.swan_stove"
 contentGroup = "content.cooking_range_standard"
 
 [[object]]

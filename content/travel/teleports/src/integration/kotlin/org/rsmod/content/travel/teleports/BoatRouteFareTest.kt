@@ -116,12 +116,12 @@ class BoatRouteFareTest {
     fun GameTestState.`Barnaby collects the direct fare without taking excess coins`() {
         val legs =
             listOf(
-                Leg("npc.captain_barnaby", InteractionOp.Op3, ARDOUGNE, BRIMHAVEN, 30),
-                Leg("npc.captain_barnaby", InteractionOp.Op4, ARDOUGNE, RIMMINGTON, 30),
-                Leg("npc.captain_barnaby_karamja", InteractionOp.Op3, BRIMHAVEN, ARDOUGNE, 30),
-                Leg("npc.captain_barnaby_karamja", InteractionOp.Op4, BRIMHAVEN, RIMMINGTON, 30),
-                Leg("npc.captain_barnaby_rimmington", InteractionOp.Op3, RIMMINGTON, ARDOUGNE, 30),
-                Leg("npc.captain_barnaby_rimmington", InteractionOp.Op4, RIMMINGTON, BRIMHAVEN, 30),
+                Leg("npc.captain_barnaby", InteractionOp.Op3, ARDOUGNE, BRIMHAVEN_DECK, 30),
+                Leg("npc.captain_barnaby", InteractionOp.Op4, ARDOUGNE, RIMMINGTON_DECK, 30),
+                Leg("npc.captain_barnaby_karamja", InteractionOp.Op3, BRIMHAVEN, ARDOUGNE_DECK, 30),
+                Leg("npc.captain_barnaby_karamja", InteractionOp.Op4, BRIMHAVEN, RIMMINGTON_DECK, 30),
+                Leg("npc.captain_barnaby_rimmington", InteractionOp.Op3, RIMMINGTON, ARDOUGNE_DECK, 30),
+                Leg("npc.captain_barnaby_rimmington", InteractionOp.Op4, RIMMINGTON, BRIMHAVEN_DECK, 30),
             )
         for (leg in legs) {
             for (gloves in listOf(false, true)) {
@@ -212,6 +212,9 @@ class BoatRouteFareTest {
         val ARDOUGNE = CoordGrid(2683, 3271)
         val BRIMHAVEN = CoordGrid(2772, 3234)
         val RIMMINGTON = CoordGrid(2915, 3225)
+        val ARDOUGNE_DECK = CoordGrid(2683, 3263, 1)
+        val BRIMHAVEN_DECK = CoordGrid(2775, 3233, 1)
+        val RIMMINGTON_DECK = CoordGrid(2915, 3221, 1)
         val GLOVES =
             listOf(
                 "obj.atjun_gloves_easy",

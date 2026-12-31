@@ -17,6 +17,7 @@ import org.rsmod.api.table.TeleportRouteRow
 import org.rsmod.content.travel.teleports.RouteTravel.ride
 import org.rsmod.content.travel.teleports.TravelRequirements.canReach
 import org.rsmod.content.travel.teleports.TravelRequirements.checkReach
+import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
@@ -31,18 +32,15 @@ class BoatRouteScript : PluginScript() {
         for ((key, routes) in byTarget) {
             val (target, op) = key
             if (target.startsWith("npc.")) {
-                val barnaby = target in BARNABY_TARGETS
-                onNpcOp(target, op) { sail(routes, barnaby) }
+                onNpcOp(target, op) { sail(routes) }
             } else {
                 onLocOp(target, op) { sail(routes) }
             }
         }
+        onOpLoc1("loc.brimhavenshipplank_off") { disembark(ARDOUGNE_DOCK) }
     }
 
-    private suspend fun ProtectedAccess.sail(
-        routes: List<TeleportRouteRow>,
-        barnaby: Boolean = false,
-    ) {
+    private suspend fun ProtectedAccess.sail(routes: List<TeleportRouteRow>) {
         val here = routes.filter { it.origin.chebyshevDistance(coords) <= NEARBY }
         if (here.isEmpty()) {
             mes("Nothing sails from here.")
@@ -70,17 +68,40 @@ class BoatRouteScript : PluginScript() {
             if (!invDel(inv, "obj.coins", fare, ignoreVirtualStorage = true).success) {
                 return
             }
-            // Barnaby's payment message must reach the client before the tracking varp.
-            if (barnaby) {
+            val payee = route.payee
+            // A named payee's message must reach the client before the tracking varp.
+            if (payee != null) {
                 // UNVERIFIED: payment wording at the discounted fare (wiki description)
-                mes("You pay Captain Barnaby $fare coins.")
+                mes("You pay $payee $fare coins.")
             }
             vars["varp.tracking_coins_lost"] += fare
-            if (!barnaby) {
+            if (payee == null) {
                 mes("You pay the boarding charge of $fare coins.")
             }
         }
-        ride(route.destination(), DEPART_MESSAGE)
+        if (route.landsOnDeck) {
+            sailToDeck(route)
+        } else {
+            ride(route.destination(), DEPART_MESSAGE)
+        }
+    }
+
+    private suspend fun ProtectedAccess.sailToDeck(route: TeleportRouteRow) {
+        ifClose()
+        actionDelay = mapClock + VOYAGE_TICKS + DECK_TICKS
+        midiJingle(VOYAGE_JINGLE)
+        fadeOverlay(0, 255, 0, 0, FADE_CYCLES)
+        delay(VOYAGE_TICKS)
+        mes("You board the ship and sail to ${route.name}.")
+        telejump(route.destination)
+        delay(DECK_TICKS)
+        fadeOverlay(0, 0, 0, 255, FADE_CYCLES)
+        closeFadeOverlay(cycles = 2)
+    }
+
+    private suspend fun ProtectedAccess.disembark(dock: CoordGrid) {
+        arriveDelay()
+        telejump(dock)
     }
 
     private fun ProtectedAccess.hasKaramjaGloves(): Boolean =
@@ -140,11 +161,10 @@ class BoatRouteScript : PluginScript() {
         private const val MENU_TITLE = "Where would you like to go?"
         private const val CANCEL = "Cancel"
         private const val DEPART_MESSAGE = "You set off across the water."
-        private val BARNABY_TARGETS =
-            setOf(
-                "npc.captain_barnaby_ardougne_model",
-                "npc.captain_barnaby_karamja",
-                "npc.captain_barnaby_rimmington",
-            )
+        private const val VOYAGE_JINGLE = "jingle.sailing_journey_short"
+        private const val VOYAGE_TICKS = 3
+        private const val DECK_TICKS = 2
+        private const val FADE_CYCLES = 50
+        private val ARDOUGNE_DOCK = CoordGrid(2683, 3266, 0)
     }
 }

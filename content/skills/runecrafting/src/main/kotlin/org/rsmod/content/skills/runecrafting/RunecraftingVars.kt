@@ -6,7 +6,9 @@ import org.rsmod.game.entity.Player
 
 internal var Player.bloodEssenceCharges by intVarBit("varbit.blood_essence_charges")
 
-internal var Player.bindingNecklaceCharges by intVarBit("varbit.binding_necklace_charges")
+internal const val BINDING_NECKLACE_CHARGES_VARP = "varp.necklace_of_binding"
+
+internal var Player.bindingNecklaceCharges by intVarp(BINDING_NECKLACE_CHARGES_VARP)
 
 internal var Player.mediumPouchDegradeThreshold by intVarp("varp.rcu_pouch_degradation_med")
 

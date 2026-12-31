@@ -89,8 +89,11 @@ class BoatRouteScript : PluginScript() {
     private suspend fun ProtectedAccess.sailToDeck(route: TeleportRouteRow) {
         ifClose()
         actionDelay = mapClock + VOYAGE_TICKS + DECK_TICKS
-        midiJingle(VOYAGE_JINGLE)
-        fadeOverlay(0, 255, 0, 0, FADE_CYCLES)
+        // The client must receive the debited inventory before the departure starts.
+        player.afterInventoryUpdates {
+            midiJingle(VOYAGE_JINGLE)
+            fadeOverlay(0, 255, 0, 0, FADE_CYCLES)
+        }
         delay(VOYAGE_TICKS)
         mes("You board the ship and sail to ${route.name}.")
         telejump(route.destination)

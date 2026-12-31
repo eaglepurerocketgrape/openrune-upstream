@@ -3,12 +3,16 @@ package org.rsmod.content.travel.teleports
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.util.Wearpos
+import net.rsprot.protocol.game.outgoing.inv.UpdateInvPartial
 import net.rsprot.protocol.game.outgoing.misc.player.MessageGame
+import net.rsprot.protocol.game.outgoing.misc.player.RunClientScript
+import net.rsprot.protocol.game.outgoing.sound.MidiJingle
 import net.rsprot.protocol.game.outgoing.varp.VarpSmall
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import org.rsmod.api.player.interact.NpcInteractions
+import org.rsmod.api.player.startInvTransmit
 import org.rsmod.api.testing.GameTestState
 import org.rsmod.api.testing.scope.GameTestScope
 import org.rsmod.game.entity.Npc
@@ -138,8 +142,9 @@ class BoatRouteFareTest {
                             player.worn[Wearpos.Hands.slot] = InvObj("obj.atjun_gloves_elite")
                         }
                         val before = player.inv.objs.toList()
+                        player.startInvTransmit(player.inv)
                         // Varps are only sent once the player has been through a tick.
-                        player.processedMapClock = 1
+                        advance(ticks = 2)
                         sail(leg.npc, leg.op)
                         val paid = coins >= fare
                         if (paid && !gloves) {
@@ -160,6 +165,17 @@ class BoatRouteFareTest {
                             val tracking =
                                 sent.indexOfFirst { it is VarpSmall && it.id == coinsLost }
                             assertTrue(message in 0 until tracking)
+                            // The departure must not start until the coin update has been sent.
+                            assertEquals(0, client.countOf<MidiJingle>())
+                            advance(ticks = 1)
+                            val update =
+                                sent.indexOfFirst {
+                                    it is UpdateInvPartial && it.inventoryId == player.inv.type.id
+                                }
+                            val jingle = sent.indexOfFirst { it is MidiJingle }
+                            val fade = sent.indexOfFirst { it is RunClientScript && it.id == 948 }
+                            assertTrue(update in 0 until jingle)
+                            assertTrue(jingle < fade)
                         }
                         advance(ticks = 7)
                         assertEquals(if (paid) leg.destination else leg.origin, player.coords)

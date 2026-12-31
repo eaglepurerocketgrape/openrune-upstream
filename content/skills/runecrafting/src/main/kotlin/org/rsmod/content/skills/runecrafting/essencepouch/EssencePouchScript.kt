@@ -10,6 +10,7 @@ import org.rsmod.api.script.onEvent
 import org.rsmod.api.script.onOpHeld1
 import org.rsmod.api.script.onOpHeld2
 import org.rsmod.api.script.onOpHeld3
+import org.rsmod.api.script.onPlayerLogin
 import org.rsmod.game.inv.isType
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
@@ -17,23 +18,25 @@ import org.rsmod.plugin.scripts.ScriptContext
 class EssencePouchScript : PluginScript() {
 
     override fun ScriptContext.startup() {
+        EssencePouch.validateClientTypeCodes()
         EssencePouch.Tier.entries.flatMap { it.items.toList() }.forEach { pouch ->
-            onOpHeld1(pouch) { toggleFillOrEmpty(it.slot) }
+            onOpHeld1(pouch) { usePouch(it.slot, defaultOp = true) }
             onOpHeld2(pouch) { checkPouch(it.slot) }
-            onOpHeld3(pouch) { emptyPouch(it.slot) }
+            onOpHeld3(pouch) { usePouch(it.slot, defaultOp = false) }
         }
+        onPlayerLogin { EssencePouch.syncClientTypes(player) }
         onEvent<HeldDropEvents.Drop> {
             EssencePouch.tierForInvObj(obj)?.let { EssencePouch.clearStorage(player, it) }
         }
     }
 
-    private fun ProtectedAccess.toggleFillOrEmpty(slot: Int) {
+    private fun ProtectedAccess.usePouch(slot: Int, defaultOp: Boolean) {
         val pouchObj = inv[slot] ?: return
         val tier = EssencePouch.tierForInvObj(pouchObj) ?: return
-        if (EssencePouch.storedAmount(player, tier) > 0) {
-            emptyPouch(slot)
-        } else {
+        if (EssencePouch.defaultOpFills(player, tier) == defaultOp) {
             fillPouch(slot)
+        } else {
+            emptyPouch(slot)
         }
     }
 
@@ -46,10 +49,14 @@ class EssencePouchScript : PluginScript() {
             return
         }
 
-        val essenceType = EssencePouch.fillableEssences.firstOrNull { inv.physicalCount(it) > 0 } ?: run {
-            mes("You do not have any essence to fill your pouch with.")
-            return
-        }
+        val storedType = EssencePouch.storedEssenceTypeName(player, tier)
+        val essenceType =
+            storedType?.takeIf { inv.physicalCount(it) > 0 }
+                ?: EssencePouch.fillableEssences.firstOrNull { inv.physicalCount(it) > 0 }
+                ?: run {
+                    mes("You do not have any essence to fill your pouch with.")
+                    return
+                }
 
         val capacityBefore = EssencePouch.capacity(player, tier)
         val freeSpace = EssencePouch.freeSpace(player, tier)
@@ -140,7 +147,6 @@ class EssencePouchScript : PluginScript() {
         }
 
         EssencePouch.removeStoredFromTier(player, tier, added)
-        mes("You empty $added essence${if (added != 1) "s" else ""} from the pouch.")
     }
 
     private fun ProtectedAccess.checkPouch(slot: Int) {

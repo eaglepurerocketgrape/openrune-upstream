@@ -12,6 +12,7 @@ import org.rsmod.api.mechanics.burn.Burn
 import org.rsmod.api.mechanics.toxins.Toxin.cureAllToxins
 import org.rsmod.api.player.death.DEATH_CAUSE_ATTR
 import org.rsmod.api.player.death.DeathCause
+import org.rsmod.api.player.death.deathInProgress
 import org.rsmod.api.player.hasProtectItemPrayer
 import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.midiJingle
@@ -44,10 +45,15 @@ constructor(
     private var Player.insideWilderness by boolVarBit("varbit.inside_wilderness")
 
     public suspend fun death(access: ProtectedAccess) {
-        for (hook in deathOverrideHooks) {
-            if (with(hook) { access.override() }) return
+        access.player.deathInProgress = 1
+        try {
+            for (hook in deathOverrideHooks) {
+                if (with(hook) { access.override() }) return
+            }
+            access.deathSequence()
+        } finally {
+            access.player.deathInProgress = 0
         }
-        access.deathSequence()
     }
 
     private suspend fun ProtectedAccess.deathSequence() {

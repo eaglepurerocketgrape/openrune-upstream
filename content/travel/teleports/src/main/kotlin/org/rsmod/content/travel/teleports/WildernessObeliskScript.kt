@@ -6,8 +6,13 @@ import dev.openrune.rscm.RSCMType
 import dev.openrune.types.ObjectServerType
 import dev.openrune.types.aconverted.SpotanimType
 import jakarta.inject.Inject
+import org.rsmod.api.area.checker.AreaChecker
+import org.rsmod.api.player.death.deathInProgress
+import org.rsmod.api.player.hook.PlayerTeleportValidator
+import org.rsmod.api.player.hook.TeleportType
 import org.rsmod.api.player.output.spam
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.stat.hitpoints
 import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.random.GameRandom
@@ -30,8 +35,8 @@ import org.rsmod.routefinder.collision.CollisionFlagMap
  * The six Wilderness obelisks. Each is four pillars around a 3x3 pad, whose centres are the
  * `wilderness_obelisk` rows of `teleport_destination`.
  *
- * Touching a pillar lights all four. A few ticks later everyone standing on the pad is sent to a
- * random tile of another obelisk's pad: a random obelisk for `Activate`, or the one saved in
+ * Touching a pillar lights all four. A few ticks later eligible riders are sent to a random tile
+ * of another obelisk's pad: a random obelisk for `Activate`, or the one saved in
  * `varbit.wilderness_portal_choice` for `Teleport to Destination`. `Set Destination` only saves
  * that choice. Both of those need the Hard Wilderness Diary reward, as in OSRS. The countdown runs
  * on the world queue, so the player who touched the pillar is free to step onto the pad meanwhile.
@@ -45,6 +50,8 @@ constructor(
     private val worldQueues: WorldQueueList,
     private val collision: CollisionFlagMap,
     private val random: GameRandom,
+    private val teleportValidator: PlayerTeleportValidator,
+    private val areaChecker: AreaChecker,
 ) : PluginScript() {
     private val obelisks: List<TeleportDestination> by lazy { TeleportNetworks.of(NETWORK) }
     private val active = mutableSetOf<Int>()
@@ -116,16 +123,28 @@ constructor(
             soundSynth(TOUCH_SOUND, delay = TOUCH_SOUND_DELAY)
         }
         worldQueues.add(CHARGE_TICKS) {
-            val riders = playersOnPad(centre)
+            val riders = playerList.filter { it.isOnPad(centre) && it.canRide }
             riders.forEach { it.anim(TELEPORT_ANIM) }
             for (tile in padTiles(centre)) {
                 worldRepo.spotanimMap(teleportSpotanim, tile, height = TELEPORT_SPOTANIM_HEIGHT)
             }
             worldQueues.add(TRAVEL_TICKS) {
                 val arrivals = padTiles(obelisks[to].coords)
-                for (rider in riders.filter { it.isOnPad(centre) }) {
-                    rider.spam("Ancient magic teleports you to a place within the wilderness!")
-                    PathingEntityCommon.telejump(rider, collision, random.pick(arrivals))
+                for (rider in riders) {
+                    if (!rider.isSlotAssigned || !rider.isOnPad(centre) || !rider.canRide) {
+                        continue
+                    }
+                    val denial =
+                        teleportValidator.validate(
+                            rider,
+                            TeleportType.WildernessLevelExempt,
+                            areaChecker,
+                        )
+                    // UNVERIFIED: No message when obelisk travel is denied (guess).
+                    if (denial == null) {
+                        rider.spam("Ancient magic teleports you to a place within the wilderness!")
+                        PathingEntityCommon.telejump(rider, collision, random.pick(arrivals))
+                    }
                     rider.resetAnim()
                 }
                 active -= from
@@ -133,13 +152,15 @@ constructor(
         }
     }
 
+    // A logging-out player keeps its slot until the save ends, and regen can heal a queued death.
+    private val Player.canRide: Boolean
+        get() =
+            canProcess && hitpoints > 0 && "queue.death" !in queueList && deathInProgress == 0
+
     private fun obeliskAt(coords: CoordGrid): Int? =
         obelisks.indices.firstOrNull {
             obelisks[it].coords.chebyshevDistance(coords) <= PILLAR_RANGE
         }
-
-    private fun playersOnPad(centre: CoordGrid): List<Player> =
-        playerList.filter { it.isOnPad(centre) }
 
     private fun Player.isOnPad(centre: CoordGrid): Boolean =
         coords.level == centre.level && coords.chebyshevDistance(centre) <= PAD_RADIUS

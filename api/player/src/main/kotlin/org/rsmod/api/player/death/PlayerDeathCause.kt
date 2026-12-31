@@ -6,6 +6,7 @@ import dev.openrune.rscm.RSCMType
 import dev.openrune.types.HitmarkTypeGroup
 import org.rsmod.api.attr.AttributeKey
 import org.rsmod.api.config.refs.done.hitmark_groups
+import org.rsmod.api.player.vars.intVarp
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.Hit
@@ -40,6 +41,9 @@ public fun DeathCause.describe(): String =
         DeathCause.Disease -> "You died from disease."
         DeathCause.Unknown -> "You died from unknown causes."
     }
+
+/** `1` while the death handler runs; `queue.death` is already gone by then. */
+public var Player.deathInProgress: Int by intVarp("varp.death_in_progress")
 
 public fun Player.recordDeathCause(cause: DeathCause) {
     attr[DEATH_CAUSE_ATTR] = cause

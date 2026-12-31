@@ -41,6 +41,11 @@ scope = "Perm"
 transmit = "Never"
 
 [[varp]]
+id = "varp.death_in_progress"
+scope = "Temp"
+transmit = "Never"
+
+[[varp]]
 id = "varp.gravestone_npc"
 scope = "Temp"
 transmit = "Never"

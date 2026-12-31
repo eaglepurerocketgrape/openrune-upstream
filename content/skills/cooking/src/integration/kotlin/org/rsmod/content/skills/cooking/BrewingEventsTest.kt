@@ -9,7 +9,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import org.rsmod.api.account.character.main.CharacterAccountRepository
+import org.rsmod.api.player.input.ResumePauseButtonInput
 import org.rsmod.api.player.interact.LocUInteractions
+import org.rsmod.api.player.ui.ifClose
 import org.rsmod.api.player.ui.ifOpenTop
 import org.rsmod.api.player.ui.ifSetEvents
 import org.rsmod.api.player.vars.varMoveSpeed
@@ -150,8 +152,8 @@ class BrewingEventsTest {
 
             use(brewer, site.vat, STUFF, deps.locUses)
             assertEquals(2, brewer.inv.count(STUFF))
-            use(brewer, site.vat, WATER, deps.locUses)
-            use(brewer, site.vat, MALT, deps.locUses)
+            addWithItemBox(brewer, site, WATER, vatState = 1, deps.locUses)
+            addWithItemBox(brewer, site, MALT, vatState = 2, deps.locUses)
             use(brewer, site.vat, STUFF, deps.locUses)
             assertEquals(1, brewer.inv.count(STUFF))
             use(brewer, site.vat, STUFF, deps.locUses)
@@ -177,9 +179,9 @@ class BrewingEventsTest {
 
             stockIngredients(restored, glasses = 1, kegs = 0)
             restored.inv[restored.inv.indices.first { restored.inv[it] == null }] = InvObj(STUFF)
-            for (item in listOf(WATER, MALT, HOPS)) {
-                use(restored, site.vat, item, deps.locUses)
-            }
+            addWithItemBox(restored, site, WATER, vatState = 1, deps.locUses)
+            addWithItemBox(restored, site, MALT, vatState = 2, deps.locUses)
+            use(restored, site.vat, HOPS, deps.locUses)
             use(restored, site.vat, STUFF, deps.locUses)
             assertEquals(1, restored.inv.count(STUFF))
             use(restored, site.vat, YEAST, deps.locUses)
@@ -290,7 +292,11 @@ class BrewingEventsTest {
         kegs: Int = 0,
     ) {
         stockIngredients(brewer, glasses, kegs)
-        for (item in listOf(WATER, MALT, HOPS, YEAST)) {
+        val emptyBuckets = brewer.inv.count(EMPTY_BUCKET)
+        addWithItemBox(brewer, site, WATER, vatState = 1, locUses)
+        assertEquals(emptyBuckets + 2, brewer.inv.count(EMPTY_BUCKET))
+        addWithItemBox(brewer, site, MALT, vatState = 2, locUses)
+        for (item in listOf(HOPS, YEAST)) {
             use(brewer, site.vat, item, locUses)
             assertEquals(0, brewer.inv.count(item))
         }
@@ -306,11 +312,29 @@ class BrewingEventsTest {
         }
     }
 
+    private fun GameTestScope.addWithItemBox(
+        brewer: Player,
+        site: Site,
+        item: String,
+        vatState: Int,
+        locUses: LocUInteractions,
+    ) {
+        use(brewer, site.vat, item, locUses)
+        assertEquals(2, brewer.inv.count(item))
+        assertEquals(vatState - 1, brewer.vars[VAT])
+        advance()
+        assertEquals(0, brewer.inv.count(item))
+        assertEquals(vatState, brewer.vars[VAT])
+        assertTrue(brewer.ui.containsModal("interface.objectbox"))
+        brewer.resumeActiveCoroutine(ResumePauseButtonInput("component.objectbox:universe", -1))
+        brewer.ifClose(eventBus)
+    }
+
     private fun GameTestScope.transfer(brewer: Player, site: Site) {
         brewer.placeAt(site.valve.coords.translateZ(-1))
         brewer.opLoc1(site.valve)
         advanceUntil({ brewer.vars[BARREL] == 2 }, timeoutTicks = 4)
-        assertEquals(0, brewer.vars["varbit.brewing_vat_varbit_1"])
+        assertEquals(0, brewer.vars[VAT])
     }
 
     private fun GameTestScope.use(brewer: Player, loc: BoundLocInfo, item: String, locUses: LocUInteractions) {
@@ -339,10 +363,12 @@ class BrewingEventsTest {
     private companion object {
         const val BARREL = "varbit.brewing_barrel_varbit_1"
         const val COOKING = "stat.cooking"
+        const val EMPTY_BUCKET = "obj.bucket_empty"
         const val GLASS = "obj.beer_glass"
         const val KEG = "obj.calquat_fruit_keg_empty"
         const val HOPS = "obj.yanillian_hops"
         const val MALT = "obj.barley_malt"
+        const val VAT = "varbit.brewing_vat_varbit_1"
         const val WATER = "obj.bucket_water"
         const val YEAST = "obj.ale_yeast"
         const val STUFF = "obj.brew_hyper_yeast"

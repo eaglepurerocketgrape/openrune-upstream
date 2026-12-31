@@ -33,3 +33,15 @@ id = "varp.farming_growth_millis"
 isServerOnly = true
 scope = "Perm"
 transmit = "Never"
+
+[[varp]]
+id = "varp.farming_growth_observed_minute"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"
+
+[[varp]]
+id = "varp.farming_growth_observed_millis"
+isServerOnly = true
+scope = "Perm"
+transmit = "Never"

@@ -1,5 +1,8 @@
 package org.rsmod.content.skills.farming
 
+import dev.openrune.ServerCacheManager
+import dev.openrune.types.varp.VarpLifetime
+import io.mockk.mockk
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -9,7 +12,11 @@ import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
+import org.rsmod.api.stats.xpmod.XpModifiers
+import org.rsmod.events.EventBus
 import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.PlayerPersistenceHints
+import org.rsmod.map.CoordGrid
 
 @Execution(ExecutionMode.SAME_THREAD)
 @ResourceLock("ServerCacheManager")
@@ -23,6 +30,37 @@ class FarmingClockTest {
         assertEquals(NOW + 123, FarmingClock.millis(player, NOW + 123))
         assertEquals(NOW + 60_001, FarmingClock.millis(player, NOW + 60_001))
         assertEquals(2000L, FarmingClock.cycle(player, 5, NOW + 60_001))
+    }
+
+    @Test
+    fun `three refreshes within one growth minute do not signal autosave`() {
+        val player = player().apply {
+            client = SilentClient()
+            coords = CoordGrid(0, 0, 0)
+            processedMapClock = 1
+        }
+        val service = FarmingService(
+            XpModifiers(emptySet()), mockk(), EventBus(), FarmingSiteAccess(mockk()), mockk()
+        )
+        service.refresh(player, NOW)
+        // The observed sample is permanent too, but is written without asking for a save.
+        fun anchors() = ANCHORS.map { player.vars[it] }
+        val saved = anchors()
+
+        var persistenceHints = 0
+        PlayerPersistenceHints.bind { if (it === player) persistenceHints++ }
+        try {
+            for (elapsed in listOf(6_000L, 12_000L, 18_000L)) {
+                service.refresh(player, NOW + elapsed)
+                assertEquals(saved, anchors())
+                assertEquals(0, persistenceHints)
+            }
+            service.refresh(player, NOW + 60_000)
+            assertEquals(10_001, player.vars["varp.farming_clock"])
+            assertEquals(1, persistenceHints)
+        } finally {
+            PlayerPersistenceHints.bind {}
+        }
     }
 
     @Test
@@ -73,8 +111,9 @@ class FarmingClockTest {
         val original = player()
         FarmingClock.setRate(original, 5, NOW + 123)
         FarmingClock.millis(original, NOW + 1123)
-        val restored = player().apply { vars.backing.putAll(original.vars.backing) }
+        val restored = restore(original)
         assertEquals(5, restored.farmingGrowthRate)
+        assertEquals(NOW + 5123, FarmingClock.millis(restored, NOW + 623))
         assertEquals(NOW + 305_123, FarmingClock.millis(restored, NOW + 61_123))
         assertEquals(NOW + 305_123, FarmingClock.millis(restored, NOW + 61_123))
     }
@@ -83,17 +122,22 @@ class FarmingClockTest {
     fun `advance applies growth minutes once and future time continues at selected rate`() {
         val player = player()
         FarmingClock.setRate(player, 5, NOW)
-        FarmingClock.advance(player, 10, NOW)
-        assertEquals(NOW + 600_000, FarmingClock.millis(player, NOW))
-        assertEquals(NOW + 900_000, FarmingClock.millis(player, NOW + 60_000))
+        assertEquals(NOW + 30_000, FarmingClock.millis(player, NOW + 6_000))
+        FarmingClock.advance(player, 10, NOW + 8_000)
+        val restored = restore(player)
+        assertEquals(NOW + 640_000, FarmingClock.millis(restored, NOW + 8_000))
+        assertEquals(NOW + 900_000, FarmingClock.millis(restored, NOW + 60_000))
     }
 
     @Test
     fun `backward wall clock cannot reverse or double count growth`() {
         val player = player()
         FarmingClock.millis(player, NOW)
-        assertEquals(NOW, FarmingClock.millis(player, NOW - 1000))
         assertEquals(NOW + 1000, FarmingClock.millis(player, NOW + 1000))
+        assertEquals(NOW + 1000, FarmingClock.millis(player, NOW - 1000))
+        assertEquals(NOW + 1500, FarmingClock.millis(player, NOW + 1500))
+        // A world-type switch saves without logging out, then reloads the permanent vars.
+        assertEquals(NOW + 1500, FarmingClock.millis(restore(player), NOW - 1000))
     }
 
     @Test
@@ -147,8 +191,23 @@ class FarmingClockTest {
         VarPlayerIntMapSetter.set(this, "varp.farming_growth_offset", 32)
     }
 
+    private fun restore(original: Player): Player =
+        Player().apply { vars.backing.putAll(permanentVars(original)) }
+
+    private fun permanentVars(player: Player): Map<Int, Int> =
+        player.vars.backing.filterKeys { ServerCacheManager.getVarp(it)?.scope == VarpLifetime.Perm }
+
     companion object {
         private const val NOW = 600_000_000L
+
+        private val ANCHORS =
+            listOf(
+                "varp.farming_growth_applied_rate",
+                "varp.farming_growth_real_minute",
+                "varp.farming_growth_real_millis",
+                "varp.farming_growth_minute",
+                "varp.farming_growth_millis",
+            )
 
         @JvmStatic @BeforeAll fun cache() { loadFarmingTestCache() }
     }

@@ -3,6 +3,10 @@ plugins {
     id("integration-test-suite")
 }
 
+kotlin.target.compilations.named("integration") {
+    associateWith(kotlin.target.compilations.getByName("main"))
+}
+
 dependencies {
     implementation(projects.api.bossHpBarPlugin)
     implementation(projects.api.bosses)
@@ -25,7 +29,11 @@ dependencies {
     implementation(projects.content.interfaces.collectionLog)
     implementation(projects.content.other.pets)
     implementation(projects.content.skills.utils)
+    integrationImplementation(libs.jackson.databind)
     integrationImplementation(libs.mockk)
+    integrationImplementation(projects.api.account)
+    integrationImplementation(projects.api.db)
     integrationImplementation(projects.api.dropTablePlugin)
+    integrationImplementation(projects.api.invPlugin)
     integrationImplementation(projects.content.drops)
 }

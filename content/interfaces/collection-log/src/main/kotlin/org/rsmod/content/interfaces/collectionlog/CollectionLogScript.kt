@@ -12,6 +12,7 @@ import org.rsmod.api.player.ui.ifOpenOverlay
 import org.rsmod.api.player.ui.ifSetEvents
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.player.vars.intVarBit
+import org.rsmod.api.player.vars.intVarp
 import org.rsmod.api.script.onIfClose
 import org.rsmod.api.script.onIfOpen
 import org.rsmod.api.script.onIfOverlayButton
@@ -24,6 +25,8 @@ import org.rsmod.plugin.scripts.ScriptContext
 class CollectionLogScript @Inject constructor(private val eventBus: EventBus) : PluginScript() {
     private var Player.lastTab: Int by intVarBit("varbit.collection_last_tab")
     private var Player.lastCategory: Int by intVarBit("varbit.collection_last_category")
+    private var Player.logRuneday: Int by intVarBit("varbit.current_runeday")
+    private val Player.serverRuneday: Int by intVarp("varp.date_runeday")
 
     override fun ScriptContext.startup() {
         onPlayerInit { CollectionLog.initializeOverviewSlots(player) }
@@ -171,6 +174,8 @@ class CollectionLogScript @Inject constructor(private val eventBus: EventBus) : 
     private fun Player.drawCollectionOverview() {
         applyCollectionCount()
         applyTabCounts()
+        // The client dates the latest items relative to this.
+        logRuneday = serverRuneday
         runClientScript(
             "clientscript.[clientscript,collection_overview_draw]".asRSCM(RSCMType.CLIENTSCRIPT),
             "component.collection_overview:subsection_general_content".asRSCM(RSCMType.COMPONENT),

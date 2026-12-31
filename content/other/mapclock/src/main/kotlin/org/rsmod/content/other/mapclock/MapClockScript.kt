@@ -2,7 +2,6 @@ package org.rsmod.content.other.mapclock
 
 import jakarta.inject.Inject
 import java.time.Instant
-import java.time.temporal.ChronoUnit
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.player.vars.intVarp
 import org.rsmod.api.script.onEvent
@@ -20,14 +19,11 @@ class MapClockScript @Inject constructor(private val clock: MapClock) : PluginSc
     private var Player.dateMinutes by intVarp("varp.date_minutes")
     private var Player.msPastMinute by intVarBit("varbit.date_milliseconds_past_minute")
     private var Player.secsPastMinute by intVarBit("varbit.date_seconds_past_minute")
-    private var Player.runeday by intVarBit("varbit.current_runeday")
+    private var Player.runeday by intVarp("varp.date_runeday")
 
     override fun ScriptContext.startup() {
         onEvent<SessionStateEvent.PrepareLogin> { player.syncDate(System.currentTimeMillis()) }
-        onPlayerLogin {
-            player.initClockTimer()
-            player.runeday = currentRuneday()
-        }
+        onPlayerLogin { player.initClockTimer() }
         onPlayerSoftTimer("timer.map_clock") { player.incrementClock() }
     }
 
@@ -41,7 +37,7 @@ class MapClockScript @Inject constructor(private val clock: MapClock) : PluginSc
     }
 
     // Live order: date_minutes (only when the wall-clock minute rolls over), then the two
-    // date_vars varbits, then map_clock.
+    // date_vars varbits, map_clock and date_runeday (only when the day rolls over).
     private fun Player.syncDate(now: Long) {
         val minute = (now / MILLIS_PER_MINUTE).toInt()
         if (dateMinutes != minute) {
@@ -50,13 +46,16 @@ class MapClockScript @Inject constructor(private val clock: MapClock) : PluginSc
         msPastMinute = (now % 1000).toInt()
         secsPastMinute = ((now / 1000) % 60).toInt()
         mapClock = clock.cycle
-    }
 
-    private fun currentRuneday(): Int =
-        ChronoUnit.DAYS.between(RUNEDATE_EPOCH, Instant.now()).toInt()
+        val day = ((now - RUNEDATE_EPOCH_MILLIS) / MILLIS_PER_DAY).toInt()
+        if (runeday != day) {
+            runeday = day
+        }
+    }
 
     private companion object {
         const val MILLIS_PER_MINUTE = 60_000L
-        val RUNEDATE_EPOCH: Instant = Instant.parse("2002-02-27T00:00:00Z")
+        const val MILLIS_PER_DAY = 24 * 60 * MILLIS_PER_MINUTE
+        val RUNEDATE_EPOCH_MILLIS = Instant.parse("2002-02-27T00:00:00Z").toEpochMilli()
     }
 }

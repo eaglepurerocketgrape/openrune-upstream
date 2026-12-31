@@ -2,6 +2,7 @@ package org.rsmod.content.skills.fletching
 
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.vars.intVarBit
+import org.rsmod.api.player.vars.intVarp
 import org.rsmod.api.script.onOpHeld3
 import org.rsmod.api.script.onOpWorn2
 import org.rsmod.api.script.onOpWorn3
@@ -11,7 +12,7 @@ import org.rsmod.plugin.scripts.ScriptContext
 
 private var Player.fletchingCapeUses by intVarBit("varbit.fletching_cape_uses")
 private var Player.fletchingCapeDay by intVarBit("varbit.fletching_cape_day")
-private var Player.runeday by intVarBit("varbit.current_runeday")
+private var Player.runeday by intVarp("varp.date_runeday")
 
 class FletchingCapeScript : PluginScript() {
     override fun ScriptContext.startup() {

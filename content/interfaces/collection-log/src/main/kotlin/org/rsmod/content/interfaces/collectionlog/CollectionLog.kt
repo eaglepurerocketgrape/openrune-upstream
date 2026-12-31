@@ -7,7 +7,7 @@ import org.rsmod.api.invtx.invAdd
 import org.rsmod.api.player.output.ClientScripts
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
-import org.rsmod.api.player.vars.intVarBit
+import org.rsmod.api.player.vars.intVarp
 import org.rsmod.game.entity.Player
 
 public object CollectionLog {
@@ -17,7 +17,7 @@ public object CollectionLog {
 
     private const val EMPTY_SLOT = -1
 
-    private var Player.runeday: Int by intVarBit("varbit.current_runeday")
+    private var Player.runeday: Int by intVarp("varp.date_runeday")
 
     public fun initializeOverviewSlots(player: Player) {
         for (slot in 0 until LATEST_ITEM_SLOT_COUNT) {

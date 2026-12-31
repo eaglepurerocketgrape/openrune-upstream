@@ -1,10 +1,14 @@
 package dtx.rs
 
+import dtx.core.ArgKey
 import dtx.core.ArgMap
 import dtx.core.RollResult
 import dtx.core.Rollable
 import dtx.core.flattenToList
 import dtx.table.TableHooks
+
+/** Main-table rolls that something outside the table has taken the place of on this kill. */
+public val REPLACED_MAIN_ROLLS: ArgKey<Int> = ArgKey("replacedMainRolls", 0)
 
 public class RSDropTable<T, R>(
     public override val tableIdentifier: String,
@@ -31,7 +35,7 @@ public class RSDropTable<T, R>(
         results.add(guaranteed.roll(target, otherArgs))
         results.add(preRoll.roll(target, otherArgs))
         results.add(separateRolls.roll(target, otherArgs))
-        repeat(mainRolls) { results.add(mainTable.roll(target, otherArgs)) }
+        repeat(mainRolls - otherArgs[REPLACED_MAIN_ROLLS]) { results.add(mainTable.roll(target, otherArgs)) }
         results.add(tertiaries.roll(target, otherArgs))
 
         return results.flattenToList()

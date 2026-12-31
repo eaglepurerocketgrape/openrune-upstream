@@ -165,10 +165,16 @@ object MortimerAssignment {
         recordLastAssignmentExtras(access.player, amount, modifier)
     }
 
-    fun clueDropRateBoostPercent(player: Player, npc: Npc?): Int {
+    fun clueDropRateBoostPercent(player: Player, npc: Npc?): Int =
+        taskBoostPercent(player, npc, MortimerModifiers.MODIFIER_CLUES)
+
+    fun superiorDropRateBoostPercent(player: Player, npc: Npc): Int =
+        taskBoostPercent(player, npc, MortimerModifiers.MODIFIER_SUPERIOR)
+
+    private fun taskBoostPercent(player: Player, npc: Npc?, modifierId: Int): Int {
         if (!isMortimer(SlayerTaskManager.getCurrentAssignedMaster(player))) return 0
         val modifier = activeModifier(player) ?: return 0
-        if (modifier.id != MortimerModifiers.MODIFIER_CLUES) return 0
+        if (modifier.id != modifierId) return 0
         val taskId = player.vars["varp.slayer_target"]
         if (taskId == 0) return 0
         if (npc != null && !SlayerTaskManager.countsAsTaskKill(npc, SlayerTaskCredit.taskKey(player))) return 0

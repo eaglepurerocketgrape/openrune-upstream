@@ -2,6 +2,7 @@ package org.rsmod.content.drops
 
 import dtx.core.ArgMap
 import dtx.core.with
+import dtx.rs.REPLACED_MAIN_ROLLS
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.rsmod.api.area.checker.AreaChecker
@@ -23,6 +24,7 @@ constructor(
     private val deathDropHooks: Set<NpcDeathDropHook>,
     private val extraDrops: Set<NpcKillExtraDrops>,
     private val loot: LootDelivery,
+    private val superiorUniques: SuperiorSlayerUniques,
 ) : NpcDeathKillHook {
 
     override fun onKill(context: NpcDeathKillContext) {
@@ -31,13 +33,19 @@ constructor(
         }
         val player = context.hero
         val npc = context.npc
+        val unique = superiorUniques.roll(player, npc)
+        // UNVERIFIED: an empty gem-table hit also takes a main roll (wiki description)
         val args =
-            ArgMap(KillRollContext.npc with npc, KillRollContext.areaChecker with areaChecker)
+            ArgMap(
+                KillRollContext.npc with npc,
+                KillRollContext.areaChecker with areaChecker,
+                REPLACED_MAIN_ROLLS with if (unique == null) 0 else 1,
+            )
         val rolled = registry.forNpc(npc, areaChecker)?.roll(player, args)?.toDropList().orEmpty()
         loot.give(
             player = player,
             source = LootSource.Npc(npc),
-            drops = rolled + extraDrops.flatMap { it.drops(player, npc) },
+            drops = rolled + unique.orEmpty() + extraDrops.flatMap { it.drops(player, npc) },
             destination = null,
             coords = context.dropCoords,
             lootTrackerEventId = context.lootTrackerEventId,

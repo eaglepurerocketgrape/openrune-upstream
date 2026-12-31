@@ -10,6 +10,7 @@ import dev.openrune.types.InventoryServerType
 import dev.openrune.types.util.UncheckedType
 import dtx.core.ArgMap
 import dtx.core.RollResult
+import dtx.rs.REPLACED_MAIN_ROLLS
 import dtx.rs.RSDropTable
 import io.mockk.every
 import io.mockk.justRun
@@ -299,6 +300,17 @@ class LootDeliveryTest {
     }
 
     @Test
+    fun `a superior unique joins the kill's loot once and takes one main roll`() {
+        val f = Fixture(unique = COINS)
+
+        f.kill(DropRollItem(BONES, 1))
+
+        assertEquals(listOf(COINS to 1, BONES to 1).toSet(), f.ground.toSet())
+        assertEquals(2, f.ground.size)
+        assertEquals(1, f.rollArgs.single()[REPLACED_MAIN_ROLLS])
+    }
+
+    @Test
     fun `a deferred collection log skips items but still logs pets`() {
         val f = Fixture()
 
@@ -358,10 +370,12 @@ class LootDeliveryTest {
     private class Fixture(
         receiveHook: NpcDropReceiveHook? = null,
         extraDrop: String? = null,
+        unique: String? = null,
         hasTable: Boolean = true,
         onPrepare: PlayerLootEvents.Prepare.() -> Unit = {},
     ) {
         val petsGiven = mutableListOf<String>()
+        val rollArgs = mutableListOf<ArgMap>()
         val player = Player()
         val npc = mockk<Npc>(relaxed = true)
         val ground = mutableListOf<Pair<String, Int>>()
@@ -422,13 +436,22 @@ class LootDeliveryTest {
                     deathDropHooks = emptySet(),
                     extraDrops = setOf(extraDrops),
                     loot = loot,
+                    superiorUniques =
+                        mockk {
+                            every { roll(any(), any()) } returns
+                                unique?.let { listOf(DropRollItem(it, 1)) }
+                        },
                 )
         }
 
         fun kill(vararg drops: DropRollItem) {
             val result =
                 if (drops.size == 1) RollResult.Single(drops[0]) else RollResult.ListOf(drops.toList())
-            every { table.roll(any(), any()) } returns result
+            every { table.roll(any(), any()) } answers
+                {
+                    rollArgs += secondArg<ArgMap>()
+                    result
+                }
             hook.onKill(NpcDeathKillContext(player, npc, 0, CoordGrid(3200, 3200)))
         }
 

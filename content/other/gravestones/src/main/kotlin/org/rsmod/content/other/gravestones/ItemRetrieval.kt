@@ -14,6 +14,7 @@ import org.rsmod.api.player.vars.boolVarBit
 import org.rsmod.api.player.vars.intVarp
 import org.rsmod.api.script.onIfClose
 import org.rsmod.api.script.onIfModalButton
+import org.rsmod.api.utils.format.formatAmount
 import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.Inventory
@@ -71,7 +72,7 @@ class ItemRetrieval @Inject constructor(private val prices: MarketPrices) {
             pay(service)
             return
         }
-        val price = "${"%,d".format(service.fee(player))} x Coins"
+        val price = "${service.fee(player).formatAmount} x Coins"
         ifClose()
         val choice =
             choice3(
@@ -101,11 +102,11 @@ class ItemRetrieval @Inject constructor(private val prices: MarketPrices) {
         val storage = service.storage(player)
         if (!payRetrievalFee(fee, storage)) {
             // UNVERIFIED: the message when nothing can cover the fee.
-            mes("You need at least ${"%,d".format(fee)} coins to unlock your retrieval service.")
+            mes("You need at least ${fee.formatAmount} coins to unlock your retrieval service.")
             return
         }
         service.setLocked(player, false)
-        mes("Death charges you ${"%,d".format(fee)} x Coins.")
+        mes("Death charges you ${fee.formatAmount} x Coins.")
         player.shownType = service.unlockedType
         transmitFee(fee)
         sendItems(storage)
@@ -163,13 +164,20 @@ class ItemRetrieval @Inject constructor(private val prices: MarketPrices) {
 
     private fun ProtectedAccess.takeSlot(storage: Inventory, slot: Int): Boolean {
         val held = storage[slot] ?: return false
-        invMoveFromSlot(
-            from = storage,
-            into = inv,
-            fromSlot = slot,
-            count = held.count,
-            strict = false,
-        )
+        while (true) {
+            val obj = storage[slot] ?: break
+            val result =
+                invMoveFromSlot(
+                    from = storage,
+                    into = inv,
+                    fromSlot = slot,
+                    count = transferCount(obj),
+                    strict = false,
+                )
+            if (result.failure) {
+                break
+            }
+        }
         return storage[slot]?.count != held.count
     }
 
@@ -192,7 +200,7 @@ class ItemRetrieval @Inject constructor(private val prices: MarketPrices) {
             mes("This item is untradeable.")
             return
         }
-        mes("The value of ${type.name} x ${obj.count} is ${"%,d".format(value(obj))} coins.")
+        mes("The value of ${type.name} x ${obj.count} is ${value(obj).formatAmount} coins.")
     }
 
     private fun ProtectedAccess.transmitFee(fee: Int) {
@@ -220,7 +228,7 @@ class ItemRetrieval @Inject constructor(private val prices: MarketPrices) {
 
     private fun ProtectedAccess.sendInfo(storage: Inventory) {
         val stacks = storage.filterNotNull { true }
-        val total = "%,d".format(stacks.sumOf(::value))
+        val total = stacks.sumOf(::value).formatAmount
         // UNVERIFIED: when live calls the value approximate; it didn't for untradeables alone.
         val priced = stacks.any { prices[getInvObj(it)] != null }
         val suffix = if (priced) " (approximately)" else ""

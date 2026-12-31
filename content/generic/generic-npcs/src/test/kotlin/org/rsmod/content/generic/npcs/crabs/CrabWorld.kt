@@ -50,7 +50,7 @@ class CrabWorld {
     val events = EventBus()
     val collision = CollisionFlagMap()
     val clock = MapClock().apply { cycle = 100 }
-    private val tolerance = AggressionTolerance(clock)
+    private val tolerance = AggressionTolerance()
     private val updates = ZoneUpdateMap()
     private val zones = LocZoneStorage()
     private val activity = ZonePlayerActivityBitSet()

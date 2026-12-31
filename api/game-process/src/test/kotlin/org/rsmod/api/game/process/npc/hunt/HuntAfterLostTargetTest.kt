@@ -80,7 +80,7 @@ class HuntAfterLostTargetTest {
         mockk<Hunt> { every { findPlayers(any(), any(), any()) } answers { sequenceOf(player) } }
     private val random = DefaultGameRandom(1L)
     private val playerHunt =
-        NpcPlayerHuntProcessor(random, clock, hunt, AggressionTolerance(clock))
+        NpcPlayerHuntProcessor(random, clock, hunt, AggressionTolerance())
     private val npcHunt =
         NpcHuntProcessor(
             random,

@@ -22,7 +22,7 @@ import org.rsmod.routefinder.collision.CollisionFlagMap
 @ResourceLock("ServerCacheManager")
 class AggressionToleranceTest {
     private val clock = MapClock(cycle = 50)
-    private val tolerance = AggressionTolerance(clock)
+    private val tolerance = AggressionTolerance()
     private val here = CoordGrid(1773, 3460, 0)
 
     @Test
@@ -30,10 +30,48 @@ class AggressionToleranceTest {
         val player = Player().apply { coords = here }
         val npc = Npc("npc.nasty_tree", here)
         assertFalse(tolerance.isTolerant(npc, player))
-        clock.cycle += TOLERANCE_TICKS - 1
+        tick(player, TOLERANCE_TICKS - 1)
         assertFalse(tolerance.isTolerant(npc, player))
-        clock.tick()
+        tick(player, 1)
         assertTrue(tolerance.isTolerant(npc, player))
+    }
+
+    @Test
+    fun `a saved legacy cycle expires within ten minutes on a restarted world`() {
+        clock.cycle = 0
+        val player = Player().apply {
+            coords = here
+            timer = 80_001
+            newerCentre = here.translateX(10).packed + 1
+            olderCentre = here.translateX(-10).packed + 1
+        }
+        val npc = Npc("npc.nasty_tree", here)
+
+        assertFalse(tolerance.isTolerant(npc, player))
+        tick(player, TOLERANCE_TICKS - 1)
+        assertFalse(tolerance.isTolerant(npc, player))
+        tick(player, 1)
+        assertTrue(tolerance.isTolerant(npc, player))
+        move(player, here.translateX(-20))
+        assertTrue(tolerance.isTolerant(npc, player))
+    }
+
+    @Test
+    fun `relogin keeps elapsed ticks regardless of the destination world clock`() {
+        val player = Player().apply { coords = here }
+        val npc = Npc("npc.nasty_tree", here)
+        assertFalse(tolerance.isTolerant(npc, player))
+        tick(player, TOLERANCE_TICKS - 1)
+
+        clock.cycle = 80_000
+        val rejoined = Player().apply {
+            coords = player.coords
+            timer = player.timer
+            newerCentre = player.newerCentre
+        }
+        assertFalse(tolerance.isTolerant(npc, rejoined))
+        tick(rejoined, 1)
+        assertTrue(tolerance.isTolerant(npc, rejoined))
     }
 
     @Test
@@ -42,7 +80,7 @@ class AggressionToleranceTest {
         val npc = Npc("npc.nasty_tree", here)
         tolerance.isTolerant(npc, player)
         player.olderCentre = here.translateX(-10).packed + 1
-        clock.cycle += TOLERANCE_TICKS
+        tick(player, TOLERANCE_TICKS)
 
         move(player, here.translateX(-20))
         assertTrue(tolerance.isTolerant(npc, player))
@@ -52,7 +90,7 @@ class AggressionToleranceTest {
         move(player, here)
         assertFalse(tolerance.isTolerant(npc, player))
 
-        clock.cycle += TOLERANCE_TICKS
+        tick(player, TOLERANCE_TICKS)
         move(player, here.translateX(-11))
         assertFalse(tolerance.isTolerant(npc, player))
     }
@@ -64,7 +102,7 @@ class AggressionToleranceTest {
         tolerance.isTolerant(npc, player)
         move(player, here.translate(11, 11))
         move(player, here.translate(-1, 10))
-        clock.cycle += TOLERANCE_TICKS
+        tick(player, TOLERANCE_TICKS)
         assertTrue(tolerance.isTolerant(npc, player))
 
         player.pendingStepCount = 2
@@ -80,7 +118,7 @@ class AggressionToleranceTest {
         val player = Player().apply { coords = here }
         val npc = Npc("npc.nasty_tree", here)
         tolerance.isTolerant(npc, player)
-        clock.cycle += TOLERANCE_TICKS
+        tick(player, TOLERANCE_TICKS)
 
         val collision = CollisionFlagMap().apply { allocateIfAbsent(here.x, here.z, here.level) }
         player.pendingStepCount = 2
@@ -96,12 +134,21 @@ class AggressionToleranceTest {
         val ordinary = Npc("npc.nasty_tree", here)
         val boss = Npc("npc.king_dragon", here)
         tolerance.isTolerant(ordinary, player)
-        clock.cycle += TOLERANCE_TICKS
+        tick(player, TOLERANCE_TICKS)
         assertTrue(tolerance.isTolerant(ordinary, player))
         assertFalse(tolerance.isTolerant(boss, player))
     }
 
+    private var Player.timer: Int by intVarp("varp.aggression_tolerance_start")
+    private var Player.newerCentre: Int by intVarp("varp.aggression_tolerance_anchor")
     private var Player.olderCentre: Int by intVarp("varp.aggression_tolerance_older_centre")
+
+    private fun tick(player: Player, count: Int) {
+        repeat(count) {
+            clock.tick()
+            tolerance.onPostTick(player)
+        }
+    }
 
     private fun move(player: Player, to: CoordGrid) {
         player.coords = to

@@ -66,7 +66,7 @@ class AccountSaveCoherenceTest {
     // Explicitly permanent in the base server cache, independent of minigame content.
     private val varpId = "varp.poison_severity".asRSCM()
     private val toleranceVars = mapOf(
-        "varp.aggression_tolerance_start" to 51,
+        "varp.aggression_tolerance_start" to -51,
         "varp.aggression_tolerance_anchor" to CoordGrid(1773, 3460, 0).packed + 1,
         "varp.aggression_tolerance_older_centre" to CoordGrid(1763, 3460, 0).packed + 1,
     )

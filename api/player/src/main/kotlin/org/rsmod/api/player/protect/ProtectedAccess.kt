@@ -1246,6 +1246,7 @@ public class ProtectedAccess(
         strict: Boolean = true,
         cert: Boolean = false,
         uncert: Boolean = false,
+        untransform: Boolean = false,
         placehold: Boolean = false,
     ): TransactionResultList<InvObj> {
         return player.invTransfer(
@@ -1257,6 +1258,7 @@ public class ProtectedAccess(
             strict = strict,
             cert = cert,
             uncert = uncert,
+            untransform = untransform,
             placehold = placehold,
         )
     }
@@ -2507,6 +2509,16 @@ public class ProtectedAccess(
         }
         val page = pages.first()
         player.ifDoubleobjbox(page.text, obj1.id, zoom1, obj2.id, zoom2, "", context.eventBus)
+    }
+
+    public suspend fun choice1(choice1: String, title: String = constants.cm_options) {
+        player.ifChoice(title, choice1, choiceCountInclusive = 1, context.eventBus)
+        val modal = player.ui.getModalOrNull("component.chatbox:chatmodal")
+        val input = coroutine.pause(ResumePauseButtonInput::class)
+        resumePauseButtonWithProtectedAccess(input, modal, "component.chatmenu:options")
+        check(input.subcomponent == 1) {
+            "Invalid choice `${input.subcomponent}` for `$player`. (input=$input)"
+        }
     }
 
     /**

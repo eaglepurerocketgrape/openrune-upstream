@@ -17,6 +17,9 @@ constructor(respawnHooks: Set<PlayerRespawnHook>) {
     public fun hooked(player: Player): CoordGrid? =
         specialHooks.firstNotNullOfOrNull { it.respawnCoords(player) }
 
+    public fun announceDeath(player: Player): Boolean =
+        specialHooks.any { it.announceDeath(player) }
+
     public fun coords(player: Player): CoordGrid =
         fallbackHooks.firstNotNullOfOrNull { it.respawnCoords(player) } ?: DEFAULT
 

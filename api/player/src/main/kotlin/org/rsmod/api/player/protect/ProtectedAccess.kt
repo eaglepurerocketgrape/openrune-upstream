@@ -1246,6 +1246,7 @@ public class ProtectedAccess(
         strict: Boolean = true,
         cert: Boolean = false,
         uncert: Boolean = false,
+        untransform: Boolean = false,
         placehold: Boolean = false,
     ): TransactionResultList<InvObj> {
         return player.invTransfer(
@@ -1257,6 +1258,7 @@ public class ProtectedAccess(
             strict = strict,
             cert = cert,
             uncert = uncert,
+            untransform = untransform,
             placehold = placehold,
         )
     }
@@ -2509,6 +2511,16 @@ public class ProtectedAccess(
         player.ifDoubleobjbox(page.text, obj1.id, zoom1, obj2.id, zoom2, "", context.eventBus)
     }
 
+    public suspend fun choice1(choice1: String, title: String = constants.cm_options) {
+        player.ifChoice(title, choice1, choiceCountInclusive = 1, context.eventBus)
+        val modal = player.ui.getModalOrNull("component.chatbox:chatmodal")
+        val input = coroutine.pause(ResumePauseButtonInput::class)
+        resumePauseButtonWithProtectedAccess(input, modal, "component.chatmenu:options")
+        check(input.subcomponent == 1) {
+            "Invalid choice `${input.subcomponent}` for `$player`. (input=$input)"
+        }
+    }
+
     /**
      * @throws ProtectedAccessLostException if the player could not retain protected access after
      *   the coroutine suspension.
@@ -2768,7 +2780,7 @@ public class ProtectedAccess(
         player.facePathingEntitySquare(npc)
         player.ifChatNpcSpecific(
             title,
-            RSCM.getReverseMapping(RSCMType.NPC, npc.type.id),
+            RSCM.getReverseMapping(RSCMType.NPC, npc.visType.id),
             text,
             chatanim,
             pauseText,
@@ -2821,7 +2833,7 @@ public class ProtectedAccess(
         player.facePathingEntitySquare(npc)
         player.ifChatNpcSpecific(
             title,
-            RSCM.getReverseMapping(RSCMType.NPC, npc.type.id),
+            RSCM.getReverseMapping(RSCMType.NPC, npc.visType.id),
             text,
             chatanim,
             pauseText,
@@ -3797,11 +3809,10 @@ public class ProtectedAccess(
     }
 
     private fun Npc.resolveVisName(): String {
-        if (!type.isMultiNpc) {
-            return type.name
+        if (!visType.isMultiNpc) {
+            return visType.name
         }
-        val visType = npcVisType(this)
-        return visType.name
+        return npcVisType(this).name
     }
 
     // The player should not be able to trigger a manual logout (e.g., by clicking the logout

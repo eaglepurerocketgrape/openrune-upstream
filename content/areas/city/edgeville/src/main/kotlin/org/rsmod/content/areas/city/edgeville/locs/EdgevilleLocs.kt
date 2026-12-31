@@ -31,9 +31,9 @@ constructor(private val locRepo: LocRepository, private val priestTravel: Priest
         onOpLoc1("loc.coffin_open") { closeCoffin(it.loc) }
 
         val questEnd = QuestRow.getRow("dbrow.quest_shadowofthestorm").endstate
-        for (trapdoor in DAVE_TRAPDOORS) {
-            onOpLoc1(trapdoor) { enterDavesCellar(questEnd) }
-        }
+        onOpLoc1("loc.100_dave_celler_trapdoor_closed") { openDavesTrapdoor() }
+        onOpLoc1("loc.100_dave_celler_trapdoor_open") { enterDavesCellar(questEnd) }
+        onOpLoc2("loc.100_dave_celler_trapdoor_open") { closeDavesTrapdoor() }
         onOpLoc1("loc.100_dave_celler_stairs") { leaveDavesCellar() }
     }
 
@@ -100,6 +100,18 @@ constructor(private val locRepo: LocRepository, private val priestTravel: Priest
         locRepo.change(coffin, "loc.coffin", LOC_DURATION)
     }
 
+    private suspend fun ProtectedAccess.openDavesTrapdoor() {
+        arriveDelay()
+        vars["varbit.hundred_dave_trapdoor"] = 1
+        soundSynth("synth.trap_door_open")
+    }
+
+    private suspend fun ProtectedAccess.closeDavesTrapdoor() {
+        arriveDelay()
+        vars["varbit.hundred_dave_trapdoor"] = 0
+        soundSynth("synth.trap_door_close")
+    }
+
     private suspend fun ProtectedAccess.enterDavesCellar(questEnd: Int) {
         arriveDelay()
         val quest = "quest_shadowofthestorm"
@@ -131,12 +143,5 @@ constructor(private val locRepo: LocRepository, private val priestTravel: Priest
 
         private val DAVES_CELLAR = CoordGrid(3077, 9893, 0)
         private val DAVES_KITCHEN = CoordGrid(3078, 3493, 0)
-
-        private val DAVE_TRAPDOORS =
-            listOf(
-                "loc.100_dave_celler_trapdoor",
-                "loc.100_dave_celler_trapdoor_closed",
-                "loc.100_dave_celler_trapdoor_open",
-            )
     }
 }

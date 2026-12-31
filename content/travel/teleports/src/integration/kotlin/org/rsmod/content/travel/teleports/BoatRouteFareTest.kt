@@ -1,8 +1,12 @@
 package org.rsmod.content.travel.teleports
 
+import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import dev.openrune.types.NpcMode
 import dev.openrune.util.Wearpos
+import net.rsprot.protocol.game.outgoing.interfaces.IfOpenSub
+import net.rsprot.protocol.game.outgoing.inv.UpdateInvFull
 import net.rsprot.protocol.game.outgoing.inv.UpdateInvPartial
 import net.rsprot.protocol.game.outgoing.misc.player.MessageGame
 import net.rsprot.protocol.game.outgoing.misc.player.RunClientScript
@@ -145,37 +149,59 @@ class BoatRouteFareTest {
                         player.startInvTransmit(player.inv)
                         // Varps are only sent once the player has been through a tick.
                         advance(ticks = 2)
-                        sail(leg.npc, leg.op)
+                        val type = ServerCacheManager.getNpc(leg.npc.asRSCM(RSCMType.NPC))
+                        val npc =
+                            spawnNpc(leg.origin.translateZ(1), checkNotNull(type)) {
+                                mode = NpcMode.None
+                            }
+                        if (leg.op == InteractionOp.Op3) {
+                            player.opNpc3(npc)
+                        } else {
+                            player.opNpc4(npc)
+                        }
+                        // One tick's packets, including those sent at the end of the tick.
+                        advance(ticks = 1)
+                        val sent = client.outgoingMessages
                         val paid = coins >= fare
-                        if (paid && !gloves) {
-                            assertMessageSent("You pay Captain Barnaby 30 coins.")
-                        } else if (!paid) {
+                        if (!paid) {
                             assertEquals(
                                 0,
                                 client.countOf<MessageGame> { it.message.startsWith("You pay ") },
                             )
-                        }
-                        if (paid) {
-                            val sent = client.outgoingMessages
-                            val message =
-                                sent.indexOfFirst {
-                                    it is MessageGame && it.message.startsWith("You pay ")
-                                }
+                        } else {
+                            if (!gloves) {
+                                assertMessageSent("You pay Captain Barnaby 30 coins.")
+                            }
                             val coinsLost = COINS_LOST.asRSCM(RSCMType.VARP)
-                            val tracking =
-                                sent.indexOfFirst { it is VarpSmall && it.id == coinsLost }
-                            assertTrue(message in 0 until tracking)
-                            // The departure must not start until the coin update has been sent.
-                            assertEquals(0, client.countOf<MidiJingle>())
-                            advance(ticks = 1)
-                            val update =
-                                sent.indexOfFirst {
-                                    it is UpdateInvPartial && it.inventoryId == player.inv.type.id
+                            val fadeOverlay = "interface.fade_overlay".asRSCM(RSCMType.INTERFACE)
+                            val sequence =
+                                listOf(
+                                    sent.indexOfFirst {
+                                        it is MessageGame && it.message.startsWith("You pay ")
+                                    },
+                                    sent.indexOfFirst { it is VarpSmall && it.id == coinsLost },
+                                    sent.indexOfFirst {
+                                        it is UpdateInvPartial &&
+                                            it.inventoryId == player.inv.type.id
+                                    },
+                                    sent.indexOfFirst { it is MidiJingle },
+                                    sent.indexOfFirst {
+                                        it is IfOpenSub && it.interfaceId == fadeOverlay
+                                    },
+                                    sent.indexOfFirst { it is RunClientScript && it.id == 948 },
+                                )
+                            assertTrue(sequence.first() >= 0 && sequence == sequence.sorted()) {
+                                "Departure packets missing or out of order: $sequence"
+                            }
+                            val fullUpdates =
+                                client.countOf<UpdateInvFull> {
+                                    it.inventoryId == player.inv.type.id
                                 }
-                            val jingle = sent.indexOfFirst { it is MidiJingle }
-                            val fade = sent.indexOfFirst { it is RunClientScript && it.id == 948 }
-                            assertTrue(update in 0 until jingle)
-                            assertTrue(jingle < fade)
+                            val partialUpdates =
+                                client.countOf<UpdateInvPartial> {
+                                    it.inventoryId == player.inv.type.id
+                                }
+                            assertEquals(0 to 1, fullUpdates to partialUpdates)
                         }
                         advance(ticks = 7)
                         assertEquals(if (paid) leg.destination else leg.origin, player.coords)

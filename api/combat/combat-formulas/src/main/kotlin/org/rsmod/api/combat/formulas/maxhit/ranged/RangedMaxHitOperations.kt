@@ -13,6 +13,7 @@ import org.rsmod.api.player.stat.stat
 import org.rsmod.api.player.worn.EquipmentChecks
 import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.Inventory
+import org.rsmod.game.inv.isAnyType
 import org.rsmod.game.vars.VarPlayerIntMap
 
 private typealias RangeAttr = CombatRangedAttributes
@@ -220,6 +221,11 @@ public object RangedMaxHitOperations {
         }
 
     private fun Inventory.voidBonus(): Double {
+        // Ogre bows keep the Void accuracy bonus but not the damage bonus.
+        if (this[Wearpos.RightHand.slot].isAnyType("obj.ogre_bow", "obj.zogre_bow")) {
+            return 1.0
+        }
+
         val helm = this[Wearpos.Hat.slot]
         if (!EquipmentChecks.isVoidRangerHelm(helm)) {
             return 1.0
@@ -237,7 +243,7 @@ public object RangedMaxHitOperations {
             return 1.125
         }
 
-        if (EquipmentChecks.isRegularVoidTop(top) && EquipmentChecks.isRegularVoidRobe(legs)) {
+        if (EquipmentChecks.isVoidTop(top) && EquipmentChecks.isVoidRobe(legs)) {
             return 1.1
         }
 

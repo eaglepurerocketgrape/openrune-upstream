@@ -12,6 +12,8 @@ object TiaraAction {
         talismanId: String,
         def: RunecraftingTiaraRow,
         xpMods: XpModifiers,
+        tiaraSlot: Int? = null,
+        talismanSlot: Int? = null,
     ) {
         val tiaraItem = "obj.tiara"
         if (!inv.contains(tiaraItem)) {
@@ -24,13 +26,15 @@ object TiaraAction {
             return
         }
 
-        bindTiara(tiaraItem, talismanId, def.item.internalName, def.xp, xpMods)
+        val tiara = SkillingInput(tiaraItem, slot = tiaraSlot)
+        val talisman = SkillingInput(talismanId, slot = talismanSlot)
+        bindTiara(tiara, talisman, def.item.internalName, def.xp / 10.0, xpMods)
     }
 
     fun ProtectedAccess.createSpecialTiara(
         talismanId: String,
         outputTiara: String,
-        xp: Int,
+        xp: Double,
         xpMods: XpModifiers,
     ) {
         if (!inv.contains("obj.tiara_gold")) {
@@ -43,27 +47,28 @@ object TiaraAction {
             return
         }
 
-        bindTiara("obj.tiara_gold", talismanId, outputTiara, xp, xpMods)
+        val tiara = SkillingInput("obj.tiara_gold")
+        bindTiara(tiara, SkillingInput(talismanId), outputTiara, xp, xpMods)
     }
 
     private fun ProtectedAccess.bindTiara(
-        tiara: String,
-        talisman: String,
+        tiara: SkillingInput,
+        talisman: SkillingInput,
         output: String,
-        xp: Int,
+        xp: Double,
         xpMods: XpModifiers,
     ) {
         val bound =
             awardRunecraftProduct(
                 output,
                 1,
-                xp.toDouble(),
+                xp,
                 xpMods,
                 SkillingProductSource.TiaraBinding,
-                listOf(SkillingInput(tiara), SkillingInput(talisman)),
+                listOf(tiara, talisman),
             )
         if (bound) {
-            mes("You bind the power of the talisman into your tiara.")
+            spam("You bind the power of the talisman into your Tiara.")
         }
     }
 }

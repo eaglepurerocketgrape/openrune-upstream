@@ -7,6 +7,8 @@ import java.nio.file.Path
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
+import net.rsprot.protocol.game.outgoing.varp.VarpLarge
+import net.rsprot.protocol.game.outgoing.varp.VarpSmall
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -241,9 +243,53 @@ class FletchingTransactionTest {
         assertEquals(0, f.spoolStrings())
     }
 
+    @Test
+    fun `a cape search needing two slots takes no use when only one is free`() {
+        val f = Fixture()
+        f.fillRemaining(SPADE)
+        f.remove(SPADE)
+        val before = f.snapshot()
+
+        f.searchCape()
+
+        assertEquals(before, f.snapshot())
+        repeat(3) {
+            f.clear()
+            f.searchCape()
+            assertEquals(1, f.count(CROSSBOW))
+        }
+    }
+
+    @Test
+    fun `the cape gives crossbow then grapple three times a day and no more`() {
+        val f = Fixture()
+        repeat(4) { f.searchCape() }
+
+        assertEquals(3, f.count(CROSSBOW))
+        assertEquals(3, f.count(GRAPPLE))
+        assertEquals(CROSSBOW.asRSCM(), f.player.inv[0]?.id)
+        assertEquals(GRAPPLE.asRSCM(), f.player.inv[1]?.id)
+    }
+
+    @Test
+    fun `a cape search keeps the uses saved today in the old counter`() {
+        val f = Fixture()
+        f.saveOldCapeUses(3)
+
+        f.searchCape()
+
+        assertEquals(0, f.count(CROSSBOW))
+        assertEquals(1, f.capeCounterSends())
+
+        f.searchCape()
+
+        assertEquals(1, f.capeCounterSends())
+    }
+
     @OptIn(InternalApi::class)
     private class Fixture {
         private val events = EventBus()
+        private val client = RecordingClient()
         private val coroutine = GameCoroutine()
         private val context =
             ProtectedAccessContextFactory.empty()
@@ -252,7 +298,7 @@ class FletchingTransactionTest {
         private var result: Result<Unit>? = null
         val player =
             Player().apply {
-                client = SilentClient()
+                client = this@Fixture.client
                 uuid = 802L
                 slotId = 1
                 assignUid()
@@ -312,6 +358,26 @@ class FletchingTransactionTest {
         fun snapshot() =
             player.inv.indices
                 .mapNotNull { slot -> player.inv[slot]?.let { slot to it.id to it.count } }
+
+        fun searchCape() {
+            start { with(FletchingCapeScript()) { search() } }
+            answer()
+        }
+
+        fun saveOldCapeUses(uses: Int) {
+            player.vars.backing["varp.fletching_cape_state".asRSCM()] = uses
+        }
+
+        fun capeCounterSends(): Int {
+            val id = "varp.skillcape_perks".asRSCM()
+            return client.messages.count {
+                (it is VarpSmall && it.id == id) || (it is VarpLarge && it.id == id)
+            }
+        }
+
+        fun clear() {
+            for (slot in player.inv.indices) player.inv[slot] = null
+        }
 
         fun pending(): List<PlayerQueueList.Queue> {
             val iterator = player.weakQueueList.iterator() ?: return emptyList()
@@ -379,8 +445,12 @@ class FletchingTransactionTest {
         }
     }
 
-    private class SilentClient : Client<Any, Any> {
-        override fun write(message: Any) {}
+    private class RecordingClient : Client<Any, Any> {
+        val messages = mutableListOf<Any>()
+
+        override fun write(message: Any) {
+            messages += message
+        }
 
         override fun close() {}
 
@@ -398,6 +468,8 @@ class FletchingTransactionTest {
         private const val KNIFE = "obj.knife"
         private const val SPADE = "obj.spade"
         private const val LOGS = "obj.logs"
+        private const val CROSSBOW = "obj.xbows_crossbow_bronze"
+        private const val GRAPPLE = "obj.xbows_grapple_tip_bolt_mithril_rope"
         private const val SHAFT = "obj.arrow_shaft"
         private const val FEATHER = "obj.feather"
         private const val HEADLESS = "obj.headless_arrow"

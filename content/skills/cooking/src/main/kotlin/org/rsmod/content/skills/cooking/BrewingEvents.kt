@@ -199,7 +199,14 @@ class BrewingEvents @Inject constructor(private val clock: MapClock) : PluginScr
 
     private suspend fun ProtectedAccess.addHopsForIngredient(ingredient: String, baseLocId: Int) {
         val brewery = getBreweryFromVat(baseLocId)
-        if (vars[brewery.vatVarbit] != 2) {
+        val vatState = vars[brewery.vatVarbit]
+        // Cider skips water and malt: the apple mush goes straight into an empty vat.
+        if (ingredient == "obj.apple_mush") {
+            if (vatState != 0) {
+                mes("The vat already has something in it.")
+                return
+            }
+        } else if (vatState != 2) {
             mes("The vat isn't ready for ingredients yet.")
             return
         }
@@ -227,7 +234,8 @@ class BrewingEvents @Inject constructor(private val clock: MapClock) : PluginScr
         addHops(recipe, baseLocId)
     }
 
-    private fun ProtectedAccess.addWater(baseLocId: Int) {
+    private suspend fun ProtectedAccess.addWater(baseLocId: Int) {
+        arriveDelay()
         val brewery = getBreweryFromVat(baseLocId)
         if (vars[brewery.vatVarbit] != 0) {
             mes("The vat already has something in it.")
@@ -237,13 +245,19 @@ class BrewingEvents @Inject constructor(private val clock: MapClock) : PluginScr
             mes("You need 2 buckets of water.")
             return
         }
-        invDel(inv, "obj.bucket_water", 2)
+        anim("seq.brewing_pour_water")
+        soundSynth("synth.fill_vat")
+        delay(1)
+        if (invDel(inv, "obj.bucket_water", 2).failure) {
+            return
+        }
         invAdd(inv, "obj.bucket_empty", 2)
         vars[brewery.vatVarbit] = 1
-        mes("You add the water to the vat.")
+        objbox("obj.bucket_water", 400, "You add some water to the vat.")
     }
 
-    private fun ProtectedAccess.addMalt(baseLocId: Int) {
+    private suspend fun ProtectedAccess.addMalt(baseLocId: Int) {
+        arriveDelay()
         val brewery = getBreweryFromVat(baseLocId)
         if (vars[brewery.vatVarbit] != 1) {
             mes("You need to add water first.")
@@ -253,9 +267,15 @@ class BrewingEvents @Inject constructor(private val clock: MapClock) : PluginScr
             mes("You need 2 barley malt.")
             return
         }
-        invDel(inv, "obj.barley_malt", 2)
+        anim("seq.brewing_add_ingredient")
+        spotanim("spotanim.farming_ingredients_sprinkle_spot", height = 92)
+        soundSynth("synth.farming_sprinkle")
+        delay(1)
+        if (invDel(inv, "obj.barley_malt", 2).failure) {
+            return
+        }
         vars[brewery.vatVarbit] = 2
-        mes("You add the barley malt to the vat.")
+        objbox("obj.barley_malt", 400, "You add some barley malt to the vat.")
     }
 
     private fun ProtectedAccess.addHops(recipe: CookingAlesRow, baseLocId: Int) {
@@ -330,7 +350,7 @@ class BrewingEvents @Inject constructor(private val clock: MapClock) : PluginScr
                 continue
             }
 
-            val result = if (Random.nextInt(100) < 5) normal + 1 else normal
+            val result = if (Random.nextInt(100) < 5) normal + MATURE_OFFSET else normal
             VarPlayerIntMapSetter.set(player, brewery.barrelVarbit, result)
             VarPlayerIntMapSetter.set(player, brewery.pendingBatch, 0)
             VarPlayerIntMapSetter.set(player, brewery.readyTick, 0)
@@ -366,7 +386,7 @@ class BrewingEvents @Inject constructor(private val clock: MapClock) : PluginScr
         }
 
         val normal = ales.firstOrNull { it.barrelOffset == state }
-        val mature = ales.firstOrNull { it.barrelOffset + 1 == state }
+        val mature = ales.firstOrNull { it.barrelOffset + MATURE_OFFSET == state }
         val recipe = normal ?: mature
 
         if (recipe == null) {
@@ -424,6 +444,7 @@ class BrewingEvents @Inject constructor(private val clock: MapClock) : PluginScr
         const val BARREL_PINTS = 8
         const val KEG_PINTS = 4
         const val FERMENTING = 2
+        const val MATURE_OFFSET = 128
         const val FERMENT_TIMER = "timer.brewing_ferment"
         const val FERMENT_TICKS = 50
         const val GAME_TICK_MILLIS = 600L

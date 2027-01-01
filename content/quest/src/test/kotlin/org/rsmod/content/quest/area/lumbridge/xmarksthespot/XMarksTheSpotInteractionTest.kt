@@ -105,6 +105,96 @@ class XMarksTheSpotInteractionTest {
         }
     }
 
+    @Test fun `repeating a full inventory dig leaves the casket buried until there is room`() {
+        val f = Fixture(XMarksTheSpotQuest.STAGE_CIPHER_CLUE)
+        val pigPen = CoordGrid(3078, 3259, 0)
+        f.player.coords = pigPen
+        f.fillInventory()
+
+        repeat(2) {
+            assertTrue(f.script.claims(f.player))
+            f.dig()
+        }
+
+        assertEquals(0, f.groundCaskets(pigPen))
+        assertEquals(0, f.player.inv.count(Casket))
+        assertEquals(XMarksTheSpotQuest.STAGE_CIPHER_CLUE, f.stage())
+
+        f.player.inv[27] = null
+        f.dig()
+        assertFalse(f.script.claims(f.player))
+        assertEquals(1, f.player.inv.count(Casket))
+        assertEquals(0, f.groundCaskets(pigPen))
+        assertEquals(XMarksTheSpotQuest.STAGE_CASKET, f.stage())
+    }
+
+    @Test fun `the cipher scroll makes room for exactly one casket`() {
+        val f = Fixture(XMarksTheSpotQuest.STAGE_CIPHER_CLUE)
+        val cipher = XMarksTheSpotQuest.CIPHER_SCROLL
+        f.player.coords = CoordGrid(3078, 3259, 0)
+        f.fillInventory()
+        f.player.inv[12] = InvObj(cipher, 1)
+
+        f.dig()
+
+        assertEquals(0, f.player.inv.count(cipher))
+        assertEquals(27, f.player.inv.count("obj.bronze_dagger"))
+        assertEquals(1, f.player.inv.count(Casket))
+        assertEquals(XMarksTheSpotQuest.STAGE_CASKET, f.stage())
+    }
+
+    @Test fun `a casket on the ground blocks replacement until it is gone`() {
+        val f = Fixture(XMarksTheSpotQuest.STAGE_CASKET)
+        val pigPen = CoordGrid(3078, 3259, 0)
+        val otherTile = pigPen.translate(16, 0)
+        f.player.coords = pigPen
+        assertTrue(f.script.claims(f.player))
+
+        val ground = f.objRepo.add(Casket, otherTile, duration = 100, receiver = f.player)
+        assertFalse(f.script.claims(f.player))
+        f.dig()
+        assertEquals(0, f.player.inv.count(Casket))
+        assertEquals(1, f.groundCaskets(otherTile))
+
+        assertTrue(f.objRepo.del(ground))
+        f.fillInventory()
+        f.dig()
+        assertEquals(0, f.groundCaskets(pigPen))
+
+        f.player.inv[27] = null
+        f.dig()
+        assertEquals(1, f.player.inv.count(Casket))
+        assertEquals(XMarksTheSpotQuest.STAGE_CASKET, f.stage())
+    }
+
+    @Test fun `a recoverable casket blocks a replacement after death`() {
+        val stores =
+            listOf(
+                "inv.gravestone",
+                "inv.death_permanent",
+                "inv.vorkath_retrieval",
+                "inv.toa_retrieval",
+            )
+        for (type in stores) {
+            val f = Fixture(XMarksTheSpotQuest.STAGE_CASKET)
+            f.player.coords = CoordGrid(3078, 3259, 0)
+            val storage = Inventory(type, 1)
+            f.player.invMap[type] = storage
+            storage[0] = InvObj(Casket, 1)
+
+            assertFalse(f.script.claims(f.player), type)
+            f.dig()
+            assertEquals(0, f.player.inv.count(Casket), type)
+            assertEquals(1, storage.count(Casket), type)
+
+            storage[0] = null
+            assertTrue(f.script.claims(f.player), type)
+            f.dig()
+            assertEquals(1, f.player.inv.count(Casket), type)
+            assertEquals(XMarksTheSpotQuest.STAGE_CASKET, f.stage())
+        }
+    }
+
     @Test fun `the orb reports temperature and whether it is getting warmer`() {
         val f = Fixture(4)
         f.player.coords = CoordGrid(3209, 3264, 0)
@@ -319,6 +409,7 @@ class XMarksTheSpotInteractionTest {
             Player().apply {
                 this.client = this@Fixture.client
                 uuid = 791L
+                observerUUID = uuid
                 slotId = 1
                 assignUid()
                 coords = CoordGrid(3228, 3241, 0)
@@ -330,7 +421,7 @@ class XMarksTheSpotInteractionTest {
                     Inventory("inv.worn", 14)
             }
 
-        private val objRepo = ObjRepository(MapClock(100), ObjRegistry(ZoneUpdateMap()))
+        val objRepo = ObjRepository(MapClock(100), ObjRegistry(ZoneUpdateMap()))
         val script = XMarksTheSpotQuest(objRepo)
         private val veos = Veos(script, objRepo)
 
@@ -342,6 +433,9 @@ class XMarksTheSpotInteractionTest {
         }
 
         fun stage() = script.quest.getQuestStage(player)
+
+        fun groundCaskets(tile: CoordGrid): Int =
+            objRepo.findAll(tile).filter { it.type == Casket.asRSCM() }.sumOf { it.count }
 
         fun access() = ProtectedAccess(player, coroutine, context)
 

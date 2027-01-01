@@ -2,6 +2,7 @@ package org.rsmod.content.quest.area.lumbridge.xmarksthespot
 
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import dev.openrune.types.InvScope
 import jakarta.inject.Inject
 import kotlin.math.abs
 import kotlin.math.max
@@ -151,14 +152,25 @@ class XMarksTheSpotQuest @Inject constructor(private val objRepo: ObjRepository)
             STAGE_BOBS_CLUE -> coords == BOBS_SPOT
             STAGE_MAP_CLUE -> coords == CASTLE_SPOT
             STAGE_ORB_CLUE -> coords.level == 0 && orbDistance(coords) <= ORB_DIG_RADIUS
-            STAGE_CIPHER_CLUE -> coords == PIG_PEN_SPOT
-            STAGE_CASKET -> coords == PIG_PEN_SPOT && !player.owns(CASKET)
+            STAGE_CIPHER_CLUE, STAGE_CASKET -> canUnearthCasket(player)
             else -> false
         }
     }
 
+    // UNVERIFIED: Default spade message for a casket on the ground or in death storage (guess).
+    private fun canUnearthCasket(player: Player): Boolean =
+        player.coords == PIG_PEN_SPOT &&
+            !player.owns(CASKET) &&
+            player.invMap.values.none {
+                it.type.scope == InvScope.Perm &&
+                    it.type.gameval != "inv.gravestone_layout" &&
+                    CASKET in it
+            } &&
+            !objRepo.containsOwned(CASKET, player)
+
     override suspend fun ProtectedAccess.dig() {
-        when (stage(player)) {
+        val stage = stage(player)
+        when (stage) {
             STAGE_BOBS_CLUE ->
                 findClue(BOBS_SCROLL, MAP_SCROLL, STAGE_MAP_CLUE, "You dig up another treasure scroll.")
             STAGE_MAP_CLUE ->
@@ -170,11 +182,7 @@ class XMarksTheSpotQuest @Inject constructor(private val objRepo: ObjRepository)
                     STAGE_CIPHER_CLUE,
                     "You dig up another treasure scroll.",
                 )
-            STAGE_CIPHER_CLUE -> unearthCasket()
-            STAGE_CASKET -> {
-                invAddOrDrop(objRepo, CASKET)
-                startDialogue { objbox(CASKET, "You dig up the ancient casket again.") }
-            }
+            STAGE_CIPHER_CLUE, STAGE_CASKET -> unearthCasket(replacement = stage == STAGE_CASKET)
         }
     }
 
@@ -187,11 +195,23 @@ class XMarksTheSpotQuest @Inject constructor(private val objRepo: ObjRepository)
         startDialogue { objbox(new, text) }
     }
 
-    private suspend fun ProtectedAccess.unearthCasket() {
-        if (inv.count(CIPHER_SCROLL) > 0) {
-            invDel(inv, CIPHER_SCROLL)
+    private suspend fun ProtectedAccess.unearthCasket(replacement: Boolean) {
+        if (!canUnearthCasket(player)) return
+        val result =
+            if (!replacement && inv.count(CIPHER_SCROLL) > 0) {
+                invReplace(inv, CIPHER_SCROLL, 1, CASKET)
+            } else {
+                invAdd(inv, CASKET)
+            }
+        if (result.failure) {
+            // UNVERIFIED: Full-inventory refusal text (existing spade refusal).
+            mes("You don't have enough inventory space to do that.")
+            return
         }
-        invAddOrDrop(objRepo, CASKET)
+        if (replacement) {
+            startDialogue { objbox(CASKET, "You dig up the ancient casket again.") }
+            return
+        }
         setStage(STAGE_CASKET)
         startDialogue {
             objbox(

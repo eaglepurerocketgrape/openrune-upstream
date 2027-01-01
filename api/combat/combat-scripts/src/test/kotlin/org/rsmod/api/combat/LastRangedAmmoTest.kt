@@ -1,11 +1,14 @@
 package org.rsmod.api.combat
 
 import dev.openrune.ServerCacheManager
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
 import dev.openrune.types.InventoryServerType
 import dev.openrune.types.aconverted.SpotanimType
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
+import io.mockk.verify
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.coroutines.Continuation
@@ -42,6 +45,7 @@ import org.rsmod.events.EventBus
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.PathingEntity
 import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.npc.NpcInfoProtocol
 import org.rsmod.game.hit.HitBuilder
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.Inventory
@@ -56,29 +60,40 @@ import org.rsmod.map.CoordGrid
 class LastRangedAmmoTest {
     @ParameterizedTest
     @CsvSource(
-        "false, obj.rune_knife, obj.rune_arrow",
-        "true, obj.rune_knife, obj.rune_arrow",
-        "false, obj.shortbow, obj.bronze_arrow",
-        "true, obj.shortbow, obj.bronze_arrow",
-        "false, obj.light_ballista, obj.rune_javelin",
-        "true, obj.light_ballista, obj.rune_javelin",
+        "false, obj.rune_knife, obj.rune_arrow,",
+        "true, obj.rune_knife, obj.rune_arrow,",
+        "false, obj.chinchompa_captured,,",
+        "true, obj.chinchompa_captured,,",
+        "false, obj.chinchompa_big_captured, obj.rune_arrow,",
+        "true, obj.chinchompa_big_captured, obj.rune_arrow,",
+        "false, obj.shortbow, obj.bronze_arrow,",
+        "true, obj.shortbow, obj.bronze_arrow,",
+        "false, obj.light_ballista, obj.rune_javelin,",
+        "true, obj.light_ballista, obj.rune_javelin,",
+        "false, obj.chinchompa_big_captured,, MISS",
+        "false, obj.chinchompa_big_captured,, ZERO",
     )
     fun `last projectile retains its bonuses and queued hit identity`(
         pvp: Boolean,
         weaponName: String,
-        ammoName: String,
+        ammoName: String?,
+        roll: String?,
     ) {
+        val hits = roll != "MISS"
+        val zeroDamage = roll == "ZERO"
         val events = EventBus()
         val coroutine = GameCoroutine("last-ranged-ammo")
         val player = player(1).apply {
             righthand = InvObj(weaponName)
-            quiver = InvObj(ammoName)
+            quiver = ammoName?.let { InvObj(it) }
             activeCoroutine = coroutine
         }
         val weapon = getInvObj(player.righthand!!)
-        val ammo = getInvObj(player.quiver!!)
-        val thrown = weapon.isCategoryType("category.throwing_weapon")
-        val projectile = if (thrown) weapon else ammo
+        val ammo = player.quiver?.let { getInvObj(it) }
+        val thrown =
+            weapon.isCategoryType("category.throwing_weapon") ||
+                weapon.isCategoryType("category.chinchompa")
+        val projectile = if (thrown) weapon else ammo!!
         val expectedStrength = projectile.param(params.ranged_strength)
         val expectedAccuracy = WornBonuses().offensiveRangedBonus(player)
         val target: PathingEntity = if (pvp) player(2) else Npc("npc.man", CoordGrid.ZERO).apply {
@@ -86,10 +101,12 @@ class LastRangedAmmoTest {
             assignUid()
             hitpoints = 100
         }
+        val targetInfo = mockk<NpcInfoProtocol>(relaxed = true)
+        (target as? Npc)?.infoProtocol = targetInfo
         val accuracy = mockk<AccuracyFormulae> {
             every { rollRangedAccuracy(any<Player>(), any<Npc>(), any(), any(), any(), any(), any()) } answers {
                 assertEquals(expectedAccuracy, WornBonuses().offensiveRangedBonus(player))
-                true
+                hits
             }
             every { rollRangedAccuracy(any<Player>(), any<Player>(), any(), any(), any(), any()) } answers {
                 assertEquals(expectedAccuracy, WornBonuses().offensiveRangedBonus(player))
@@ -98,7 +115,7 @@ class LastRangedAmmoTest {
         }
         val maxHits = mockk<MaxHitFormulae> {
             every { getRangedMaxHit(any<Player>(), any<Npc>(), any(), any(), any(), any()) } answers {
-                WornBonuses().rangedStrengthBonus(player)
+                if (zeroDamage) 0 else WornBonuses().rangedStrengthBonus(player)
             }
             every { getRangedMaxHit(any<Player>(), any<Player>(), any(), any(), any(), any()) } answers {
                 WornBonuses().rangedStrengthBonus(player)
@@ -159,17 +176,46 @@ class LastRangedAmmoTest {
         assertTrue(completed)
         val result = results.single()
         val hit = result.hits.single().hit
-        assertEquals(expectedStrength, hit.damage)
+        assertEquals(if (hits && !zeroDamage) expectedStrength else 0, hit.damage)
         assertTrue(hit.isRighthandObj(weapon))
+        if (!pvp) {
+            val impact = "spotanim.firewave_impact".asRSCM(RSCMType.SPOTANIM)
+            if (hits && weapon.isCategoryType("category.chinchompa")) {
+                verify(exactly = 1) { targetInfo.setSpotanim(impact, 30, 92, 0, false) }
+            } else {
+                verify(exactly = 0) { targetInfo.setSpotanim(impact, any(), any(), any(), any()) }
+            }
+        }
         if (thrown) {
             assertNull(player.righthand)
-            assertEquals(1, player.quiver!!.count)
+            assertEquals(ammoName?.let { 1 }, player.quiver?.count)
         } else {
             assertEquals(1, player.righthand!!.count)
             assertNull(player.quiver)
-            assertTrue(hit.isSecondaryObj(ammo))
+            assertTrue(hit.isSecondaryObj(ammo!!))
         }
         assertEquals(1, result.resources.single().count)
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "obj.chinchompa_captured, obj.rune_arrow, 0",
+        "obj.chinchompa_captured, obj.zeah_blessing_elite, 2",
+    )
+    fun `ignored quiver item keeps only its prayer bonus`(
+        weaponName: String,
+        quiverName: String,
+        prayer: Int,
+    ) {
+        val player = player(1).apply { righthand = InvObj(weaponName) }
+        val unquivered = WornBonuses().calculate(player)
+        player.quiver = InvObj(quiverName)
+
+        val bonuses = WornBonuses().calculate(player)
+
+        assertEquals(unquivered.rangedStr, bonuses.rangedStr)
+        assertEquals(unquivered.offRange, bonuses.offRange)
+        assertEquals(unquivered.prayer + prayer, bonuses.prayer)
     }
 
     private fun player(slot: Int) = Player().apply {

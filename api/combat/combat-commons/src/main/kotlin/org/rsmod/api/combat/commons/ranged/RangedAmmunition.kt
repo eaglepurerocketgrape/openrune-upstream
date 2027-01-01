@@ -4,6 +4,7 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.ItemServerType
 import dev.openrune.types.aconverted.CategoryType
+import dev.openrune.util.WeaponCategory
 import dev.openrune.util.Wearpos
 import org.rsmod.api.config.refs.params
 import org.rsmod.api.player.back
@@ -127,6 +128,13 @@ public object RangedAmmunition {
                 }
                 is Validation.Valid -> true
             }
+        }
+
+        // TODO: Validate the tar each salamander takes and give its attack a projectile.
+        if (weapon.weaponCategory == WeaponCategory.Salamander && ammo == null) {
+            // UNVERIFIED: Flare sends the same text as Blaze (observed on Blaze only)
+            player.mes("You have no food equipped for the salamander to use.")
+            return false
         }
 
         return true

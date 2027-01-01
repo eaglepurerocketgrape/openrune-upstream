@@ -86,6 +86,7 @@ constructor(
      * The cape slot first recovers its share (e.g., Ava's devices, see
      * [RangedAmmunition.ammoRecoveryRate]). Otherwise the weapon is deducted from the `righthand`
      * slot and either breaks ([RangedAmmunition.AMMO_BREAK_CHANCE]%) or lands at [dropCoord].
+     * Chinchompas explode, so the cape slot never recovers them and they never land.
      *
      * @param weaponType The type of thrown weapon used from the `righthand` slot. If the
      *   `righthand` slot obj does **not** match this type, an [IllegalStateException] will be
@@ -126,7 +127,8 @@ constructor(
     ) {
         val record = player.attackRecord
         val roll = random.of(maxExclusive = 100)
-        val recovery = RangedAmmunition.ammoRecoveryRate(player)
+        val explodes = ammoType.isCategoryType("category.chinchompa")
+        val recovery = if (explodes) 0 else RangedAmmunition.ammoRecoveryRate(player)
         val conserve = roll < recovery || record?.rollSave(random) == true
         record?.addResource(ResourceKind.Ammo, ammoType, ammoCount, conserve)
         if (conserve) {
@@ -136,7 +138,7 @@ constructor(
         RangedAmmunition.detractAmmo(player, ammoWearpos, ammoType, ammoCount, eventBus)
 
         val broke = roll < recovery + RangedAmmunition.AMMO_BREAK_CHANCE
-        if (!broke) {
+        if (!broke && !explodes) {
             RangedAmmunition.attemptAmmoDrop(
                 player = player,
                 delay = dropDelay,

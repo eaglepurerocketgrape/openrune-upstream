@@ -163,20 +163,21 @@ constructor(
             return
         }
 
-        val quiver = player.quiver
-        val quiverType = getOrNull(quiver)
+        // Note: Some weapons are categorized as `throwing_weapon` but do not behave like standard
+        // throwing weapons. For example, the Toxic blowpipe falls under this category but requires
+        // special handling. Such weapons should be managed via the `Weapon` system to ensure
+        // correct behavior and avoid unintended side effects.
+        val usingThrown =
+            righthandType.isCategoryType("category.throwing_weapon") ||
+                righthandType.isCategoryType("category.chinchompa")
+
+        val quiverType = if (usingThrown) null else getOrNull(player.quiver)
 
         val canUseAmmo = ammunition.attemptAmmoUsage(player, righthandType, quiverType)
         if (!canUseAmmo) {
             manager.stopCombat(player)
             return
         }
-
-        // Note: Some weapons are categorized as `throwing_weapon` but do not behave like standard
-        // throwing weapons. For example, the Toxic blowpipe falls under this category but requires
-        // special handling. Such weapons should be managed via the `Weapon` system to ensure
-        // correct behavior and avoid unintended side effects.
-        val usingThrown = righthandType.isCategoryType("category.throwing_weapon")
 
         val weaponType = if (usingThrown) righthandType else quiverType
         checkNotNull(weaponType) {
@@ -213,11 +214,25 @@ constructor(
         val projanim = manager.spawnProjectile(player, npc, travelSpotanim, projanimType)
         val (serverDelay, clientDelay) = projanim.durations
 
-        val damage = manager.rollRangedDamage(player, npc, attack, clientDelay = clientDelay, ammo = quiverType.takeUnless { usingThrown })
+        var landed = false
+        val damage =
+            manager.rollRangedDamage(
+                player,
+                npc,
+                attack,
+                clientDelay = clientDelay,
+                ammo = quiverType,
+                onSuccessfulRoll = { landed = true },
+            )
         manager.giveCombatXp(player, npc, attack, damage)
 
-        val hitAmmoObj = if (usingThrown) null else quiverType
-        manager.queueRangedHit(player, npc, hitAmmoObj, damage, clientDelay, serverDelay)
+        manager.queueRangedHit(player, npc, quiverType, damage, clientDelay, serverDelay)
+        // TODO: black chinchompas have no impact effect yet.
+        // UNVERIFIED: a missed throw shows no impact effect (wiki description)
+        val impact = weaponType.paramOrNull(params.proj_impact)
+        if (impact != null && landed) {
+            npc.spotanim(impact.gameval, clientDelay, weaponType.param(params.proj_impact_height))
+        }
 
         if (usingThrown) {
             ammunition.useThrownWeapon(player, righthandType, npc.coords, dropDelay = serverDelay)
@@ -226,6 +241,7 @@ constructor(
         }
 
         if (usingThrown && player.righthand == null) {
+            // UNVERIFIED: chinchompas send the same text as other thrown weapons (guess)
             mes("That was your last one!")
             return
         }

@@ -109,6 +109,20 @@ class ResourceSavingTest {
     }
 
     @Test
+    fun `a chinchompa is spent past the cape and never lands`() {
+        val f = Fixture(saveRolls = listOf(50))
+        val chinchompa = item("obj.chinchompa_captured")
+        f.player.worn[Wearpos.Back.slot] = InvObj("obj.avas_assembler")
+        f.player.worn[Wearpos.RightHand.slot] = InvObj(chinchompa, 5)
+
+        val spends = f.attack { f.ammo.useThrownWeapon(f.player, chinchompa, CoordGrid.ZERO, 1) }
+
+        assertEquals(4, f.player.worn[Wearpos.RightHand.slot]!!.count)
+        assertEquals(listOf(ResourceSpend(ResourceKind.Ammo, chinchompa, 1, false)), spends)
+        assertTrue(f.worldQueues.isEmpty)
+    }
+
+    @Test
     fun `the last arrow stays when saved`() {
         val f = Fixture(saveRolls = listOf(BREAKS, 0))
         f.quiver(1)

@@ -873,11 +873,12 @@ constructor(
         clientDelay: Int = 0,
         forceBoltEffect: Boolean = false,
         ammo: ItemServerType? = null,
+        onSuccessfulRoll: () -> Unit = {},
     ): Int {
         val weapon = getOrNull(attack.weapon)
-        val boltAmmo = ammo ?: getOrNull(source.quiver)
         val crossbow = weapon != null && weapon.isCategoryType("category.crossbow")
-        if (crossbow && boltAmmo != null && enchantedBolts.isEnchanted(boltAmmo)) {
+        val boltAmmo = if (crossbow) ammo ?: getOrNull(source.quiver) else null
+        if (boltAmmo != null && enchantedBolts.isEnchanted(boltAmmo)) {
             return enchantedBolts.resolve(
                 source = source,
                 target = target,
@@ -919,6 +920,7 @@ constructor(
         if (!successfulAccuracyRoll) {
             return rollMissDamage(source, target, HitType.Ranged)
         }
+        onSuccessfulRoll()
         return rollRangedMaxHit(
             source = source,
             target = target,

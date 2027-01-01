@@ -121,17 +121,23 @@ public class WornBonuses {
         val weapon = getOrNull(player.righthand)
 
         val usingChargebow = weapon != null && weapon.isCategoryType("category.chargebow")
-        val usingThrown = weapon != null && weapon.isCategoryType("category.throwing_weapon")
+        val usingThrown =
+            weapon != null &&
+                (weapon.isCategoryType("category.throwing_weapon") ||
+                    weapon.isCategoryType("category.chinchompa"))
         val ignoreQuiverBonuses = usingChargebow || usingThrown
 
         for (wearpos in Wearpos.entries) {
             val obj = player.worn[wearpos.slot] ?: continue
 
+            val type = getInvObj(obj)
+            // Blessings keep their prayer bonus even when the weapon ignores the quiver.
+            prayer += type.param(params.item_prayer_bonus)
+
             if (wearpos == Wearpos.Quiver && ignoreQuiverBonuses) {
                 continue
             }
 
-            val type = getInvObj(obj)
             offStab += type.param(params.attack_stab)
             offSlash += type.param(params.attack_slash)
             offCrush += type.param(params.attack_crush)
@@ -146,7 +152,6 @@ public class WornBonuses {
             rangedStr += type.param(params.ranged_strength)
             rangedStr += type.param(params.additive_ranged_strength)
             magicDmg += type.param(params.magic_damage)
-            prayer += type.param(params.item_prayer_bonus)
             undead += type.param(params.bonus_undead_buff)
             slayer += type.param(params.bonus_slayer_buff)
             undeadMeleeOnly = type.param(params.bonus_undead_meleeonly)

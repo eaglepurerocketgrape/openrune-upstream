@@ -196,20 +196,21 @@ constructor(
             return
         }
 
-        val quiver = player.quiver
-        val quiverType = getOrNull(quiver)
+        // Note: Some weapons are categorized as `throwing_weapon` but do not behave like standard
+        // throwing weapons. For example, the Toxic blowpipe falls under this category but requires
+        // special handling. Such weapons should be managed via the `Weapon` system to ensure
+        // correct behavior and avoid unintended side effects.
+        val usingThrown =
+            righthandType.isCategoryType("category.throwing_weapon") ||
+                righthandType.isCategoryType("category.chinchompa")
+
+        val quiverType = if (usingThrown) null else getOrNull(player.quiver)
 
         val canUseAmmo = ammunition.attemptAmmoUsage(player, righthandType, quiverType)
         if (!canUseAmmo) {
             manager.stopCombat(player)
             return
         }
-
-        // Note: Some weapons are categorized as `throwing_weapon` but do not behave like standard
-        // throwing weapons. For example, the Toxic blowpipe falls under this category but requires
-        // special handling. Such weapons should be managed via the `Weapon` system to ensure
-        // correct behavior and avoid unintended side effects.
-        val usingThrown = righthandType.isCategoryType("category.throwing_weapon")
 
         val weaponType = if (usingThrown) righthandType else quiverType
         checkNotNull(weaponType) {
@@ -249,11 +250,11 @@ constructor(
         val projanim = manager.spawnProjectile(player, target, travelSpotanim, projanimType)
         val (serverDelay, clientDelay) = projanim.durations
 
-        val damage = manager.rollRangedDamage(player, target, attack, clientDelay = clientDelay, ammo = quiverType.takeUnless { usingThrown })
+        val damage = manager.rollRangedDamage(player, target, attack, clientDelay = clientDelay, ammo = quiverType)
         manager.giveCombatXp(player, target, attack, damage)
 
-        val hitAmmoObj = if (usingThrown) null else quiverType
-        manager.queueRangedHit(player, target, hitAmmoObj, damage, clientDelay, serverDelay)
+        // TODO: chinchompa impact effect on player targets.
+        manager.queueRangedHit(player, target, quiverType, damage, clientDelay, serverDelay)
 
         if (usingThrown) {
             ammunition.useThrownWeapon(
@@ -267,6 +268,7 @@ constructor(
         }
 
         if (usingThrown && player.righthand == null) {
+            // UNVERIFIED: chinchompas send the same text as other thrown weapons (guess)
             mes("That was your last one!")
             return
         }

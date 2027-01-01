@@ -550,7 +550,7 @@ constructor(
     private suspend fun ProtectedAccess.takeFromMonument(monument: PriestPerilMonumentsRow) {
         arriveDelay()
         if (priest.stage(player) >= COMPLETE) {
-            mes("It would be wrong to dishonour this monument.")
+            mes(MONUMENT_REFUSAL)
             return
         }
         mes("You try to take the ${monument.name} from the monument but a holy power stops you!")
@@ -566,6 +566,12 @@ constructor(
         val swaps = monument.swap.map { it.internalName }
         when (obj) {
             in swaps -> {
+                if (priest.stage(player) >= MEET_UNDERGROUND) {
+                    // UNVERIFIED: Item use reuses the existing Take-from chat refusal; its text
+                    // and packet are not seen for item use (wiki description).
+                    mes(MONUMENT_REFUSAL)
+                    return
+                }
                 if (invReplace(inv, obj, 1, held).failure) return
                 anim(SWAP_SEQ)
                 soundSynth(SWAP_SYNTH)
@@ -629,6 +635,7 @@ constructor(
         private const val MONUMENT_TEXT = "component.priestperil_gravemonument:monumenttext"
         private const val MONUMENT_MODEL = "component.priestperil_gravemonument:monumentmodel"
         private const val MONUMENT_ZOOM = 250
+        private const val MONUMENT_REFUSAL = "It would be wrong to dishonour this monument."
         private const val HOLY_DAMAGE = 1
 
         private const val VOICE = "Mysterious Voice"

@@ -5,6 +5,9 @@ import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import io.mockk.every
 import io.mockk.mockk
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -23,7 +26,10 @@ import org.rsmod.api.death.PlayerGraveHook
 import org.rsmod.api.inv.storage.PlayerItemStorage
 import org.rsmod.api.invtx.InvTransactionsScript
 import org.rsmod.api.market.MarketPrices
+import org.rsmod.api.player.dialogue.align.TextAlignment
+import org.rsmod.api.player.events.interact.LocUDefaultEvents
 import org.rsmod.api.player.hook.GroundItemDropResolver
+import org.rsmod.api.player.input.ResumePauseButtonInput
 import org.rsmod.api.player.ironman.PlayerGamemode
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.protect.ProtectedAccessContextFactory
@@ -49,7 +55,10 @@ import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.InvVirtualStorageHolder
 import org.rsmod.game.inv.Inventory
+import org.rsmod.game.loc.BoundLocInfo
 import org.rsmod.game.loc.LocAngle
+import org.rsmod.game.loc.LocEntity
+import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.loc.LocShape
 import org.rsmod.game.queue.EngineQueueCache
 import org.rsmod.map.CoordGrid
@@ -284,6 +293,60 @@ class PriestInPerilTest {
             keyMonuments += layout.indexOf(key)
         }
         assertEquals(rows.indices.toSet(), keyMonuments)
+    }
+
+    @Test
+    fun `golden feather swaps stop once Drezel moves to the mausoleum`() {
+        val feather = "obj.feather"
+        val goldenFeather = "obj.pipfeather_gold"
+        val item = checkNotNull(ServerCacheManager.getItem(feather))
+        val rows = PriestPerilMonumentsRow.all()
+        val stages =
+            listOf(PriestInPeril.MEET_UNDERGROUND, PriestInPeril.COMPLETE, PriestInPeril.MET_DREZEL)
+        for (stage in stages) {
+            val f = Fixture(stage)
+            val player = f.player
+            val events = EventBus()
+            val travel =
+                PriestInPerilTravel(
+                    f.script, mockk(), mockk(), mockk(), mockk(),
+                    mockk { every { combatSpells() } returns emptyList() },
+                )
+            with(travel) { ScriptContext(events, CheatCommandMap(), EngineQueueCache()).startup() }
+            val index = rows.indices.first {
+                rows[PriestInPerilTravel.heldIndex(player.uuid, it, rows.size)].held.internalName ==
+                    goldenFeather
+            }
+            val type = rows[index].loc
+            val entity = LocEntity(type.id, LocShape.CentrepieceStraight.id, LocAngle.West.id)
+            val info = LocInfo(layer = 2, coords = player.coords, entity = entity)
+            val loc = BoundLocInfo(info, type)
+            player.inv[0] = InvObj(feather, 1)
+            val coroutine = GameCoroutine("monument-swap")
+            player.activeCoroutine = coroutine
+            val context =
+                ProtectedAccessContextFactory.empty().copy(
+                    getEventBus = { events },
+                    getAlignment = { TextAlignment() },
+                )
+            val access = ProtectedAccess(player, coroutine, context)
+            val use: suspend () -> Unit = {
+                check(events.publish(access, LocUDefaultEvents.OpType(loc, loc, type, item, 0)))
+            }
+
+            var result: Result<Unit>? = null
+            use.startCoroutine(Continuation(EmptyCoroutineContext) { result = it })
+
+            val swapped = if (stage < PriestInPeril.MEET_UNDERGROUND) 1 else 0
+            assertEquals(swapped, player.inv.count(goldenFeather), "Stage $stage")
+            assertEquals(1 - swapped, player.inv.count(feather), "Stage $stage")
+            if (swapped == 1) {
+                coroutine.resumeWith(
+                    ResumePauseButtonInput("component.objectbox_double:pausebutton", -1)
+                )
+            }
+            checkNotNull(result).getOrThrow()
+        }
     }
 
     @Test

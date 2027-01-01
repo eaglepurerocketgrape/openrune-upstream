@@ -24,7 +24,11 @@ class TiaraEvents @Inject constructor(
             }
 
             onOpLocU(altarLoc, "obj.tiara") {
-                createTiara(talisman.internalName, tiaraDef, xpMods)
+                createTiara(talisman.internalName, tiaraDef, xpMods, tiaraSlot = it.invSlot)
+            }
+
+            onOpLocU(altarLoc, talisman.internalName) {
+                createTiara(talisman.internalName, tiaraDef, xpMods, talismanSlot = it.invSlot)
             }
         }
 
@@ -32,7 +36,7 @@ class TiaraEvents @Inject constructor(
             createSpecialTiara(
                 "obj.elemental_talisman",
                 "obj.tiara_elemental",
-                xp = 40,
+                xp = 40.0,
                 xpMods = xpMods,
             )
         }
@@ -41,7 +45,7 @@ class TiaraEvents @Inject constructor(
             createSpecialTiara(
                 "obj.catalytic_talisman",
                 "obj.tiara_catalytic",
-                xp = 52,
+                xp = 60.0,
                 xpMods = xpMods,
             )
         }

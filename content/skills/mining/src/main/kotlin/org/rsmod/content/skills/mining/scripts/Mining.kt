@@ -12,7 +12,6 @@ import jakarta.inject.Inject
 import org.rsmod.api.attr.AttributeKey
 import org.rsmod.api.config.objParam
 import org.rsmod.api.config.refs.params
-import org.rsmod.api.droptable.DropRollItem
 import org.rsmod.api.player.events.skilling.SkillingProduct
 import org.rsmod.api.player.events.skilling.SkillingProductSource
 import org.rsmod.api.player.protect.ProtectedAccess
@@ -43,7 +42,9 @@ import org.rsmod.content.skills.mining.configs.isGemRock
 import org.rsmod.content.skills.mining.configs.isInfinite
 import org.rsmod.content.skills.mining.configs.isTimed
 import org.rsmod.content.skills.mining.configs.miningXp
+import org.rsmod.content.skills.mining.drops.GemPreRoll
 import org.rsmod.content.skills.mining.drops.MiningGemDropTables
+import org.rsmod.content.skills.mining.drops.RandomGems
 import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.InvObj
@@ -198,35 +199,7 @@ constructor(
         if (data.isGemRock || data.oreItem == null || data.isInfinite || !data.hasBonusRolls) {
             return GemPreRoll.KeepOre
         }
-        val table =
-            if (player.wearingChargedGlory()) {
-                MiningGemDropTables.randomGemGlory
-            } else {
-                MiningGemDropTables.randomGem
-            }
-        when (val result = table.roll(player, ArgMap()).flatten()) {
-            is RollResult.Nothing -> Unit
-            is RollResult.Single -> return interpretGemPre(result.result)
-            is RollResult.ListOf -> {
-                for (drop in result.results) {
-                    val outcome = interpretGemPre(drop)
-                    if (outcome != GemPreRoll.KeepOre) {
-                        return outcome
-                    }
-                }
-            }
-        }
-        return GemPreRoll.KeepOre
-    }
-
-    private fun interpretGemPre(drop: DropRollItem): GemPreRoll {
-        if (drop.obj == MiningGemDropTables.KEEP_ORE) {
-            return GemPreRoll.KeepOre
-        }
-        if (drop.isNothing || drop.obj.isEmpty()) {
-            return GemPreRoll.SkipOre
-        }
-        return GemPreRoll.Gem(drop.obj)
+        return RandomGems.roll(player)
     }
 
     private fun ProtectedAccess.awardGemFind(
@@ -251,8 +224,7 @@ constructor(
                 resetAnim()
             }
             SkillingAwardResult.Success -> {
-                spam("You manage to mine some ${getInvObj(InvObj(gem)).name.lowercase()}.")
-                soundSynth(ORE_OBTAINED_SOUND)
+                spam(RandomGems.foundMessage(gem))
             }
             SkillingAwardResult.Cancelled -> Unit
         }
@@ -286,16 +258,16 @@ constructor(
         val gloveExtras = player.miningGloveExtras(data)
         if (data.hasDepleteRange) {
             val range = data.depleteRange
+            // Only the rolled part is stored; the glove bonus is re-read on every ore, so taking
+            // the gloves off mid-rock drops it and putting them on adds it.
             val threshold =
                 player.attr
                     .getOrPut(DEPLETION_THRESHOLD_ATTR) { mutableMapOf() }
-                    .getOrPut(rock.coords) {
-                        random.of(range.first, range.last) + gloveExtras
-                    }
+                    .getOrPut(rock.coords) { random.of(range.first, range.last) }
             val counts = player.attr.getOrPut(MINED_ORE_COUNT_ATTR) { mutableMapOf() }
             val newCount = (counts[rock.coords] ?: 0) + 1
             counts[rock.coords] = newCount
-            return newCount >= threshold
+            return newCount >= threshold + gloveExtras
         }
         return handleGloveDeplete(rock, gloveExtras)
     }
@@ -309,7 +281,7 @@ constructor(
         }
         val counts = player.attr.getOrPut(DEPLETE_GLOVE_COUNT_ATTR) { mutableMapOf() }
         val current = counts[rock.coords] ?: 0
-        return if (current != extras) {
+        return if (current < extras) {
             counts[rock.coords] = current + 1
             false
         } else {
@@ -389,14 +361,6 @@ constructor(
                 mes("You need to complete Song of the Elves to use this pickaxe.")
             else -> mes("You do not have a pickaxe which you have the Mining level to use.")
         }
-    }
-
-    private sealed interface GemPreRoll {
-        data object KeepOre : GemPreRoll
-
-        data object SkipOre : GemPreRoll
-
-        data class Gem(val item: String) : GemPreRoll
     }
 
     companion object {

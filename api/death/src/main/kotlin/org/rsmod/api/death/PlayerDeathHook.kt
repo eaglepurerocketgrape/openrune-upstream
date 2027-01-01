@@ -43,6 +43,8 @@ public data class PlayerDeathHandling(
     val deleteSupplies: Boolean = false,
     /** Where lost items drop, when not on the death tile. */
     val dropCoords: CoordGrid? = null,
+    /** Everything carried is left untouched, whatever the other fields say. */
+    val safe: Boolean = false,
     /** Takes the lost items instead of a grave or the floor. */
     val retrieval: DeathRetrieval? = null,
 )
@@ -72,4 +74,9 @@ public interface PlayerDeathHook {
         get() = 0
 
     public fun handleDeath(context: PlayerDeathContext): PlayerDeathHandling?
+}
+
+/** Supplies a public recovery tile for a private scene that closes on death. */
+public fun interface PlayerDeathPlacementHook {
+    public fun recoveryTile(context: PlayerDeathContext): CoordGrid?
 }

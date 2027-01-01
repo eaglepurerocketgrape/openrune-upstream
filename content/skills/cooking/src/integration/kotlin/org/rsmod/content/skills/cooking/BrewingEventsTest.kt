@@ -9,7 +9,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import org.rsmod.api.account.character.main.CharacterAccountRepository
+import org.rsmod.api.player.input.ResumePauseButtonInput
 import org.rsmod.api.player.interact.LocUInteractions
+import org.rsmod.api.player.ui.ifClose
 import org.rsmod.api.player.ui.ifOpenTop
 import org.rsmod.api.player.ui.ifSetEvents
 import org.rsmod.api.player.vars.varMoveSpeed
@@ -63,7 +65,7 @@ class BrewingEventsTest {
                 if (brewer.inv[slot] == null) brewer.inv[slot] = InvObj(WATER)
             }
             val full = brewer.vars[BARREL]
-            assertNotEquals(0, full)
+            assertTrue(full == 32 || full == 160)
             val before = brewer.statMap.getFineXP(COOKING)
             use(brewer, site.barrel, GLASS, deps.locUses)
             val xp = brewer.statMap.getFineXP(COOKING)
@@ -219,6 +221,22 @@ class BrewingEventsTest {
             assertNotEquals(0, brewer.vars[BARREL])
         }
 
+    @Test
+    fun GameTestState.`every finished barrel shows and gives its ale`() =
+        runInjectedGameTest(Dependencies::class, null, BrewingEvents::class) { deps ->
+            val site = brewery()
+            val type = checkNotNull(ServerCacheManager.getObject(site.barrel.id))
+            for (barrel in FINISHED_BARRELS) {
+                player.setVarBit(BARREL, barrel.state)
+                val visible = deps.locUses.multiLoc(site.barrel, type, player.vars)
+                assertEquals(barrel.loc.asRSCM(RSCMType.LOC), visible?.id)
+
+                player.inv[0] = InvObj(GLASS)
+                use(player, site.barrel, GLASS, deps.locUses)
+                assertEquals(1, player.inv.count(barrel.ale))
+            }
+        }
+
     private fun GameTestScope.brewery(): Site {
         val origin = CoordGrid(0, 50, 50, 32, 32)
         return Site(
@@ -242,17 +260,39 @@ class BrewingEventsTest {
         for (item in ingredients) {
             brewer.inv[brewer.inv.indices.first { brewer.inv[it] == null }] = InvObj(item)
         }
-        for (item in listOf(WATER, MALT, HOPS, YEAST)) {
+        val emptyBuckets = brewer.inv.count(EMPTY_BUCKET)
+        addWithItemBox(brewer, site, WATER, vatState = 1, locUses)
+        assertEquals(emptyBuckets + 2, brewer.inv.count(EMPTY_BUCKET))
+        addWithItemBox(brewer, site, MALT, vatState = 2, locUses)
+        for (item in listOf(HOPS, YEAST)) {
             use(brewer, site.vat, item, locUses)
             assertEquals(0, brewer.inv.count(item))
         }
+    }
+
+    private fun GameTestScope.addWithItemBox(
+        brewer: Player,
+        site: Site,
+        item: String,
+        vatState: Int,
+        locUses: LocUInteractions,
+    ) {
+        use(brewer, site.vat, item, locUses)
+        assertEquals(2, brewer.inv.count(item))
+        assertEquals(vatState - 1, brewer.vars[VAT])
+        advance()
+        assertEquals(0, brewer.inv.count(item))
+        assertEquals(vatState, brewer.vars[VAT])
+        assertTrue(brewer.ui.containsModal("interface.objectbox"))
+        brewer.resumeActiveCoroutine(ResumePauseButtonInput("component.objectbox:universe", -1))
+        brewer.ifClose(eventBus)
     }
 
     private fun GameTestScope.transfer(brewer: Player, site: Site) {
         brewer.placeAt(site.valve.coords.translateZ(-1))
         brewer.opLoc1(site.valve)
         advanceUntil({ brewer.vars[BARREL] == 2 }, timeoutTicks = 4)
-        assertEquals(0, brewer.vars["varbit.brewing_vat_varbit_1"])
+        assertEquals(0, brewer.vars[VAT])
     }
 
     private fun GameTestScope.use(brewer: Player, loc: BoundLocInfo, item: String, locUses: LocUInteractions) {
@@ -273,6 +313,8 @@ class BrewingEventsTest {
 
     private data class Site(val vat: BoundLocInfo, val valve: BoundLocInfo, val barrel: BoundLocInfo)
 
+    private data class FinishedBarrel(val state: Int, val loc: String, val ale: String)
+
     class Dependencies @Inject constructor(
         val accounts: CharacterAccountRepository,
         val locUses: LocUInteractions,
@@ -281,11 +323,36 @@ class BrewingEventsTest {
     private companion object {
         const val BARREL = "varbit.brewing_barrel_varbit_1"
         const val COOKING = "stat.cooking"
+        const val EMPTY_BUCKET = "obj.bucket_empty"
         const val GLASS = "obj.beer_glass"
         const val KEG = "obj.calquat_fruit_keg_empty"
         const val HOPS = "obj.yanillian_hops"
         const val MALT = "obj.barley_malt"
+        const val VAT = "varbit.brewing_vat_varbit_1"
         const val WATER = "obj.bucket_water"
         const val YEAST = "obj.ale_yeast"
+
+        val FINISHED_BARRELS = listOf(
+            FinishedBarrel(8, "loc.barrel_dwarven_stout", "obj.dwarven_stout"),
+            FinishedBarrel(136, "loc.barrel_dwarven_stout_mature", "obj.mature_dwarven_stout"),
+            FinishedBarrel(16, "loc.barrel_asgarnian_ale", "obj.asgarnian_ale"),
+            FinishedBarrel(144, "loc.barrel_asgarnian_ale_mature", "obj.mature_asgarnian_ale"),
+            FinishedBarrel(24, "loc.barrel_greenmans_ale", "obj.greenmans_ale"),
+            FinishedBarrel(152, "loc.barrel_greenmans_ale_mature", "obj.mature_greenmans_ale"),
+            FinishedBarrel(32, "loc.barrel_wizards_mind_bomb", "obj.wizards_mind_bomb"),
+            FinishedBarrel(160, "loc.barrel_wizards_mind_bomb_mature", "obj.mature_wizards_mind_bomb"),
+            FinishedBarrel(40, "loc.barrel_dragon_bitter", "obj.dragon_bitter"),
+            FinishedBarrel(168, "loc.barrel_dragon_bitter_mature", "obj.mature_dragon_bitter"),
+            FinishedBarrel(48, "loc.barrel_moonlight_mead", "obj.moonlight_mead"),
+            FinishedBarrel(176, "loc.barrel_moonlight_mead_mature", "obj.mature_moonlight_mead"),
+            FinishedBarrel(56, "loc.barrel_axemans_folly", "obj.axemans_folly"),
+            FinishedBarrel(184, "loc.barrel_axemans_folly_mature", "obj.mature_axemans_folly"),
+            FinishedBarrel(64, "loc.barrel_chefs_delight", "obj.chefs_delight"),
+            FinishedBarrel(192, "loc.barrel_chefs_delight_mature", "obj.mature_chefs_delight"),
+            FinishedBarrel(72, "loc.barrel_slayers_respite", "obj.slayers_respite"),
+            FinishedBarrel(200, "loc.barrel_slayers_respite_mature", "obj.mature_slayers_respite"),
+            FinishedBarrel(80, "loc.barrel_cider", "obj.cider"),
+            FinishedBarrel(208, "loc.barrel_cider_mature", "obj.mature_cider"),
+        )
     }
 }

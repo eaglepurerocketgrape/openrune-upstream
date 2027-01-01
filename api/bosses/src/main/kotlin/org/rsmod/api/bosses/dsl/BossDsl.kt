@@ -173,9 +173,12 @@ class HitBuilder internal constructor() {
     private var resolveOnImpactFlag: Boolean = false
     private var reactOnLandingFlag: Boolean = false
     private var reactFlag: Boolean = true
+    private var retaliateFlag: Boolean = false
     private var missSpot: String? = null
     private var missSpotHeight: Int? = null
     private var missSoundSynth: String? = null
+    private var impactSoundSynth: String? = null
+    private var hitSoundSynth: String? = null
     private var onHitEffect: Effect? = null
     private var onHitEvenOnMiss: Boolean = false
     private var lifestealPercent: Int = 0
@@ -250,6 +253,15 @@ class HitBuilder internal constructor() {
         missSoundSynth = synth
     }
 
+    /** Plays [synth] to the target as the projectile arrives, whatever the hit rolls. */
+    fun impactSound(synth: String) {
+        impactSoundSynth = synth
+    }
+
+    fun hitSound(synth: String) {
+        hitSoundSynth = synth
+    }
+
     fun onHit(effect: Effect, evenOnMiss: Boolean = false) {
         onHitEffect = effect
         onHitEvenOnMiss = evenOnMiss
@@ -260,8 +272,10 @@ class HitBuilder internal constructor() {
         lifestealSplat = showHitsplat
     }
 
-    fun noReaction() {
+    /** No defend anim and, unless [retaliate], no auto-retaliation either. */
+    fun noReaction(retaliate: Boolean = false) {
         reactFlag = false
+        retaliateFlag = retaliate
     }
 
     internal fun commitDamage(expr: DamageExpr) {
@@ -284,6 +298,8 @@ class HitBuilder internal constructor() {
             missSpotanim = missSpot,
             missSpotanimHeight = missSpotHeight,
             missSound = missSoundSynth,
+            impactSound = impactSoundSynth,
+            hitSound = hitSoundSynth,
             onHit = onHitEffect,
             onHitEvenOnMiss = onHitEvenOnMiss,
             lifesteal = lifestealPercent,
@@ -297,6 +313,7 @@ class HitBuilder internal constructor() {
             resolveOnImpact = resolveOnImpactFlag,
             reactOnLanding = reactOnLandingFlag,
             react = reactFlag,
+            retaliate = retaliateFlag,
         )
 }
 

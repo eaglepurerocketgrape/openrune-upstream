@@ -53,7 +53,7 @@ class BossHpBarDeathCloseTest {
     @Test
     fun `the bar closes for a boss that already left its instance`() {
         every { script.openGeneration(player) } returns 1
-        contributor.onPlayerDamageNpc(boss, player, damage = 1)
+        contributor.onPlayerDamageNpc(boss, player, damage = 1, directAttack = true)
         every { instances.instanceForNpc(boss) } returns null
 
         while (queued.isNotEmpty()) queued.removeFirst()()
@@ -65,7 +65,7 @@ class BossHpBarDeathCloseTest {
     @Test
     fun `a bar opened for the next boss stays open`() {
         every { script.openGeneration(player) } returnsMany listOf(1, 1, 2)
-        contributor.onPlayerDamageNpc(boss, player, damage = 1)
+        contributor.onPlayerDamageNpc(boss, player, damage = 1, directAttack = true)
 
         while (queued.isNotEmpty()) queued.removeFirst()()
 

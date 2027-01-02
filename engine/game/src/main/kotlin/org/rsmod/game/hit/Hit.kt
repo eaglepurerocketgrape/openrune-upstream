@@ -16,6 +16,8 @@ public data class Hit(
     private val righthandObj: Int?,
     private val secondaryObj: Int?,
     public val origin: HitOrigin? = null,
+    /** `false` for damage no attack aimed at the target, such as a multicannon shot. */
+    public val directAttack: Boolean = false,
 ) {
     public val damage: Int
         get() = hitmark.damage

@@ -132,6 +132,7 @@ public fun Npc.queueHit(
     hitmark: HitmarkTypeGroup = visHitmark(),
     specific: Boolean = false,
     sourceSecondary: ItemServerType? = null,
+    directAttack: Boolean = false,
 ): Hit {
     val builder =
         InternalNpcHits.createBuilder(
@@ -143,6 +144,7 @@ public fun Npc.queueHit(
             clientDelay = 0,
             specific = specific,
         )
+    builder.directAttack = directAttack
     return modifyAndQueueHit(delay, builder, modifier)
 }
 

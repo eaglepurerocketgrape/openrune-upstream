@@ -37,7 +37,12 @@ constructor(
 
     private val script: BossHpBarScript get() = scriptProvider.get()
 
-    override fun onPlayerDamageNpc(npc: Npc, source: Player, damage: Int) {
+    override fun onPlayerDamageNpc(
+        npc: Npc,
+        source: Player,
+        damage: Int,
+        directAttack: Boolean,
+    ) {
         expireStale()
 
         when (npcBarMode(npc)) {

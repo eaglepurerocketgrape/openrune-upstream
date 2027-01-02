@@ -4,21 +4,29 @@ import dev.openrune.rscm.RSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.ItemServerType
 import dev.openrune.types.NpcMode
+import jakarta.inject.Inject
 import kotlin.math.max
 import org.rsmod.api.combat.commons.types.MeleeAttackType
 import org.rsmod.api.config.constants
 import org.rsmod.api.config.refs.params
 import org.rsmod.api.npc.apNpc2
 import org.rsmod.api.npc.apPlayer2
+import org.rsmod.api.npc.hit.NpcDamageContributor
 import org.rsmod.api.npc.interact.AiNpcInteractions
 import org.rsmod.api.npc.interact.AiPlayerInteractions
+import org.rsmod.api.npc.isInCombat
+import org.rsmod.api.npc.isValidTarget
 import org.rsmod.api.npc.opNpc2
 import org.rsmod.api.npc.opPlayer2
 import org.rsmod.api.npc.vars.intVarn
 import org.rsmod.api.npc.vars.typePlayerUidVarn
+import org.rsmod.api.player.isValidTarget
+import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.interact.InteractionOp
+import org.rsmod.map.zone.ZoneGrid
+import org.rsmod.map.zone.ZoneKey
 
 private var Npc.lastCombat: Int by intVarn("varn.lastcombat")
 private var Npc.aggressivePlayer by typePlayerUidVarn("varn.aggressive_player")
@@ -45,6 +53,37 @@ public fun Npc.queueCombatRetaliate(source: Player, delay: Int = 1) {
     queue("queue.com_retaliate_player", delay)
     aggressivePlayer = source.uid
     lastCombat = max(lastCombat, currentMapClock)
+}
+
+/** Runs when a hit lands, so allies answer a projectile attack on impact rather than on launch. */
+public class NpcCallForHelp @Inject constructor(private val npcRepo: NpcRepository) :
+    NpcDamageContributor {
+    override fun onPlayerDamageNpc(
+        npc: Npc,
+        source: Player,
+        damage: Int,
+        directAttack: Boolean,
+    ) {
+        // The hit carries this because another player can retarget the npc while it is in flight.
+        if (!directAttack) return
+        // UNVERIFIED: Call-for-help range (guess).
+        val range = npc.visType.paramOrNull(params.aggro_call_help) ?: return
+        if (range <= 0 || !source.isValidTarget()) return
+
+        val zoneRadius = (range + ZoneGrid.LENGTH - 1) / ZoneGrid.LENGTH
+        val call = npc.visType.paramOrNull(params.aggro_call_help_text)
+        for (ally in npcRepo.findAll(ZoneKey.from(npc.coords), zoneRadius)) {
+            if (ally === npc || ally.visType.id != npc.visType.id) continue
+            if (ally.coords.chebyshevDistance(npc.coords) > range) continue
+            if (!ally.isValidTarget() || ally.hasInteraction() || ally.isInCombat()) continue
+            if (!ally.canRetaliate()) continue
+            if (!source.isWithinDistance(ally.spawnCoords, ally.aggressionRange())) continue
+            if ("queue.com_retaliate_player" in ally.queueList) continue
+
+            ally.queueCombatRetaliate(source)
+            if (call != null) ally.say(call)
+        }
+    }
 }
 
 public fun Npc.queueCombatRetaliate(source: Npc, delay: Int = 1) {

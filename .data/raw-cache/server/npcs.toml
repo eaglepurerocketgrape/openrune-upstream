@@ -2225,7 +2225,11 @@ defaultMode = "Wander"
 id = "npc.godwars_spiritual_bandos_mage"
 inherit = "npc.godwars_spiritual_bandos_mage"
 category = 65517
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_faction" = 4
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=30
 "param.killcount_varp"="varp.kc_spiritual_mage"
@@ -2239,7 +2243,11 @@ id = "npc.godwars_spiritual_bandos_ranger"
 inherit = "npc.godwars_spiritual_bandos_ranger"
 category = 65517
 attackRange = 7
+huntMode = "hunt.persistent_aggressive_ranged"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_faction" = 4
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=30
 "param.killcount_varp"="varp.kc_spiritual_ranger"
@@ -2256,7 +2264,11 @@ id = "npc.godwars_spiritual_bandos_warrior"
 inherit = "npc.godwars_spiritual_bandos_warrior"
 category = 65517
 respawnRate = 25
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=30
 "param.killcount_varp"="varp.kc_spiritual_warrior"
@@ -2271,7 +2283,11 @@ id = "npc.godwars_ancient_ork1"
 inherit = "npc.godwars_ancient_ork1"
 category = 65517
 respawnRate = 25
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.elemental_weakness_type"=2
 "param.elemental_weakness_percent"=15
 "param.attackrate"=5
@@ -2283,7 +2299,11 @@ respawnRate = 25
 id = "npc.godwars_ancient_ork2"
 inherit = "npc.godwars_ancient_ork2"
 category = 65517
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.elemental_weakness_type"=2
 "param.elemental_weakness_percent"=15
 "param.death_anim"="seq.godwars_ancient_ork_death"
@@ -2295,7 +2315,11 @@ category = 65517
 id = "npc.godwars_ancient_ork3"
 inherit = "npc.godwars_ancient_ork3"
 category = 65517
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.elemental_weakness_type"=2
 "param.elemental_weakness_percent"=15
 "param.attack_anim"="seq.ork_update_double_grip_attack"
@@ -2306,7 +2330,11 @@ category = 65517
 id = "npc.godwars_ancient_ork4"
 inherit = "npc.godwars_ancient_ork4"
 category = 65517
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.elemental_weakness_type"=2
 "param.elemental_weakness_percent"=15
 "param.attackrate"=5
@@ -2318,7 +2346,11 @@ category = 65517
 id = "npc.godwars_ancient_cyclops"
 inherit = "npc.godwars_ancient_cyclops"
 category = 65517
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.attack_anim"="seq.giant_update_basic_attack"
 "param.defend_anim"="seq.giant_update_basic_defend"
 "param.death_anim"="seq.giant_update_basic_death"
@@ -2327,7 +2359,11 @@ category = 65517
 id = "npc.godwars_ancient_cyclops2"
 inherit = "npc.godwars_ancient_cyclops2"
 category = 65517
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.attack_anim"="seq.giant_update_basic_attack"
 "param.defend_anim"="seq.giant_update_basic_defend"
 "param.death_anim"="seq.giant_update_basic_death"
@@ -2336,7 +2372,11 @@ category = 65517
 id = "npc.godwars_ancient_jogre"
 inherit = "npc.godwars_ancient_jogre"
 category = 65517
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.elemental_weakness_type"=2
 "param.elemental_weakness_percent"=25
 
@@ -2345,7 +2385,11 @@ id = "npc.godwars_ancient_ogre"
 inherit = "npc.godwars_ancient_ogre"
 category = 65517
 respawnRate = 25
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.elemental_weakness_type"=2
 "param.elemental_weakness_percent"=20
 "param.attackrate"=6
@@ -2358,7 +2402,11 @@ respawnRate = 25
 id = "npc.godwars_ancient_hobgoblin"
 inherit = "npc.godwars_ancient_hobgoblin"
 category = 65517
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.death_anim"="seq.hobgoblin_death"
 "param.attack_anim"="seq.hobgoblin_attackunarmed"
 "param.defend_anim"="seq.hobgoblin_block"
@@ -2367,7 +2415,11 @@ category = 65517
 id = "npc.godwars_goblin1"
 inherit = "npc.godwars_goblin1"
 category = 65517
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.death_anim"="seq.slice_surface_goblin_death"
 "param.defend_anim"="seq.slice_surface_goblin_defend"
 "param.deathanim_delay"=5
@@ -2376,7 +2428,11 @@ category = 65517
 id = "npc.godwars_goblin2"
 inherit = "npc.godwars_goblin2"
 category = 65517
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.attackrate"=5
 "param.attack_anim"="seq.slice_surface_goblin_armed_attack"
 "param.defend_anim"="seq.slice_surface_goblin_defend"
@@ -2393,7 +2449,11 @@ id = "npc.godwars_goblin4"
 inherit = "npc.godwars_goblin4"
 category = 65517
 respawnRate = 60
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.attackrate"=5
 "param.attack_anim"="seq.slice_surface_goblin_squat_attack_spear"
 "param.defend_anim"="seq.slice_surface_goblin_defend_spear"
@@ -2405,7 +2465,11 @@ id = "npc.godwars_goblin5"
 inherit = "npc.godwars_goblin5"
 category = 65517
 respawnRate = 60
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 4
 "param.attackrate"=5
 "param.attack_anim"="seq.slice_surface_goblin_armed_attack"
 "param.defend_anim"="seq.slice_surface_goblin_defend"
@@ -2417,7 +2481,11 @@ id = "npc.godwars_spiritual_armadyl_mage"
 inherit = "npc.godwars_spiritual_armadyl_mage"
 category = 65518
 attackRange = 7
+huntMode = "hunt.persistent_aggressive_ranged"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_faction" = 8
 "param.killcount_varp"="varp.kc_spiritual_mage"
 "param.killcount_notify"=false
 "param.death_anim"="seq.godwars_armadyl_death"
@@ -2439,7 +2507,11 @@ id = "npc.godwars_spiritual_armadyl_ranger"
 inherit = "npc.godwars_spiritual_armadyl_ranger"
 category = 65518
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_ranged"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=30
 "param.killcount_varp"="varp.kc_spiritual_ranger"
@@ -2457,7 +2529,11 @@ id = "npc.godwars_spiritual_armadyl_warrior"
 inherit = "npc.godwars_spiritual_armadyl_warrior"
 category = 65518
 attackRange = 10
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=30
 "param.killcount_varp"="varp.kc_spiritual_warrior"
@@ -2475,7 +2551,11 @@ id = "npc.godwars_armadyl_female_armor01_blue"
 inherit = "npc.godwars_armadyl_female_armor01_blue"
 category = 65518
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2491,7 +2571,11 @@ id = "npc.godwars_armadyl_female_armor01_green"
 inherit = "npc.godwars_armadyl_female_armor01_green"
 category = 65518
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2507,7 +2591,11 @@ id = "npc.godwars_armadyl_female_armor01_red"
 inherit = "npc.godwars_armadyl_female_armor01_red"
 category = 65518
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2523,7 +2611,11 @@ id = "npc.godwars_armadyl_female_armor02_blue"
 inherit = "npc.godwars_armadyl_female_armor02_blue"
 category = 65518
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2540,7 +2632,11 @@ inherit = "npc.godwars_armadyl_female_armor02_green"
 category = 65518
 respawnRate = 25
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2556,7 +2652,11 @@ id = "npc.godwars_armadyl_female_armor02_red"
 inherit = "npc.godwars_armadyl_female_armor02_red"
 category = 65518
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2572,7 +2672,11 @@ id = "npc.godwars_armadyl_female_armor03_blue"
 inherit = "npc.godwars_armadyl_female_armor03_blue"
 category = 65518
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2588,7 +2692,11 @@ id = "npc.godwars_armadyl_male_armor01_blue"
 inherit = "npc.godwars_armadyl_male_armor01_blue"
 category = 65518
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2605,7 +2713,11 @@ inherit = "npc.godwars_armadyl_male_armor01_green"
 category = 65518
 respawnRate = 25
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2621,7 +2733,11 @@ id = "npc.godwars_armadyl_male_armor01_red"
 inherit = "npc.godwars_armadyl_male_armor01_red"
 category = 65518
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2637,7 +2753,11 @@ id = "npc.godwars_armadyl_male_armor02_blue"
 inherit = "npc.godwars_armadyl_male_armor02_blue"
 category = 65518
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.death_anim"="seq.godwars_armadyl_death"
@@ -2654,7 +2774,11 @@ inherit = "npc.godwars_armadyl_male_armor02_green"
 category = 65518
 respawnRate = 25
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2670,7 +2794,11 @@ id = "npc.godwars_armadyl_male_armor02_red"
 inherit = "npc.godwars_armadyl_male_armor02_red"
 category = 65518
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2686,7 +2814,11 @@ id = "npc.godwars_armadyl_male_armor03_green"
 inherit = "npc.godwars_armadyl_male_armor03_green"
 category = 65518
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2702,7 +2834,11 @@ id = "npc.godwars_armadyl_male_armor03_red"
 inherit = "npc.godwars_armadyl_male_armor03_red"
 category = 65518
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 8
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=45
 "param.attack_anim"="seq.godwars_armadyl_spear_attack"
@@ -2719,7 +2855,11 @@ inherit = "npc.godwars_spiritual_saradomin_mage"
 category = 65519
 respawnRate = 25
 attackRange = 7
+huntMode = "hunt.persistent_aggressive_ranged"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_faction" = 1
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=30
 "param.killcount_varp"="varp.kc_spiritual_mage"
@@ -2736,7 +2876,11 @@ attackRange = 7
 id = "npc.godwars_spiritual_saradomin_ranger"
 inherit = "npc.godwars_spiritual_saradomin_ranger"
 category = 65519
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_faction" = 1
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=30
 "param.killcount_varp"="varp.kc_spiritual_ranger"
@@ -2748,7 +2892,11 @@ category = 65519
 id = "npc.godwars_spiritual_saradomin_warrior"
 inherit = "npc.godwars_spiritual_saradomin_warrior"
 category = 65519
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 1
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=30
 "param.killcount_varp"="varp.kc_spiritual_warrior"
@@ -2760,14 +2908,22 @@ category = 65519
 id = "npc.godwars_saradomin_knight_1"
 inherit = "npc.godwars_saradomin_knight_1"
 category = 65519
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 1
 "param.defend_anim"="seq.human_dhsword_block"
 
 [[npc]]
 id = "npc.godwars_saradomin_knight_2"
 inherit = "npc.godwars_saradomin_knight_2"
 category = 65519
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 1
 "param.attackrate"=6
 "param.attack_anim"="seq.human_blunt_pound"
 "param.defend_anim"="seq.human_blunt_block"
@@ -2777,7 +2933,11 @@ id = "npc.godwars_ancient_saradomin_wizard"
 inherit = "npc.godwars_ancient_saradomin_wizard"
 category = 65519
 attackRange = 7
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 1
 "param.npc_attack_type"="category.attacktype_magic"
 "param.attack_anim"="seq.human_casting"
 "param.proj_impact"="spotanim.saradomin_lightning"
@@ -2790,7 +2950,11 @@ id = "npc.godwars_spiritual_zamorak_mage"
 inherit = "npc.godwars_spiritual_zamorak_mage"
 category = 65520
 attackRange = 7
+huntMode = "hunt.persistent_aggressive_ranged"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_faction" = 2
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=30
 "param.killcount_varp"="varp.kc_spiritual_mage"
@@ -2808,7 +2972,11 @@ id = "npc.godwars_spiritual_zamorak_ranger"
 inherit = "npc.godwars_spiritual_zamorak_ranger"
 category = 65520
 attackRange = 7
+huntMode = "hunt.persistent_aggressive_ranged"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_faction" = 2
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=30
 "param.killcount_varp"="varp.kc_spiritual_ranger"
@@ -2824,7 +2992,11 @@ attackRange = 7
 id = "npc.godwars_spiritual_zamorak_warrior"
 inherit = "npc.godwars_spiritual_zamorak_warrior"
 category = 65520
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 2
 "param.elemental_weakness_type"=0
 "param.elemental_weakness_percent"=30
 "param.killcount_varp"="varp.kc_spiritual_warrior"
@@ -2849,7 +3021,11 @@ category = 65520
 id = "npc.godwars_gorak"
 inherit = "npc.godwars_gorak"
 category = 65520
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 2
 "param.death_anim"="seq.gorak_death"
 "param.attack_anim"="seq.gorak_attack"
 "param.defend_anim"="seq.gorak_defend"
@@ -2859,7 +3035,11 @@ id = "npc.godwars_icefiend_1"
 inherit = "npc.godwars_icefiend_1"
 category = 65520
 respawnRate = 25
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 2
 "param.demon"=1
 "param.elemental_weakness_type"=3
 "param.elemental_weakness_percent"=100
@@ -2875,7 +3055,11 @@ id = "npc.godwars_pyrefiend_1"
 inherit = "npc.godwars_pyrefiend_1"
 category = 65520
 respawnRate = 25
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_faction" = 2
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=100
@@ -2888,7 +3072,11 @@ respawnRate = 25
 id = "npc.godwars_ancient_hellhound"
 inherit = "npc.godwars_ancient_hellhound"
 category = 65520
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 2
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=50
@@ -2916,7 +3104,11 @@ id = "npc.godwars_ancient_vampire"
 inherit = "npc.godwars_ancient_vampire"
 category = 65520
 respawnRate = 25
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 2
 "param.attack_anim"="seq.vamp_claw"
 "param.npc_attack_type"="category.attacktype_slash"
 
@@ -2924,7 +3116,11 @@ respawnRate = 25
 id = "npc.godwars_ancient_werewolf1"
 inherit = "npc.godwars_ancient_werewolf1"
 category = 65520
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 2
 "param.attack_anim"="seq.werewolf_update_attack"
 "param.defend_anim"="seq.werewolf_update_defend"
 "param.death_anim"="seq.werewolf_update_death"
@@ -2934,7 +3130,11 @@ id = "npc.godwars_ancient_werewolf2"
 inherit = "npc.godwars_ancient_werewolf2"
 category = 65520
 respawnRate = 25
+huntMode = "hunt.persistent_aggressive_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_faction" = 2
 "param.attack_anim"="seq.werewolf_update_attack"
 "param.defend_anim"="seq.werewolf_update_defend"
 "param.death_anim"="seq.werewolf_update_death"
@@ -5297,7 +5497,12 @@ inherit = "npc.vmq3_ruins_frost_nagua"
 id = "npc.vyrewatch_elite_1"
 inherit = "npc.vyrewatch_elite_1"
 respawnRate = 25
+huntMode = "hunt.constant_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.killcount_varp"="varp.kc_vyrewatch_sentinel"
 "param.killcount_notify"=false
 "param.attack_anim"="seq.vyrelord_claw"
@@ -5309,7 +5514,12 @@ respawnRate = 25
 id = "npc.vyrewatch_elite_2"
 inherit = "npc.vyrewatch_elite_2"
 respawnRate = 25
+huntMode = "hunt.constant_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.killcount_varp"="varp.kc_vyrewatch_sentinel"
 "param.killcount_notify"=false
 "param.attack_anim"="seq.vyrelord_claw"
@@ -5321,7 +5531,12 @@ respawnRate = 25
 id = "npc.vyrewatch_elite_3"
 inherit = "npc.vyrewatch_elite_3"
 respawnRate = 25
+huntMode = "hunt.constant_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.killcount_varp"="varp.kc_vyrewatch_sentinel"
 "param.killcount_notify"=false
 "param.attack_anim"="seq.vyrelord_claw"
@@ -5333,7 +5548,12 @@ respawnRate = 25
 id = "npc.vyrewatch_elite_4"
 inherit = "npc.vyrewatch_elite_4"
 respawnRate = 25
+huntMode = "hunt.constant_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.killcount_varp"="varp.kc_vyrewatch_sentinel"
 "param.killcount_notify"=false
 "param.attack_anim"="seq.vyrelord_claw"
@@ -5344,7 +5564,12 @@ respawnRate = 25
 [[npc]]
 id = "npc.vyrewatch_elite_5"
 inherit = "npc.vyrewatch_elite_5"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.killcount_varp"="varp.kc_vyrewatch_sentinel"
 "param.killcount_notify"=false
 "param.attack_anim"="seq.vyrelord_claw"
@@ -5356,7 +5581,12 @@ inherit = "npc.vyrewatch_elite_5"
 id = "npc.vyrewatch_elite_6"
 inherit = "npc.vyrewatch_elite_6"
 respawnRate = 25
+huntMode = "hunt.constant_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.killcount_varp"="varp.kc_vyrewatch_sentinel"
 "param.killcount_notify"=false
 "param.attack_anim"="seq.vyrelord_claw"
@@ -5368,7 +5598,12 @@ respawnRate = 25
 id = "npc.vyrewatch_elite_7"
 inherit = "npc.vyrewatch_elite_7"
 respawnRate = 25
+huntMode = "hunt.constant_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.killcount_varp"="varp.kc_vyrewatch_sentinel"
 "param.killcount_notify"=false
 "param.attack_anim"="seq.vyrelord_claw"
@@ -5380,7 +5615,12 @@ respawnRate = 25
 id = "npc.vyrewatch_elite_8"
 inherit = "npc.vyrewatch_elite_8"
 respawnRate = 25
+huntMode = "hunt.constant_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.killcount_varp"="varp.kc_vyrewatch_sentinel"
 "param.killcount_notify"=false
 "param.attack_anim"="seq.vyrelord_claw"
@@ -5571,7 +5811,11 @@ wanderRange = 0
 [[npc]]
 id = "npc.mm2_demon_gorilla_1_melee"
 inherit = "npc.mm2_demon_gorilla_1_melee"
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_ranged"
+huntRange = 8
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=35
@@ -5585,7 +5829,11 @@ inherit = "npc.mm2_demon_gorilla_1_melee"
 [[npc]]
 id = "npc.mm2_demon_gorilla_1_ranged"
 inherit = "npc.mm2_demon_gorilla_1_ranged"
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_ranged"
+huntRange = 8
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=35
@@ -5599,7 +5847,11 @@ inherit = "npc.mm2_demon_gorilla_1_ranged"
 [[npc]]
 id = "npc.mm2_demon_gorilla_1_magic"
 inherit = "npc.mm2_demon_gorilla_1_magic"
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_ranged"
+huntRange = 8
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=35
@@ -5613,7 +5865,11 @@ inherit = "npc.mm2_demon_gorilla_1_magic"
 [[npc]]
 id = "npc.mm2_demon_gorilla_2_melee"
 inherit = "npc.mm2_demon_gorilla_2_melee"
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_ranged"
+huntRange = 8
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=35
@@ -5627,7 +5883,11 @@ inherit = "npc.mm2_demon_gorilla_2_melee"
 [[npc]]
 id = "npc.mm2_demon_gorilla_2_ranged"
 inherit = "npc.mm2_demon_gorilla_2_ranged"
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_ranged"
+huntRange = 8
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=35
@@ -5641,7 +5901,11 @@ inherit = "npc.mm2_demon_gorilla_2_ranged"
 [[npc]]
 id = "npc.mm2_demon_gorilla_2_magic"
 inherit = "npc.mm2_demon_gorilla_2_magic"
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_ranged"
+huntRange = 8
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.demon"=1
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=35
@@ -7066,6 +7330,9 @@ inherit = "npc.zombie_unarmed_city2"
 [[npc]]
 id = "npc.zombie_unarmed_city3"
 inherit = "npc.zombie_unarmed_city3"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
 "param.undead"=1
 "param.elemental_weakness_type"=3
@@ -8208,6 +8475,7 @@ inherit = "npc.black_dragon_strongholdcave_3"
 id = "npc.green_dragon"
 inherit = "npc.green_dragon"
 respawnRate = 15
+huntRange = 3
 [npc.params]
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=50
@@ -8221,6 +8489,7 @@ respawnRate = 15
 id = "npc.green_dragon2"
 inherit = "npc.green_dragon2"
 respawnRate = 15
+huntRange = 3
 [npc.params]
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=50
@@ -8233,6 +8502,7 @@ respawnRate = 15
 id = "npc.green_dragon3"
 inherit = "npc.green_dragon3"
 respawnRate = 15
+huntRange = 3
 [npc.params]
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=50
@@ -8245,6 +8515,7 @@ respawnRate = 15
 id = "npc.green_dragon4"
 inherit = "npc.green_dragon4"
 respawnRate = 15
+huntRange = 3
 [npc.params]
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=50
@@ -8258,6 +8529,7 @@ respawnRate = 15
 id = "npc.green_dragon5"
 inherit = "npc.green_dragon5"
 respawnRate = 15
+huntRange = 3
 [npc.params]
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=50
@@ -10560,6 +10832,9 @@ inherit = "npc.fairy2_dryhadguardian_6"
 [[npc]]
 id = "npc.chickenquest_baby_black_dragon"
 inherit = "npc.chickenquest_baby_black_dragon"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=50
@@ -10572,6 +10847,9 @@ inherit = "npc.chickenquest_baby_black_dragon"
 id = "npc.baby_black_dragon_strongholdcave"
 inherit = "npc.baby_black_dragon_strongholdcave"
 respawnRate = 16
+huntMode = "hunt.constant_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=50
@@ -11113,6 +11391,9 @@ respawnRate = 30
 id = "npc.ogre"
 inherit = "npc.ogre"
 respawnRate = 30
+huntMode = "hunt.constant_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
 "param.elemental_weakness_type"=2
 "param.elemental_weakness_percent"=20
@@ -11126,6 +11407,9 @@ respawnRate = 30
 id = "npc.ogre2"
 inherit = "npc.ogre2"
 respawnRate = 30
+huntMode = "hunt.constant_melee"
+maxRange = 15
+huntRange = 5
 [npc.params]
 "param.elemental_weakness_type"=2
 "param.elemental_weakness_percent"=20
@@ -12048,6 +12332,9 @@ attackRange = 7
 [[npc]]
 id = "npc.mmsnailround_red+black"
 inherit = "npc.mmsnailround_red+black"
+huntMode = "hunt.constant_melee"
+maxRange = 15
+huntRange = 8
 [npc.params]
 "param.elemental_weakness_type"=2
 "param.elemental_weakness_percent"=30
@@ -12113,6 +12400,9 @@ attackRange = 7
 [[npc]]
 id = "npc.mmsnailpoint_red+black"
 inherit = "npc.mmsnailpoint_red+black"
+huntMode = "hunt.constant_melee"
+maxRange = 15
+huntRange = 8
 [npc.params]
 "param.elemental_weakness_type"=2
 "param.elemental_weakness_percent"=30
@@ -13717,7 +14007,12 @@ inherit = "npc.babygreendragon1"
 [[npc]]
 id = "npc.mm_warehouse_spider"
 inherit = "npc.mm_warehouse_spider"
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
+"param.aggro_unless_greegree" = 1
 "param.elemental_weakness_type"=3
 "param.elemental_weakness_percent"=50
 "param.defend_anim"="seq.small_spider_update_defend"
@@ -13757,7 +14052,12 @@ inherit = "npc.mm_jungle_scorpion"
 [[npc]]
 id = "npc.mm_jungle_spider"
 inherit = "npc.mm_jungle_spider"
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_greegree" = 1
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.elemental_weakness_type"=3
 "param.elemental_weakness_percent"=40
 "param.defend_anim"="seq.spider_update_defend"
@@ -16605,6 +16905,7 @@ inherit = "npc.wild_cave_lesser_demon3"
 [[npc]]
 id = "npc.wild_cave_green_dragon"
 inherit = "npc.wild_cave_green_dragon"
+huntRange = 3
 [npc.params]
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=50
@@ -16616,6 +16917,7 @@ inherit = "npc.wild_cave_green_dragon"
 [[npc]]
 id = "npc.wild_cave_green_dragon2"
 inherit = "npc.wild_cave_green_dragon2"
+huntRange = 3
 [npc.params]
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=50
@@ -16627,6 +16929,7 @@ inherit = "npc.wild_cave_green_dragon2"
 [[npc]]
 id = "npc.wild_cave_green_dragon3"
 inherit = "npc.wild_cave_green_dragon3"
+huntRange = 3
 [npc.params]
 "param.elemental_weakness_type"=1
 "param.elemental_weakness_percent"=50
@@ -22526,7 +22829,11 @@ id = "npc.zamorak_mage"
 inherit = "npc.zamorak_mage"
 respawnRate = 150
 attackRange = 7
+huntMode = "hunt.persistent_aggressive_ranged"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_unless_obj" = "obj.zamorak_cape"
 "param.attack_anim"="seq.human_casting"
 "param.defend_anim"="seq.human_staff_block"
 "param.npc_attack_type"="category.attacktype_magic"
@@ -22540,7 +22847,11 @@ id = "npc.saradomin_mage"
 inherit = "npc.saradomin_mage"
 respawnRate = 150
 attackRange = 7
+huntMode = "hunt.persistent_aggressive_ranged"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_unless_obj" = "obj.saradomin_cape"
 "param.attack_anim"="seq.human_casting"
 "param.defend_anim"="seq.human_staff_block"
 "param.npc_attack_type"="category.attacktype_magic"
@@ -22554,7 +22865,11 @@ id = "npc.guthix_mage"
 inherit = "npc.guthix_mage"
 respawnRate = 150
 attackRange = 7
+huntMode = "hunt.persistent_aggressive_ranged"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_unless_obj" = "obj.guthix_cape"
 "param.attack_anim"="seq.gnome_chanting"
 "param.defend_anim"="seq.gnome_block"
 "param.death_anim"="seq.gnome_death"
@@ -22851,6 +23166,8 @@ id = "npc.al_kharid_warrior"
 inherit = "npc.al_kharid_warrior"
 respawnRate = 25
 [npc.params]
+"param.aggro_call_help_text" = "Brother, I will help thee with this infidel!"
+"param.aggro_call_help" = 5
 "param.attack_anim"="seq.human_sword_slash"
 "param.defend_anim"="seq.human_sword_def"
 "param.npc_attack_type"="category.attacktype_slash"
@@ -23565,7 +23882,12 @@ respawnRate = 15
 [[npc]]
 id = "npc.slepe_vyrewatch_male_1"
 inherit = "npc.slepe_vyrewatch_male_1"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
 "param.attack_anim"="seq.myq3_vampire_grounded_attack"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_male"
@@ -23759,7 +24081,12 @@ inherit = "npc.gnomekingsguard"
 [[npc]]
 id = "npc.darkm_vyrewatch_female_3"
 inherit = "npc.darkm_vyrewatch_female_3"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_female"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
 
@@ -23813,7 +24140,12 @@ inherit = "npc.sang_myq3_male_flying_ns_vyrewatch_4"
 [[npc]]
 id = "npc.slepe_vyrewatch_female_1"
 inherit = "npc.slepe_vyrewatch_female_1"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_female"
 
@@ -23925,7 +24257,12 @@ inherit = "npc.pmoon_quest_nagua"
 [[npc]]
 id = "npc.slepe_vyrewatch_male_2"
 inherit = "npc.slepe_vyrewatch_male_2"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.attack_anim"="seq.myq6_vampire_attack"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_male"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
@@ -23962,7 +24299,12 @@ inherit = "npc.goblin_red_soldier_2"
 [[npc]]
 id = "npc.darkm_vyrewatch_female_1"
 inherit = "npc.darkm_vyrewatch_female_1"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_female"
 "param.attack_anim"="seq.myq3_vampire_grounded_attack"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
@@ -24015,7 +24357,11 @@ inherit = "npc.fai_black_guard_02"
 id = "npc.mm_monkey_archer"
 inherit = "npc.mm_monkey_archer"
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_ranged"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_unless_greegree" = 1
 "param.attack_anim"="seq.m_monkey_attack_bow"
 "param.defend_anim"="seq.m_monkey_block_bow"
 "param.npc_attack_type"="category.attacktype_standard"
@@ -24070,7 +24416,11 @@ inherit = "npc.favour_gangster_dwarf_2"
 [[npc]]
 id = "npc.mm2_tortured_gorilla_2"
 inherit = "npc.mm2_tortured_gorilla_2"
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.defend_anim"="seq.demonic_gorilla_defend"
 
 [[npc]]
@@ -24144,7 +24494,12 @@ inherit = "npc.fai_dwarf_worker_05"
 [[npc]]
 id = "npc.slepe_vyrewatch_female_2"
 inherit = "npc.slepe_vyrewatch_female_2"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_female"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
 
@@ -24169,7 +24524,12 @@ inherit = "npc.fai_dwarf_worker_02"
 [[npc]]
 id = "npc.darkm_vyrewatch_male_4"
 inherit = "npc.darkm_vyrewatch_male_4"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.attack_anim"="seq.myq6_vampire_attack"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_male"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
@@ -24223,7 +24583,12 @@ inherit = "npc.white_knight_green_plumes_f"
 [[npc]]
 id = "npc.slepe_vyrewatch_female_4"
 inherit = "npc.slepe_vyrewatch_female_4"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_female"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
 
@@ -24402,7 +24767,12 @@ inherit = "npc.surok_outlaw7"
 [[npc]]
 id = "npc.darkm_vyrewatch_male_2"
 inherit = "npc.darkm_vyrewatch_male_2"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.attack_anim"="seq.myq6_vampire_attack"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_male"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
@@ -24465,6 +24835,9 @@ inherit = "npc.fai_dwarf_worker_03"
 [[npc]]
 id = "npc.kalrag_vis"
 inherit = "npc.kalrag_vis"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
 "param.defend_anim"="seq.spider_update_defend_large"
 "param.death_anim"="seq.spider_update_death_large"
@@ -24512,7 +24885,12 @@ inherit = "npc.sos_death_skeleton_unarmed"
 [[npc]]
 id = "npc.darkm_vyrewatch_female_2"
 inherit = "npc.darkm_vyrewatch_female_2"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_female"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
 
@@ -24711,7 +25089,12 @@ inherit = "npc.chaosmonk3"
 [[npc]]
 id = "npc.slepe_vyrewatch_female_3"
 inherit = "npc.slepe_vyrewatch_female_3"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_female"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
 
@@ -25038,6 +25421,9 @@ inherit = "npc.blue_dragon_strongholdcave_4"
 id = "npc.fris_trollf"
 inherit = "npc.fris_trollf"
 attackRange = 10
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
 "param.attack_anim"="seq.troll_rock_throw"
 "param.defend_anim"="seq.troll_block"
@@ -25085,7 +25471,11 @@ inherit = "npc.sos_death_skeleton_armed3"
 id = "npc.mm_ravine_archer"
 inherit = "npc.mm_ravine_archer"
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_ranged"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_unless_greegree" = 1
 "param.defend_anim"="seq.m_monkey_block_bow"
 "param.attack_anim"="seq.m_monkey_attack_bow"
 "param.npc_attack_type"="category.attacktype_standard"
@@ -25282,7 +25672,12 @@ inherit = "npc.sos_death_skeleton_armed2"
 [[npc]]
 id = "npc.slepe_vyrewatch_male_4"
 inherit = "npc.slepe_vyrewatch_male_4"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.attack_anim"="seq.myq6_vampire_attack"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_male"
@@ -25334,7 +25729,12 @@ inherit = "npc.black_unicorn"
 [[npc]]
 id = "npc.slepe_vyrewatch_male_3"
 inherit = "npc.slepe_vyrewatch_male_3"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.attack_anim"="seq.myq6_vampire_attack"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_male"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
@@ -25348,7 +25748,12 @@ inherit = "npc.falador_man1"
 [[npc]]
 id = "npc.darkm_vyrewatch_male_3"
 inherit = "npc.darkm_vyrewatch_male_3"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.attack_anim"="seq.myq6_vampire_attack"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_male"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
@@ -25415,7 +25820,12 @@ inherit = "npc.deserttreasure_mummy_5"
 [[npc]]
 id = "npc.mm_religious_trapdoor_guard"
 inherit = "npc.mm_religious_trapdoor_guard"
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_greegree" = 1
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.defend_anim"="seq.m_gorilla_block"
 "param.death_anim"="seq.m_gorilla_death"
 "param.attack_anim"="seq.m_gorilla_attack"
@@ -25675,7 +26085,12 @@ inherit = "npc.dskin_w_ardoungecitizen1"
 [[npc]]
 id = "npc.darkm_vyrewatch_female_4"
 inherit = "npc.darkm_vyrewatch_female_4"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_female"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
 
@@ -25690,7 +26105,12 @@ inherit = "npc.goblin"
 [[npc]]
 id = "npc.darkm_vyrewatch_male_1"
 inherit = "npc.darkm_vyrewatch_male_1"
+maxRange = 15
+huntMode = "hunt.constant_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_vyre_gear" = 1
+"param.aggro_unless_quest" = "quest_bloodmoonrises"
 "param.attack_anim"="seq.myq6_vampire_attack"
 "param.defend_anim"="seq.myq3_vampire_grounded_defend_male"
 "param.death_anim"="seq.myq3_vampire_grounded_death"
@@ -25730,7 +26150,11 @@ inherit = "npc.gnomechildgreen"
 [[npc]]
 id = "npc.mm2_tortured_gorilla_1"
 inherit = "npc.mm2_tortured_gorilla_1"
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.defend_anim"="seq.demonic_gorilla_defend"
 
 [[npc]]
@@ -26987,14 +27411,23 @@ inherit = "npc.khazard_commander"
 [[npc]]
 id = "npc.mm_jungle_snake"
 inherit = "npc.mm_jungle_snake"
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
+"param.aggro_unless_greegree" = 1
 "param.attack_anim"="seq.snake_attack"
 
 [[npc]]
 id = "npc.mm_posted_archer"
 inherit = "npc.mm_posted_archer"
 attackRange = 8
+huntMode = "hunt.persistent_aggressive_ranged"
+maxRange = 15
+huntRange = 8
 [npc.params]
+"param.aggro_unless_greegree" = 1
 "param.attack_anim"="seq.m_monkey_attack_bow"
 "param.defend_anim"="seq.m_monkey_block_bow"
 "param.npc_attack_type"="category.attacktype_standard"
@@ -27197,7 +27630,12 @@ inherit = "npc.mm_skeleton"
 [[npc]]
 id = "npc.mm_religious_guard"
 inherit = "npc.mm_religious_guard"
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_melee"
+huntRange = 5
 [npc.params]
+"param.aggro_unless_greegree" = 1
+"param.aggro_unless_quest" = "quest_monkeymadness2"
 "param.attack_anim"="seq.m_gorilla_attack"
 "param.defend_anim"="seq.m_gorilla_block"
 "param.death_anim"="seq.m_gorilla_death"
@@ -28209,3 +28647,202 @@ attackRange = 10
 "param.defend_anim"="seq.dragon_block"
 "param.attack_anim"="seq.dragon_attack"
 "param.npc_attack_type"="category.attacktype_slash"
+
+[[npc]]
+id = "npc.fourdiamonds_sword_bandit_1"
+inherit = "npc.fourdiamonds_sword_bandit_1"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_melee"
+[npc.params]
+"param.aggro_if_goditem" = 3
+"param.aggro_call_help" = 5
+"param.aggro_call_help_text" = "You picked the wrong place to start trouble!"
+"param.aggro_saradomin_text" = "Time to die, Saradominist filth!"
+"param.aggro_zamorak_text" = "Prepare to suffer, Zamorakian scum!"
+
+[[npc]]
+id = "npc.fourdiamonds_sword_bandit_free"
+inherit = "npc.fourdiamonds_sword_bandit_free"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_melee"
+[npc.params]
+"param.aggro_if_goditem" = 3
+"param.aggro_call_help" = 5
+"param.aggro_call_help_text" = "You picked the wrong place to start trouble!"
+"param.aggro_saradomin_text" = "Time to die, Saradominist filth!"
+"param.aggro_zamorak_text" = "Prepare to suffer, Zamorakian scum!"
+
+[[npc]]
+id = "npc.ics_little_plague_frog_vis"
+inherit = "npc.ics_little_plague_frog_vis"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+
+[[npc]]
+id = "npc.mm2_tortured_gorilla_lab"
+inherit = "npc.mm2_tortured_gorilla_lab"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_melee"
+[npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
+
+[[npc]]
+id = "npc.mm2_tortured_gorilla_stronghold"
+inherit = "npc.mm2_tortured_gorilla_stronghold"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.persistent_aggressive_melee"
+[npc.params]
+"param.aggro_unless_quest" = "quest_monkeymadness2"
+
+[[npc]]
+id = "npc.mourner_hideout_guard"
+inherit = "npc.mourner_hideout_guard"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_unless_mourner_gear" = 1
+
+[[npc]]
+id = "npc.mourner_hideout_guard_vis"
+inherit = "npc.mourner_hideout_guard_vis"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_unless_mourner_gear" = 1
+
+[[npc]]
+id = "npc.tourtrap_qip_desert_mining_guard_1"
+inherit = "npc.tourtrap_qip_desert_mining_guard_1"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_armed" = 1
+
+[[npc]]
+id = "npc.tourtrap_qip_desert_mining_guard_2"
+inherit = "npc.tourtrap_qip_desert_mining_guard_2"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_armed" = 1
+
+[[npc]]
+id = "npc.tourtrap_qip_desert_mining_guard_3"
+inherit = "npc.tourtrap_qip_desert_mining_guard_3"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_armed" = 1
+
+[[npc]]
+id = "npc.tourtrap_qip_desert_mining_guard_4"
+inherit = "npc.tourtrap_qip_desert_mining_guard_4"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_armed" = 1
+
+[[npc]]
+id = "npc.tourtrap_qip_desert_mining_guard_5"
+inherit = "npc.tourtrap_qip_desert_mining_guard_5"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_armed" = 1
+
+[[npc]]
+id = "npc.tourtrap_qip_desert_mining_guard_6"
+inherit = "npc.tourtrap_qip_desert_mining_guard_6"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_armed" = 1
+
+[[npc]]
+id = "npc.tourtrap_qip_desert_mining_guard_still_1"
+inherit = "npc.tourtrap_qip_desert_mining_guard_still_1"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_armed" = 1
+
+[[npc]]
+id = "npc.tourtrap_qip_desert_mining_guard_still_2"
+inherit = "npc.tourtrap_qip_desert_mining_guard_still_2"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_armed" = 1
+
+[[npc]]
+id = "npc.tourtrap_qip_desert_mining_guard_still_3"
+inherit = "npc.tourtrap_qip_desert_mining_guard_still_3"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_armed" = 1
+
+[[npc]]
+id = "npc.tourtrap_qip_desert_mining_merc_1"
+inherit = "npc.tourtrap_qip_desert_mining_merc_1"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_weapon" = 1
+"param.aggro_unless_quest" = "quest_touristtrap"
+
+[[npc]]
+id = "npc.tourtrap_qip_desert_mining_merc_2"
+inherit = "npc.tourtrap_qip_desert_mining_merc_2"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_weapon" = 1
+"param.aggro_unless_quest" = "quest_touristtrap"
+
+[[npc]]
+id = "npc.tourtrap_qip_desert_mining_merc_3"
+inherit = "npc.tourtrap_qip_desert_mining_merc_3"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_weapon" = 1
+"param.aggro_unless_quest" = "quest_touristtrap"
+
+[[npc]]
+id = "npc.tourtrap_qip_desert_mining_merc_4"
+inherit = "npc.tourtrap_qip_desert_mining_merc_4"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_weapon" = 1
+"param.aggro_unless_quest" = "quest_touristtrap"
+
+[[npc]]
+id = "npc.tourtrap_qip_rowdy_desert_mining_guard_1"
+inherit = "npc.tourtrap_qip_rowdy_desert_mining_guard_1"
+huntRange = 5
+maxRange = 15
+huntMode = "hunt.constant_melee"
+[npc.params]
+"param.aggro_if_armed" = 1

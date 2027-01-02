@@ -191,7 +191,15 @@ constructor(
                     maxHitMultiplier = BOUNCE_MAX_HIT_MULTIPLIER,
                 )
             manager.giveCombatXp(access, nextTarget, attack, damage)
-            manager.queueRangedHit(access, nextTarget, quiverType, damage, clientDelay, serverDelay)
+            manager.queueRangedHit(
+                access,
+                nextTarget,
+                quiverType,
+                damage,
+                clientDelay,
+                serverDelay,
+                directAttack = false,
+            )
 
             fireBounceChain(
                 access = access,

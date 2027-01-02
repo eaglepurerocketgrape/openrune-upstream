@@ -81,6 +81,7 @@ constructor(private val worldRepo: WorldRepository, private val npcList: NpcList
             target: PathingEntity,
             attack: CombatAttack.Melee,
             accuracy: Double,
+            aimed: Boolean = true,
         ): Int {
             val damage =
                 manager.rollMeleeDamage(
@@ -91,7 +92,7 @@ constructor(private val worldRepo: WorldRepository, private val npcList: NpcList
                     maxHitMultiplier = 1.1,
                     blockType = MeleeAttackType.Slash,
                 )
-            manager.queueMeleeHit(this, target, damage)
+            manager.queueMeleeHit(this, target, damage, directAttack = aimed)
             return damage
         }
 
@@ -113,7 +114,7 @@ constructor(private val worldRepo: WorldRepository, private val npcList: NpcList
                 if (npc.coords.level != anchor.level || npc.coords.chebyshevDistance(anchor) > 1) {
                     continue
                 }
-                val damage = roll(npc, attack, accuracy = 1.0)
+                val damage = roll(npc, attack, accuracy = 1.0, aimed = false)
                 manager.giveCombatXp(this, npc, attack, damage)
             }
         }

@@ -92,7 +92,8 @@ constructor(
 
             for (victim in targets) {
                 sendTravel(victim, primary)
-                hitTarget(victim, attack, castResult, clientDelay, serverDelay, sceptre)
+                val aimed = victim == target
+                hitTarget(victim, attack, castResult, clientDelay, serverDelay, sceptre, aimed)
             }
             manager.continueCombatIfAutocast(this, target)
         }
@@ -104,12 +105,13 @@ constructor(
             clientDelay: Int,
             serverDelay: Int,
             sceptre: Boolean,
+            aimed: Boolean,
         ) {
             val spellObj = attack.spell.obj
             val guaranteedFreeze = effects.claimGuaranteedFreeze(spell, target)
             if (!guaranteedFreeze && manager.rollSplash(this, target, attack, castResult)) {
                 manager.playSplashFx(this, target, clientDelay, castSound = null, soundRadius = 8)
-                manager.queueSplashHit(this, target, spellObj, clientDelay, serverDelay)
+                manager.queueSplashHit(this, target, spellObj, clientDelay, serverDelay, aimed)
                 return
             }
 
@@ -125,7 +127,15 @@ constructor(
                 hitSound = spell.hitSound,
             )
             manager.giveCombatXp(this, target, attack, damage)
-            manager.queueMagicHit(this, target, spellObj, damage, clientDelay, serverDelay)
+            manager.queueMagicHit(
+                this,
+                target,
+                spellObj,
+                damage,
+                clientDelay,
+                serverDelay,
+                directAttack = aimed,
+            )
 
             val caster = player
             val effect = {

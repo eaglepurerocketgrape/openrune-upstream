@@ -12,7 +12,12 @@ import org.rsmod.game.entity.Player
 internal class InstanceNpcDamageContributor
 @Inject
 constructor(private val instances: InstanceManager) : NpcDamageContributor {
-    override fun onPlayerDamageNpc(npc: Npc, source: Player, damage: Int) {
+    override fun onPlayerDamageNpc(
+        npc: Npc,
+        source: Player,
+        damage: Int,
+        directAttack: Boolean,
+    ) {
         if (damage <= 0) return
         val instanceId = source.currentInstanceId() ?: instances.instanceForNpc(npc) ?: return
         instances.contributionsFor(instanceId)?.record(source, damage)

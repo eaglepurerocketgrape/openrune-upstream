@@ -41,7 +41,12 @@ internal object ToaDamage {
 }
 
 class ToaDamageContributor @Inject constructor() : NpcDamageContributor {
-    override fun onPlayerDamageNpc(npc: Npc, source: Player, damage: Int) {
+    override fun onPlayerDamageNpc(
+        npc: Npc,
+        source: Player,
+        damage: Int,
+        directAttack: Boolean,
+    ) {
         if (!ToaDamage.counts(source)) return
         ToaDamage.addDone(source, damage)
         val raid = source.currentRaid ?: return

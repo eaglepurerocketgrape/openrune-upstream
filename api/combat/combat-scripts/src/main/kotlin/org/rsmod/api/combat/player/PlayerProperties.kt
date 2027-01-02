@@ -21,7 +21,6 @@ internal val ProtectedAccess.autocastSpell by intVarBit("varbit.autocast_spell")
 internal val ProtectedAccess.defensiveCasting by boolVarBit("varbit.autocast_defmode")
 internal var ProtectedAccess.combatStance by enumVarp<CombatStance>("varp.com_mode")
 
-internal var ProtectedAccess.aggressiveNpc: NpcUid? by typeNpcUidVarp("varp.aggressive_npc")
 internal var ProtectedAccess.pkPrey1: PlayerUid? by typePlayerUidVarp("varp.pk_prey1")
 internal var ProtectedAccess.pkPrey2: PlayerUid? by typePlayerUidVarp("varp.pk_prey2")
 internal var ProtectedAccess.pkPredator1: PlayerUid? by typePlayerUidVarp("varp.pk_predator1")

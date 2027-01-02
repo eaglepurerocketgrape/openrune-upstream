@@ -40,6 +40,7 @@ class CannonLogoutTest {
             locRepo = mockk(),
             worldRepo = mockk(),
             npcRepo = mockk(),
+            npcs = mockk(),
             collision = mockk(),
             random = mockk(),
             npcHitModifier = mockk(),

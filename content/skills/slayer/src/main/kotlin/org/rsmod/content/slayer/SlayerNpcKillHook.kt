@@ -26,7 +26,7 @@ class SlayerNpcKillHook @Inject constructor(
 
     override fun onKill(context: NpcDeathKillContext) {
         if (superiors.isSuperior(context.npc)) {
-            superiors.onSuperiorDeath(context.npc)
+            superiors.releaseOwnership(context.npc)
         }
 
         if (!SlayerTaskManager.countsKillTowardTask(context.hero, context.npc, areaChecker)) return

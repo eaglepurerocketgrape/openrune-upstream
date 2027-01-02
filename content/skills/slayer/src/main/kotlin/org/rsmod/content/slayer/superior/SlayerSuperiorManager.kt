@@ -57,14 +57,9 @@ constructor(
         spawnSuperior(player, coords, superiorType, npcRepo)
     }
 
-    fun onSuperiorDeath(npc: Npc) {
-        release(npc)
-    }
-
     fun onPlayerLogout(player: Player, npcRepo: NpcRepository) {
-        for (npc in ownedSuperiors(player).toList()) {
-            despawn(npc, npcRepo)
-            release(npc)
+        for (npc in ownedSuperiorsByPlayer[player.uid]?.toList().orEmpty()) {
+            npcRepo.del(npc, duration = 0)
         }
         setSuperiorActive(player, false)
     }
@@ -72,17 +67,15 @@ constructor(
     fun tickOwnedSuperiors(player: Player, npcRepo: NpcRepository) {
         if (!hasSuperiorActive(player)) return
 
-        val owned = ownedSuperiors(player)
+        val owned = ownedSuperiorsByPlayer[player.uid]
+        if (owned == null) {
+            setSuperiorActive(player, false)
+            return
+        }
         for (npc in owned.toList()) {
             tickPresence(player, npc, npcRepo)
         }
-        if (owned.isEmpty()) {
-            setSuperiorActive(player, false)
-        }
     }
-
-    private fun ownedSuperiors(player: Player): MutableSet<Npc> =
-        ownedSuperiorsByPlayer.getOrPut(player.uid) { mutableSetOf() }
 
     private fun canSpawnAnother(player: Player): Boolean =
         player.mapMultiway(areaChecker) || !hasSuperiorActive(player)
@@ -91,11 +84,6 @@ constructor(
 
     private fun setSuperiorActive(player: Player, active: Boolean) {
         VarPlayerIntMapSetter.set(player, VARBIT_SUPERIOR_ACTIVE, if (active) 1 else 0)
-    }
-
-    private fun syncSuperiorActive(owner: PlayerUid) {
-        val player = players.firstOrNull { it.uid == owner } ?: return
-        setSuperiorActive(player, ownedSuperiorsByPlayer[owner]?.isNotEmpty() == true)
     }
 
     private fun isSuperiorEnabled(player: Player): Boolean {
@@ -148,18 +136,17 @@ constructor(
         player.mes(SPAWN_MESSAGE)
     }
 
-    private fun release(npc: Npc) {
+    internal fun releaseOwnership(npc: Npc) {
         val owner = npc.spawnOwner
+        val owned = ownedSuperiorsByPlayer[owner] ?: return
+        if (!owned.remove(npc)) return
+
         npc.clearSpawnOwner()
-        if (owner != PlayerUid.NULL) {
-            ownedSuperiorsByPlayer[owner]?.let { owned ->
-                owned.remove(npc)
-                if (owned.isEmpty()) {
-                    ownedSuperiorsByPlayer.remove(owner)
-                }
-            }
-            syncSuperiorActive(owner)
-        }
+        if (owned.isNotEmpty()) return
+
+        ownedSuperiorsByPlayer.remove(owner)
+        val player = players.firstOrNull { it.uid == owner } ?: return
+        setSuperiorActive(player, false)
     }
 
     private fun tickPresence(player: Player, npc: Npc, npcRepo: NpcRepository) {
@@ -172,13 +159,8 @@ constructor(
 
         val awayCycles = mapClock.cycle - npc.spawnOwnerLastNearCycle
         if (awayCycles >= DESPAWN_AWAY_CYCLES || mapClock.cycle >= npc.lifecycleDelCycle) {
-            despawn(npc, npcRepo)
-            release(npc)
+            npcRepo.del(npc, duration = 0)
         }
-    }
-
-    private fun despawn(npc: Npc, npcRepo: NpcRepository) {
-        npcRepo.del(npc, duration = 0)
     }
 
     companion object {

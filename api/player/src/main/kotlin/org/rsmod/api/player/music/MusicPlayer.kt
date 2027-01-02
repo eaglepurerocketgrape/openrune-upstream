@@ -93,7 +93,8 @@ internal constructor(private val random: GameRandom, private val repo: MusicRepo
     public fun resume(player: Player) {
         val music = repo.forId(player.currMusicId)
         if (music == null) {
-            stop(player)
+            // Not [stop]: it would forget the last track, which plays again on unmute.
+            player.midiSong("midi.silence", fadeOutSpeed = MUSIC_END_FADE)
             refreshNowPlaying(player)
             return
         }
@@ -286,6 +287,28 @@ internal constructor(private val random: GameRandom, private val repo: MusicRepo
         if (player.playMode == MusicPlayMode.Area) {
             stop(player)
             refreshNowPlaying(player)
+        }
+    }
+
+    public fun enterPlace(player: Player, musicRow: MusicRow) {
+        val music = getUnlockableOrThrow(musicRow)
+        unlock(player, music)
+        if (player.playMode == MusicPlayMode.Area) {
+            play(player, music)
+        }
+    }
+
+    public fun exitPlace(player: Player, musicRow: MusicRow) {
+        val left = player.currMusicId == getOrThrow(musicRow).id
+        if (!left || player.playMode != MusicPlayMode.Area) {
+            return
+        }
+        player.musicPlaylist = MusicPlaylist(player.musicPlaylist).fromFirst().packed
+        if (player.currMusicArea == 0) {
+            stop(player)
+            refreshNowPlaying(player)
+        } else {
+            playNextArea(player)
         }
     }
 

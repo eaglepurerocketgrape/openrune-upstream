@@ -72,14 +72,21 @@ constructor(
             emptyList<InvObj>() to lost
         }
 
-        val (lostUntradeable, lostTradeable) = lostRemainder.partition { isUntradeable(it) }
+        val (untradeables, lostTradeable) = lostRemainder.partition { isUntradeable(it) }
+        // TODO: Other non-combat untradeables are also kept above level 20 Wilderness.
+        val (keptBoxes, lostUntradeable) =
+            untradeables.partition {
+                rules.isPvpDeath &&
+                    handling.untradeableHandling == UntradeableHandling.COINS &&
+                    getInvObj(it).isType(TACKLE_BOX)
+            }
 
         val coinsForKiller = if (handling.untradeableHandling == UntradeableHandling.COINS) {
             lostUntradeable.sumOf { untradeableConversionValue(it) }
         } else 0L
 
         return DeathDropResult(
-            alwaysKept = slotlessKept,
+            alwaysKept = slotlessKept + keptBoxes,
             protectedItems = keptNormal,
             supplyPile = supply,
             lostTradeable = lostTradeable,
@@ -353,6 +360,7 @@ constructor(
         private const val COINS_OBJ = "obj.coins"
         private const val PHOENIX_NECKLACE = "obj.jewl_necklace_of_phoenix"
         private const val BONES_OBJ = "obj.bones"
+        private const val TACKLE_BOX = "obj.tackle_box"
 
         public fun standardKeepCount(hasProtectItem: Boolean): Int = if (hasProtectItem) 4 else 3
 

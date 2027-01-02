@@ -11,6 +11,8 @@ dependencies {
     implementation(projects.content.quest)
     implementation(projects.content.skills.utils)
     integrationImplementation(projects.api.death)
+    integrationImplementation(projects.api.deathPlugin)
+    integrationImplementation(projects.content.areas.wilderness)
     integrationImplementation(projects.api.attr)
     integrationImplementation(projects.api.pluginCommons)
 }

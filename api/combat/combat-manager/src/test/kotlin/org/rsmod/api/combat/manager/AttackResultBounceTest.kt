@@ -96,6 +96,27 @@ class AttackResultBounceTest {
     }
 
     @Test
+    fun `only hits from an attack on the target are direct`() {
+        val f = Fixture()
+        val target = f.victims[0]
+
+        assertTrue(f.manager.queueMeleeHit(f.player, target, 1).directAttack)
+        assertTrue(f.manager.queueRangedHit(f.player, target, null, 1, 30, 3).directAttack)
+        assertTrue(f.manager.queueMagicHit(f.player, target, null, 1, 30, 4).directAttack)
+        assertTrue(f.manager.queueSplashHit(f.player, target, null, 30, 5).directAttack)
+        assertFalse(f.manager.queueRangedDamage(f.player, target, null, 1, 3).directAttack)
+
+        val secondary =
+            listOf(
+                f.manager.queueMeleeHit(f.player, target, 1, directAttack = false),
+                f.manager.queueRangedHit(f.player, target, null, 1, 30, 3, directAttack = false),
+                f.manager.queueMagicHit(f.player, target, null, 1, 30, 4, directAttack = false),
+                f.manager.queueSplashHit(f.player, target, null, 30, 5, directAttack = false),
+            )
+        assertTrue(secondary.none { it.directAttack })
+    }
+
+    @Test
     fun `a hit outside an origin scope has none`() {
         val f = Fixture()
 

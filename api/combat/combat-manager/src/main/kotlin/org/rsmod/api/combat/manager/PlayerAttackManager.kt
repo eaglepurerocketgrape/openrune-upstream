@@ -802,25 +802,41 @@ constructor(
      *   processing.
      * @param delay The number of cycles to wait before applying the hit. By default, this is set to
      *   `1` for melee hits.
+     * @param directAttack `false` when the attack was aimed at another target, such as a sweep.
      */
     public fun queueMeleeHit(
         source: Player,
         target: PathingEntity,
         damage: Int,
         delay: Int = 1,
+        directAttack: Boolean = true,
     ): Hit =
         when (target) {
-            is Npc -> queueMeleeHit(source, target, damage, delay)
+            is Npc -> queueMeleeHit(source, target, damage, delay, directAttack)
             is Player -> queueMeleeHit(source, target, damage, delay)
         }.also { source.attackRecord?.addHit(target, it, delay) }
 
-    private fun queueMeleeHit(source: Player, target: Npc, damage: Int, delay: Int): Hit {
+    private fun queueMeleeHit(
+        source: Player,
+        target: Npc,
+        damage: Int,
+        delay: Int,
+        directAttack: Boolean,
+    ): Hit {
         // Note: Retaliation must be queued _before_ the hit. If queued after, every hit would
         // trigger the "speed-up" death mechanic, since the hit queues would no longer be the
         // last entries in the queue list at the time of processing.
         target.queueCombatRetaliate(source)
 
-        val hit = target.queueHit(source, delay, HitType.Melee, damage, npcHitModifier)
+        val hit =
+            target.queueHit(
+                source = source,
+                delay = delay,
+                type = HitType.Melee,
+                damage = damage,
+                modifier = npcHitModifier,
+                directAttack = directAttack,
+            )
         target.combatPlayDefendAnim()
         return hit
     }
@@ -1154,9 +1170,11 @@ constructor(
         damage: Int,
         clientDelay: Int,
         hitDelay: Int,
+        directAttack: Boolean = true,
     ): Hit =
         when (target) {
-            is Npc -> queueRangedHit(source, target, ammo, damage, clientDelay, hitDelay)
+            is Npc ->
+                queueRangedHit(source, target, ammo, damage, clientDelay, hitDelay, directAttack)
             is Player -> queueRangedHit(source, target, ammo, damage, clientDelay, hitDelay)
         }.also { source.attackRecord?.addHit(target, it, hitDelay) }
 
@@ -1167,6 +1185,7 @@ constructor(
         damage: Int,
         clientDelay: Int,
         hitDelay: Int,
+        directAttack: Boolean,
     ): Hit {
         // Note: Retaliation must be queued _before_ the hit. If queued after, every hit would
         // trigger the "speed-up" death mechanic, since the hit queues would no longer be the
@@ -1181,6 +1200,7 @@ constructor(
                 damage = damage,
                 modifier = npcHitModifier,
                 sourceSecondary = ammo,
+                directAttack = directAttack,
             )
         target.combatPlayDefendAnim(clientDelay)
         target.combatPlayDefendSpot(ammo, clientDelay)
@@ -1655,6 +1675,7 @@ constructor(
         clientDelay: Int,
         hitDelay: Int,
         retaliationDelay: Int = hitDelay,
+        directAttack: Boolean = true,
     ): Hit =
         when (target) {
             is Npc ->
@@ -1666,6 +1687,7 @@ constructor(
                     clientDelay = clientDelay,
                     hitDelay = hitDelay,
                     retaliationDelay = retaliationDelay,
+                    directAttack = directAttack,
                 )
             is Player ->
                 queueMagicHit(
@@ -1687,6 +1709,7 @@ constructor(
         clientDelay: Int,
         hitDelay: Int,
         retaliationDelay: Int,
+        directAttack: Boolean,
     ): Hit {
         // Note: Retaliation must be queued _before_ the hit. If queued after, every hit would
         // trigger the "speed-up" death mechanic, since the hit queues would no longer be the
@@ -1701,6 +1724,7 @@ constructor(
                 damage = damage,
                 modifier = npcHitModifier,
                 sourceSecondary = spell,
+                directAttack = directAttack,
             )
         target.combatPlayDefendAnim(clientDelay)
         return hit
@@ -1751,6 +1775,7 @@ constructor(
         spell: ItemServerType?,
         clientDelay: Int,
         hitDelay: Int,
+        directAttack: Boolean = true,
     ): Hit =
         queueMagicHit(
             source = source,
@@ -1760,6 +1785,7 @@ constructor(
             clientDelay = clientDelay,
             hitDelay = hitDelay,
             retaliationDelay = 1,
+            directAttack = directAttack,
         )
 
     /**

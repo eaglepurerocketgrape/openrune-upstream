@@ -29,6 +29,7 @@ import net.rsprot.protocol.util.CombinedId
 import org.junit.jupiter.api.Assertions
 import org.rsmod.annotations.InternalApi
 import org.rsmod.api.account.character.CharacterDataStage
+import org.rsmod.api.combat.commons.npc.NpcCallForHelp
 import org.rsmod.api.db.Database
 import org.rsmod.api.db.DatabaseConfig
 import org.rsmod.api.db.DatabaseConnection
@@ -42,6 +43,8 @@ import org.rsmod.api.net.rsprot.handlers.MoveGameClickHandler
 import org.rsmod.api.net.rsprot.handlers.OpLocHandler
 import org.rsmod.api.net.rsprot.handlers.OpNpcHandler
 import org.rsmod.api.net.rsprot.handlers.ResumePCountDialogHandler
+import org.rsmod.api.npc.aggression.AggressionGate
+import org.rsmod.api.npc.aggression.ConditionalAggression
 import org.rsmod.api.npc.apPlayer2
 import org.rsmod.api.npc.hit.NpcDamageContributor
 import org.rsmod.api.npc.hit.NpcHitpointsFloorHook
@@ -910,7 +913,10 @@ constructor(
                 .`in`(Scopes.SINGLETON)
 
             Multibinder.newSetBinder(binder(), NpcDamageContributor::class.java)
+                .addBinding().to(NpcCallForHelp::class.java)
             Multibinder.newSetBinder(binder(), NpcHitpointsFloorHook::class.java)
+            Multibinder.newSetBinder(binder(), AggressionGate::class.java)
+                .addBinding().to(ConditionalAggression::class.java)
             Multibinder.newSetBinder(binder(), PlayerInvUpdateHook::class.java)
             Multibinder.newSetBinder(binder(), PlayerPostTickHook::class.java)
             Multibinder.newSetBinder(binder(), PlayerGroundItemDropHook::class.java)

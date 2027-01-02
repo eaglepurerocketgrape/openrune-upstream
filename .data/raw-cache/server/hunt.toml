@@ -78,3 +78,21 @@ checkVis = "LineOfSight"
 checkNotCombat = 65522
 checkNotCombatSelf = 1
 findNewMode = "ApPlayer2"
+
+[[hunt]]
+id = "hunt.persistent_aggressive_melee"
+type = "Player"
+checkVis = "LineOfSight"
+checkNotCombat = 65522
+checkNotCombatSelf = 1
+findKeepHunting = true
+findNewMode = "OpPlayer2"
+
+[[hunt]]
+id = "hunt.persistent_aggressive_ranged"
+type = "Player"
+checkVis = "LineOfSight"
+checkNotCombat = 65522
+checkNotCombatSelf = 1
+findKeepHunting = true
+findNewMode = "ApPlayer2"

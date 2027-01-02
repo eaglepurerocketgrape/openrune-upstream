@@ -60,6 +60,7 @@ import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
 import org.rsmod.game.entity.npc.NpcUid
+import org.rsmod.game.entity.player.PlayerUid
 import org.rsmod.game.loc.BoundLocInfo
 import org.rsmod.game.loc.LocInfo
 import org.rsmod.game.obj.Obj
@@ -238,7 +239,8 @@ constructor(
 
             HuntType.Player -> {
                 val target = huntPlayer.resolve(playerList)
-                if (target != null) {
+                huntPlayer = PlayerUid.NULL
+                if (target != null && canHunt(target)) {
                     consumedTarget = true
                     consumePlayerTarget(target, mode.findNewMode)
                 }

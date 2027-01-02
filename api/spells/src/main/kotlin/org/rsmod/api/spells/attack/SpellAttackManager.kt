@@ -202,6 +202,7 @@ constructor(
         damage: Int,
         clientDelay: Int,
         hitDelay: Int = 1 + (clientDelay / 30),
+        directAttack: Boolean = true,
     ): Hit =
         manager.queueMagicHit(
             source = source.player,
@@ -211,6 +212,7 @@ constructor(
             clientDelay = clientDelay,
             hitDelay = hitDelay,
             retaliationDelay = hitDelay,
+            directAttack = directAttack,
         )
 
     /** @see [PlayerAttackManager.queueSplashHit] */
@@ -220,6 +222,7 @@ constructor(
         spell: ItemServerType,
         clientDelay: Int,
         hitDelay: Int = 1 + (clientDelay / 30),
+        directAttack: Boolean = true,
     ): Hit =
         manager.queueSplashHit(
             source = source.player,
@@ -227,6 +230,7 @@ constructor(
             spell = spell,
             clientDelay = clientDelay,
             hitDelay = hitDelay,
+            directAttack = directAttack,
         )
 
     /** @see [PlayerAttackManager.playMagicHitFx] */

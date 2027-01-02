@@ -505,7 +505,8 @@ constructor(
                 false,
                 title = "${type.name}: Really put it down?",
             )
-        if (confirm) {
+        // UNVERIFIED: Silent close when the slot changed during the warning (guess).
+        if (confirm && inventory[dropSlot] == obj) {
             player.drop(inventory, dropSlot, obj, type)
         }
     }

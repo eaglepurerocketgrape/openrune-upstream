@@ -93,15 +93,18 @@ public object MiscOutput {
 
     /** @see [HintArrow] */
     public fun hintArrowNpc(player: Player, npcSlot: Int) {
+        player.hintArrowNpcSlot = npcSlot
         player.client.write(HintArrow(HintArrow.NpcHintArrow(npcSlot)))
     }
 
     public fun hintArrowTile(player: Player, coords: CoordGrid, height: Int) {
         val position = HintArrow.TileHintArrow.HintArrowTilePosition.CENTER
+        player.hintArrowNpcSlot = -1
         player.client.write(HintArrow(HintArrow.TileHintArrow(coords.x, coords.z, height, position)))
     }
 
     public fun hintArrowReset(player: Player) {
+        player.hintArrowNpcSlot = -1
         player.client.write(HintArrow(HintArrow.ResetHintArrow))
     }
 

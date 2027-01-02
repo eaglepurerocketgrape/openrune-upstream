@@ -251,6 +251,9 @@ public class Player(
     private var afterInventoryOutput: (() -> Unit)? = null
     public var openedShop: Shop? = null
 
+    /** Npc slot the client's hint arrow was last pointed at, or -1. */
+    public var hintArrowNpcSlot: Int = -1
+
     // Cache for commonly accessed inventories
     public lateinit var inv: Inventory
     public lateinit var worn: Inventory

@@ -1,24 +1,41 @@
 package org.rsmod.content.skills.magic.spell.teleports
 
 import com.google.inject.AbstractModule
+import com.google.inject.Provides
 import com.google.inject.multibindings.Multibinder
 import dev.openrune.ServerCacheManager
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
 import dev.openrune.types.util.UncheckedType
+import net.rsprot.protocol.message.ZoneProt
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
+import org.rsmod.api.area.checker.AreaChecker
 import org.rsmod.api.combat.commons.magic.SpellQuestRequirement
+import org.rsmod.api.combat.manager.MagicRuneManager
 import org.rsmod.api.death.PlayerRespawnHook
+import org.rsmod.api.death.PlayerRespawnPoint
+import org.rsmod.api.game.process.GameLifecycle
 import org.rsmod.api.player.hit.modifier.NoopPlayerHitModifier
 import org.rsmod.api.player.hit.queueHit
+import org.rsmod.api.player.hook.PlayerTeleportValidator
 import org.rsmod.api.player.vars.VarPlayerIntMapSetter
+import org.rsmod.api.registry.zone.ZoneUpdateMap
+import org.rsmod.api.registry.zone.ZoneUpdateTransformer
+import org.rsmod.api.repo.world.WorldRepository
+import org.rsmod.api.server.config.ServerConfig
 import org.rsmod.api.spells.MagicSpellModule
+import org.rsmod.api.spells.MagicSpellRegistry
 import org.rsmod.api.testing.GameTestState
 import org.rsmod.api.testing.scope.GameTestScope
 import org.rsmod.api.utils.time.epochMinute
+import org.rsmod.game.entity.Player
 import org.rsmod.game.hit.HitType
+import org.rsmod.game.seq.EntitySeq
+import org.rsmod.game.spot.EntitySpotanim
 import org.rsmod.map.CoordGrid
 
 @OptIn(UncheckedType::class)
@@ -43,6 +60,72 @@ class HomeTeleportTest {
             assertEquals(0, player.vars[BUSY])
             assertTrue(epochMinute() - player.vars[TIMER] in 0..1, "${player.vars[TIMER]}")
         }
+
+    @Test
+    fun GameTestState.`home teleport plays the live cast stages sounds and landing`() {
+        val recorder = CastRecorder()
+        runInjectedGameTest(
+            SpellTeleportScript::class,
+            HomeTeleportTestModule(recorder.zoneUpdates),
+            SpellTeleportScript::class,
+        ) {
+            prepare()
+            eventBus.subscribeUnbound(GameLifecycle.UpdateInfo::class.java) { recorder.record(player) }
+            castHome()
+
+            advance()
+            assertEquals(EntitySeq.ZERO, recorder.latest.sequence)
+            assertEquals(listOf(resetSpotanim()), recorder.latest.spotanims)
+
+            advance()
+            assertStage(
+                recorder,
+                seq = "seq.aide_drawing_chalk_circle",
+                spot = "spotanim.aide_chalk_circle",
+                sound = "synth.aide_teleport_chalk",
+            )
+
+            advance(ticks = 6)
+            assertStage(
+                recorder,
+                seq = "seq.aide_sitting_down_crosslegged",
+                spot = null,
+                sound = "synth.aide_teleport_sitdown",
+            )
+
+            advance(ticks = 6)
+            assertStage(
+                recorder,
+                seq = "seq.aide_player_getting_book",
+                spot = "spotanim.aide_player_book_get",
+                sound = "synth.aide_teleport_book",
+            )
+
+            advance(ticks = 4)
+            assertStage(
+                recorder,
+                seq = "seq.aide_reciting_incantation",
+                spot = "spotanim.aide_player_book_portal",
+                sound = "synth.aide_teleport_portal",
+                height = 65526,
+            )
+
+            advance(ticks = 4)
+            assertStage(
+                recorder,
+                seq = "seq.aide_player_teleporting",
+                spot = "spotanim.aide_player_teleport",
+                sound = null,
+            )
+            assertEquals(1, player.vars[BUSY])
+
+            advance(ticks = 3)
+            assertEquals(EntitySeq.ZERO, recorder.latest.sequence)
+            assertEquals(listOf(resetSpotanim()), recorder.latest.spotanims)
+            assertTrue(player.coords.chebyshevDistance(LUMBRIDGE) <= 1, "${player.coords}")
+            assertEquals(0, player.vars[BUSY])
+        }
+    }
 
     @Test
     fun GameTestState.`walking away cancels the cast without a cooldown`() =
@@ -113,12 +196,89 @@ class HomeTeleportTest {
         player.ifButton(ServerCacheManager.fromComponent("component.magic_spellbook:teleport_home_standard"))
     }
 
-    private class HomeTeleportTestModule : AbstractModule() {
+    private fun GameTestScope.assertStage(
+        recorder: CastRecorder,
+        seq: String,
+        spot: String?,
+        sound: String?,
+        height: Int = 0,
+    ) {
+        assertEquals(seq.asRSCM(RSCMType.SEQ), recorder.latest.sequence.id)
+        if (spot == null) {
+            assertTrue(recorder.latest.spotanims.isEmpty(), "${recorder.latest.spotanims}")
+        } else {
+            assertEquals(
+                listOf(EntitySpotanim(spot.asRSCM(RSCMType.SPOTANIM), 0, height, 0)),
+                recorder.latest.spotanims,
+            )
+        }
+        assertEquals(listOfNotNull(sound?.let(::soundAtStart)), recorder.takeZoneUpdates())
+    }
+
+    private fun soundAtStart(synth: String): ZoneProt =
+        ZoneUpdateTransformer.toSoundAreaProt(
+            START,
+            synth.asRSCM(RSCMType.SYNTH),
+            delay = 0,
+            loops = 1,
+            radius = 4,
+            size = 0,
+        )
+
+    private fun resetSpotanim(): EntitySpotanim = EntitySpotanim(65535, 0, 0, 0)
+
+    private class CastRecorder {
+        data class Frame(val sequence: EntitySeq, val spotanims: List<EntitySpotanim>)
+
+        val zoneUpdates = ZoneUpdateMap()
+
+        private val frames = mutableListOf<Frame>()
+
+        val latest: Frame
+            get() = frames.last()
+
+        fun takeZoneUpdates(): List<ZoneProt> {
+            val updates = zoneUpdates.updatedZones.values.flatten()
+            zoneUpdates.clear()
+            return updates
+        }
+
+        fun record(player: Player) {
+            frames +=
+                Frame(
+                    player.pendingSequence,
+                    player.pendingSpotanims.map(::EntitySpotanim),
+                )
+        }
+    }
+
+    private class HomeTeleportTestModule(
+        private val zoneUpdates: ZoneUpdateMap = ZoneUpdateMap(),
+    ) : AbstractModule() {
         override fun configure() {
             install(MagicSpellModule())
             Multibinder.newSetBinder(binder(), SpellQuestRequirement::class.java)
             Multibinder.newSetBinder(binder(), PlayerRespawnHook::class.java)
         }
+
+        @Provides
+        fun script(
+            spells: MagicSpellRegistry,
+            runes: MagicRuneManager,
+            teleportValidator: PlayerTeleportValidator,
+            areaChecker: AreaChecker,
+            config: ServerConfig,
+            respawnPoint: PlayerRespawnPoint,
+        ): SpellTeleportScript =
+            SpellTeleportScript(
+                spells,
+                runes,
+                teleportValidator,
+                areaChecker,
+                config,
+                respawnPoint,
+                WorldRepository(zoneUpdates),
+            )
     }
 
     private companion object {

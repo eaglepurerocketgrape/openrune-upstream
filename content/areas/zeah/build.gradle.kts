@@ -1,6 +1,7 @@
 plugins {
     id("base-conventions")
     id("integration-test-suite")
+    id("game-cache-test-conventions")
 }
 
 dependencies {
@@ -14,4 +15,6 @@ dependencies {
     integrationImplementation(projects.api.net)
     integrationImplementation(projects.api.registry)
     integrationImplementation(projects.content.drops)
+    integrationImplementation(projects.engine.game)
+    integrationImplementation(projects.engine.map)
 }

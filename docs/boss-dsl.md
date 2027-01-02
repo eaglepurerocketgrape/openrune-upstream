@@ -7,8 +7,7 @@ DSL doesn't express cleanly is written in Kotlin and plugged in with `external(.
 the `BossDeps` helpers.
 
 Code paths below are relative to `api/bosses/src/main/kotlin/org/rsmod/api/bosses/` unless they
-start with `content/`. The code is the source of truth; recent and planned API changes are
-tracked in `docs/boss-dsl-api-changes.md`.
+start with `content/`. The code is the source of truth.
 
 ## Contents
 
@@ -800,6 +799,7 @@ fun hit(block: HitBuilder.() -> Unit): Effect.Hit
 | `spotanimSound(synth, radius = 1)` | `spotanimSound`, `spotanimSoundRadius` | Area sound at the struck player, played whenever `spotanim` shows and with the same delay. |
 | `missSpotanim(spot)` | `missSpotanim` | Graphic when the rolled damage is 0, or with `onAccuracy` when the accuracy roll fails (uses `spotanimHeight`). |
 | `hitSound(synth)` | `hitSound` | Sound sent to the target when the rolled damage is above 0, timed with the impact. |
+| `impactSound(synth)` | `impactSound` | Sound to the struck player as the projectile arrives, whatever the hit rolls. Ignored without a projectile. |
 | `penetration(percent, whenever: Condition? = null)` | `penetration`, `penetrationWhen` | Percent (0-100) of the protection prayer's block this hit ignores. |
 | `hazard()` | `hazard` | Environmental damage: no retaliation, no defend anim. |
 | `onHit(effect, evenOnMiss = false)` | `onHit`, `onHitEvenOnMiss` | Effect run when the hit lands. |
@@ -816,8 +816,8 @@ Runtime (`applyHit`), for each resolved player:
 1. Damage is rolled now.
 2. If rolled damage > 0 (with `onAccuracy`: if the accuracy roll passed) and `spotanim` is set, the
    spotanim and `spotanimSound` are sent now with client delay `spotanimDelay ?: 0`.
-3. `hazard`: `queueHit(npc, delay, ...)` and stop. Penetration, `missSpotanim`, `onHit` and
-   `lifesteal` are all ignored for hazard hits.
+3. `hazard`: `queueHit(npc, delay, ...)`, without retaliation, defend anim or penetration. The miss
+   spotanim, `onHit` and `lifesteal` work as in step 4.
 4. Otherwise `finishNpcHit(npc, delay, type, damage, modifier, penetration)` applies prayer,
    retaliation and the defend anim as a normal npc hit; the miss spotanim is sent if rolled damage
    is 0 (with `onAccuracy`: if the accuracy roll failed); `onHit`/`lifesteal` run on the tick the hit lands (skipped if the boss has died).
@@ -2342,7 +2342,7 @@ at that moment; the validator does not check handler names. Registering the same
 silently replaces the earlier handler, and the registry is a singleton shared by all bosses, so
 prefix names with the boss (`"kril."`, `"td."`, `"scurrius."`).
 
-When to use an external instead of changing the DSL (see `docs/boss-dsl-api-changes.md`): if a
+When to use an external instead of changing the DSL: if a
 mechanic doesn't fit the DSL cleanly, or fitting it would need a large or risky API change, write
 it as an external handler. Promote it to the DSL when a second boss needs the same thing. Typical
 externals today: pathing (`walkTo` in Scurrius), stat drains and bespoke damage (Kril, Amoxliatl),

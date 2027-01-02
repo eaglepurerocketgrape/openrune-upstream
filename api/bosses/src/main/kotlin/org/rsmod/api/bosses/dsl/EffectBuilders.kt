@@ -30,8 +30,13 @@ fun spotanim(
     target: TargetExpr? = null,
 ): Effect = Effect.Spotanim(spot, height, delay, slot, target)
 fun say(text: String): Effect = Effect.Say(text)
-fun sound(synth: String, radius: Int = 10, at: TargetExpr.Single? = null, delay: Int = 0): Effect =
-    Effect.Sound(synth, radius, at, delay)
+fun sound(
+    synth: String,
+    radius: Int = 10,
+    at: TargetExpr.Single? = null,
+    delay: Int = 0,
+    size: Int = 0,
+): Effect = Effect.Sound(synth, radius, at, delay, size = size)
 
 fun soundTo(synth: String, target: TargetExpr = TargetExpr.CurrentTarget, loops: Int = 1, delay: Int = 0): Effect =
     Effect.SoundTo(synth, target, loops, delay)
@@ -326,6 +331,20 @@ fun locAnim(at: TargetExpr.Single, anim: String): Effect = Effect.LocAnim(at, an
 
 fun knockback(anim: String, within: Area): Effect = Effect.Knockback(anim, within)
 
+fun pushBack(
+    anim: String,
+    tiles: Int,
+    stunTicks: Int,
+    startCycle: Int = 0,
+    endCycle: Int = 30,
+    alongWalls: Boolean = false,
+): Effect = Effect.PushBack(anim, tiles, stunTicks, startCycle, endCycle, alongWalls)
+
+fun playerAnim(seq: String, delay: Int = 0, target: TargetExpr = TargetExpr.CurrentTarget): Effect =
+    Effect.PlayerAnim(seq, delay, target)
+
+fun approach(ticks: Int, range: Int = 0): Effect = Effect.Approach(ticks, range)
+
 fun hitNpcs(
     on: List<TargetExpr.Single>,
     damage: DamageExpr,
@@ -355,6 +374,9 @@ fun bearingTo(to: TargetExpr.Single, from: TargetExpr.Single = TargetExpr.Centre
 
 fun toward(from: TargetExpr.Single, to: TargetExpr.Single, distance: Double): TargetExpr.Single =
     TargetExpr.Toward(from, to, distance)
+
+fun lineStep(from: TargetExpr.Single, to: TargetExpr.Single, step: Int): TargetExpr.Single =
+    TargetExpr.LineStep(from, to, step)
 
 fun targetWithin(distance: Int, of: TargetExpr.Single = TargetExpr.Centre): Condition =
     Condition.TargetWithin(distance, of)
@@ -525,5 +547,6 @@ val Typeless: HitType = HitType.Typeless
 val MagicalRanged: AccuracyKind = AccuracyKind.MagicalRanged
 val MagicAccuracy: AccuracyKind = AccuracyKind.Magic
 val RangedAccuracy: AccuracyKind = AccuracyKind.Ranged
+val RangedMagic: AccuracyKind = AccuracyKind.RangedMagic
 val RangedMelee: AccuracyKind = AccuracyKind.RangedMelee
 val MagicalMelee: AccuracyKind = AccuracyKind.MagicalMelee

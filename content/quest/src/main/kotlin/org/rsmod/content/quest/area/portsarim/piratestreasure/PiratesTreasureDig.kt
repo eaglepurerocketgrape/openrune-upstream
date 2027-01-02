@@ -14,11 +14,13 @@ import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.player.vars.intVarBit
 import org.rsmod.api.repo.npc.NpcRepository
 import org.rsmod.api.script.onAiTimer
+import org.rsmod.api.script.onEvent
 import org.rsmod.content.quest.area.portsarim.piratestreasure.PiratesTreasureQuest.Companion.STAGE_MESSAGE_READ
 import org.rsmod.game.MapClock
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
 import org.rsmod.game.entity.PlayerList
+import org.rsmod.game.entity.npc.NpcStateEvents
 import org.rsmod.map.CoordGrid
 import org.rsmod.map.zone.ZoneKey
 import org.rsmod.plugin.scripts.PluginScript
@@ -38,6 +40,13 @@ constructor(
 
     override fun ScriptContext.startup() {
         onAiTimer(GARDENER) { watchOwner(npc) }
+        onEvent<NpcStateEvents.Delete> {
+            // A killed gardener gets no arrow reset, but one whose lifetime ends while dying does.
+            val despawned = npc.killingHit == null || mapClock.cycle == npc.lifecycleDelCycle
+            if (npc.isType(GARDENER) && despawned) {
+                releaseArrow(npc)
+            }
+        }
     }
 
     override fun claims(player: Player): Boolean =
@@ -97,9 +106,17 @@ constructor(
                 owner.coords.level != gardener.coords.level ||
                 owner.coords.chebyshevDistance(gardener.coords) > LEASH
         if (away && gardener.isSlotAssigned) {
-            owner?.let(MiscOutput::hintArrowReset)
+            // The leash can remove a gardener that took a lethal hit before his death ran.
+            releaseArrow(gardener)
             npcRepo.del(gardener, Int.MAX_VALUE)
         }
+    }
+
+    private fun releaseArrow(gardener: Npc) {
+        gardener.spawnOwner
+            .resolve(playerList)
+            ?.takeIf { it.hintArrowNpcSlot == gardener.slotId }
+            ?.let(MiscOutput::hintArrowReset)
     }
 
     companion object {

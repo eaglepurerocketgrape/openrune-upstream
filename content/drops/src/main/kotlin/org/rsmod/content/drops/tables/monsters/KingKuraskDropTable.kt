@@ -20,6 +20,7 @@ import org.rsmod.game.entity.Player
 public val kingKuraskDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
     tableIdentifier = "King kurask Drops",
     npcs = npcs("npc.superior_kurask"),
+    mainRolls = 3,
     guaranteed = rsPlayerGuaranteedTable {
         "obj.prif_crystal_shard" count (6..10) killCondition standsIn("area.iorwerth_dungeon")
         "obj.konar_key" count 1 killCondition {

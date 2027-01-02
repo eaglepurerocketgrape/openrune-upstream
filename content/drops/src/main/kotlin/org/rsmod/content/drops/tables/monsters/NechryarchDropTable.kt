@@ -18,6 +18,7 @@ import org.rsmod.game.entity.Player
 public val nechryarchDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
     tableIdentifier = "Nechryarch Drops",
     npcs = npcs("npc.superior_nechryael"),
+    mainRolls = 3,
     guaranteed = rsPlayerGuaranteedTable {
         "obj.konar_key" count 1 killCondition {
             player, npc, areaChecker -> player.shouldDropBrimstoneKey(npc, areaChecker)

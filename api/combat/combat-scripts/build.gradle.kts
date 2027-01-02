@@ -1,10 +1,14 @@
 plugins {
     id("base-conventions")
     id("game-cache-test-conventions")
+    id("integration-test-suite")
 }
 
 kotlin {
     explicitApi()
+    target.compilations.named("integration") {
+        associateWith(target.compilations.getByName("main"))
+    }
 }
 
 dependencies {
@@ -45,4 +49,6 @@ dependencies {
     testImplementation(projects.api.testing.testCapture)
     testImplementation(projects.content.areas.wilderness)
     testImplementation(projects.content.skills.magic.spellAttacks)
+    integrationImplementation(projects.api.deathPlugin)
+    integrationImplementation(projects.api.hitPlugin)
 }

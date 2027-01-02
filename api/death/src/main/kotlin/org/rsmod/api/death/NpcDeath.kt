@@ -2,6 +2,7 @@ package org.rsmod.api.death
 
 import dev.openrune.ServerCacheManager
 import dev.openrune.rscm.RSCM
+import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -11,6 +12,7 @@ import org.rsmod.api.npc.access.StandardNpcAccess
 import org.rsmod.api.npc.vars.typePlayerUidVarn
 import org.rsmod.api.player.output.ClientScripts
 import org.rsmod.api.player.output.soundSynth
+import org.rsmod.api.player.vars.VarPlayerIntMapSetter
 import org.rsmod.api.player.vars.intVarp
 import org.rsmod.api.player.vars.typeNpcUidVarp
 import org.rsmod.api.repo.npc.NpcRepository
@@ -22,6 +24,9 @@ import org.rsmod.game.entity.npc.NpcUid
 import org.rsmod.map.CoordGrid
 
 private const val COMBAT_LOOT_SOURCE = 1
+
+private val AGGRESSIVE_NPC_VARP =
+    checkNotNull(ServerCacheManager.getVarp("varp.aggressive_npc".asRSCM(RSCMType.VARP)))
 
 @Singleton
 public class NpcDeath
@@ -35,6 +40,9 @@ constructor(
 ) {
     private val deathKillHooks = deathKillHooks.sortedByDescending { it.priority }
     private var lootTrackerEventId: Int = 0
+
+    // Loads the varp at boot: a missing definition must not stop a death halfway.
+    private val combatLockVarp = AGGRESSIVE_NPC_VARP
 
     public suspend fun deathNoDrops(access: StandardNpcAccess) {
         access.death(npcRepo, players)
@@ -192,6 +200,7 @@ private suspend fun StandardNpcAccess.death(
             player.lastCombat = 0
         }
     }
+    npc.clearCombatLocks(players)
 
     val deathAnim = param(params.death_anim)
     val removalTicks = paramOrNull(params.deathanim_delay) ?: deathAnim.tickDuration
@@ -208,4 +217,14 @@ private suspend fun StandardNpcAccess.death(
     }
 
     npcRepo.del(npc, Int.MAX_VALUE)
+}
+
+private fun Npc.clearCombatLocks(players: PlayerList) {
+    // The NPC can switch targets while its previous victim is still locked.
+    for (player in players) {
+        val locked = player.vars[AGGRESSIVE_NPC_VARP]
+        if (locked != 0 && matchesAnyFormUid(NpcUid(locked))) {
+            VarPlayerIntMapSetter.set(player, AGGRESSIVE_NPC_VARP, 0)
+        }
+    }
 }

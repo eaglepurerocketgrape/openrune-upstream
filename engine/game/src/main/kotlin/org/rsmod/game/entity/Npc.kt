@@ -97,6 +97,8 @@ public class Npc(
     public var uid: NpcUid = NpcUid.NULL
         private set
 
+    private var earlierFormUids: Set<NpcUid> = emptySet()
+
     public var spawnCoords: CoordGrid = coords
     public var defaultMoveSpeed: MoveSpeed = MoveSpeed.Walk
     public var respawnDir: Direction = type.respawnDir
@@ -266,12 +268,19 @@ public class Npc(
     @InternalApi
     public fun assignUid() {
         check(slotId != INVALID_SLOT) { "`slotId` must be set before assigning a uid." }
-        this.uid = NpcUid(slotId, visType.id)
+        val next = NpcUid(slotId, visType.id)
+        if (uid != NpcUid.NULL && uid != next) {
+            earlierFormUids = earlierFormUids + uid
+        }
+        this.uid = next
     }
+
+    public fun matchesAnyFormUid(uid: NpcUid): Boolean = uid == this.uid || uid in earlierFormUids
 
     @InternalApi
     public fun clearUid() {
         this.uid = NpcUid.NULL
+        earlierFormUids = emptySet()
     }
 
     public fun walk(dest: CoordGrid) {
@@ -406,6 +415,7 @@ public class Npc(
         cachedHitmark = null
         mode = defaultMode
         assignUid()
+        earlierFormUids = emptySet()
         clearInteraction()
         clearFaceEntity()
         resetPendingFaceSquare()

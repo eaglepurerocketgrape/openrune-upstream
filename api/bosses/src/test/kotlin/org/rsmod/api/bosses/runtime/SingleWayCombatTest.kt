@@ -1,6 +1,8 @@
 package org.rsmod.api.bosses.runtime
 
 import dev.openrune.ServerCacheManager
+import dev.openrune.rscm.RSCM.asRSCM
+import dev.openrune.rscm.RSCMType
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -56,6 +58,16 @@ class SingleWayCombatTest {
 
         assertTrue(player.isInPvnCombat())
         assertEquals(first.uid, NpcUid(player.vars["varp.aggressive_npc"]))
+    }
+
+    @Test
+    fun `a released lock frees the player before the combat timer ends`() {
+        singleWay.recordAttack(first, player)
+        val lock = "varp.aggressive_npc".asRSCM(RSCMType.VARP)
+        player.vars.backing.put(lock, 0)
+
+        assertTrue(player.isInPvnCombat())
+        assertTrue(singleWay.mayAttack(second, player))
     }
 
     @Test

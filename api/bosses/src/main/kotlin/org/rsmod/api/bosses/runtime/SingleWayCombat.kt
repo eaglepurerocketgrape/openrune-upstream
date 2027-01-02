@@ -19,7 +19,8 @@ import org.rsmod.game.entity.Player
 class SingleWayCombat @Inject constructor(private val areas: AreaChecker) {
     fun mayAttack(npc: Npc, target: Player): Boolean {
         if (!target.isInPvnCombat()) return true
-        val attacker = target.aggressiveNpc ?: return true
+        // `NpcDeath` releases the lock with 0 while the combat timer still runs.
+        val attacker = target.aggressiveNpc?.takeIf { it.packed != 0 } ?: return true
         if (attacker.slotId == npc.slotId) {
             // A monster gets a new uid when it changes form, and the player must still know it.
             target.aggressiveNpc = npc.uid

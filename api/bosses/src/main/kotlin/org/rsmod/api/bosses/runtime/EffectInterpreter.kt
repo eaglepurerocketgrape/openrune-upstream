@@ -12,6 +12,7 @@ import org.rsmod.api.bosses.spec.*
 import org.rsmod.api.bosses.spec.HitType as BossHitType
 import org.rsmod.api.combat.commons.CombatEffects
 import org.rsmod.api.combat.commons.DragonfireProtection
+import org.rsmod.api.combat.commons.npc.meleeAttackType
 import org.rsmod.api.combat.commons.player.combatPlayDefendAnim
 import org.rsmod.api.combat.commons.player.finishNpcHit
 import org.rsmod.api.combat.commons.player.queueCombatRetaliate
@@ -112,7 +113,7 @@ class EffectInterpreter internal constructor(
             is Effect.Say -> npc.say(effect.text)
             is Effect.Sound -> {
                 val at = effect.at?.let(::resolveTile) ?: npc.coords
-                deps.worldRepo.soundArea(at, effect.synth, effect.delay, effect.loops, effect.radius)
+                deps.worldRepo.soundArea(at, effect.synth, effect.delay, effect.loops, effect.radius, effect.size)
             }
             is Effect.SoundTo -> {
                 for (t in resolvePlayers(effect.target)) {
@@ -327,7 +328,7 @@ class EffectInterpreter internal constructor(
             is Effect.PushBack -> pushBack(effect)
             is Effect.PlayerAnim ->
                 resolvePlayers(effect.target).forEach { it.anim(effect.seq, effect.delay) }
-            is Effect.Approach -> approach(effect.ticks)
+            is Effect.Approach -> approach(effect)
             is Effect.HitNpcs -> hitNpcs(effect)
         }
         onComplete()
@@ -425,7 +426,8 @@ class EffectInterpreter internal constructor(
             val damage = roll.damage
             if (roll.showsSpotanim) showHitSpotanim(hit, t, hit.spotanimDelay ?: 0)
             if (hit.hazard) {
-                t.queueHit(npc, delay, hit.type.toEngine(), damage, deps.playerHitModifier)
+                val queued = t.queueHit(npc, delay, hit.type.toEngine(), damage, deps.playerHitModifier)
+                scheduleLanding(access, hit, t, roll, queued.damage, delay, clientDelay = 0)
                 continue
             }
             if (hit.resolveOnImpact) {
@@ -517,13 +519,12 @@ class EffectInterpreter internal constructor(
     }
 
     private fun buildProjAnim(
-        proj: Effect.Projectile,
         type: ProjAnimType,
         spotanim: Int,
         player: Player?,
+        from: CoordGrid?,
         dest: CoordGrid,
     ): ProjAnim {
-        val from = proj.from?.let(::resolveTile)
         if (from == null) {
             return if (player != null) {
                 ProjAnim.fromNpcToPlayer(npc, player, spotanim, type)
@@ -546,12 +547,17 @@ class EffectInterpreter internal constructor(
         )
     }
 
-    private fun shapeFlight(anim: ProjAnim, type: ProjAnimType, cfg: ProjectileConfig?): ProjAnim {
+    private fun shapeFlight(
+        anim: ProjAnim,
+        type: ProjAnimType,
+        cfg: ProjectileConfig?,
+        origin: CoordGrid,
+    ): ProjAnim {
         if (cfg == null) return anim
         var end = anim.endTime
         if (cfg.originDistance) {
-            val dx = abs(anim.startCoord.x - anim.endCoord.x)
-            val dz = abs(anim.startCoord.z - anim.endCoord.z)
+            val dx = abs(origin.x - anim.endCoord.x)
+            val dz = abs(origin.z - anim.endCoord.z)
             end = ProjAnim.calculateEndTime(type, maxOf(dx, dz))
         }
         end = maxOf(end, cfg.minFlight)
@@ -567,8 +573,9 @@ class EffectInterpreter internal constructor(
         proj.launch?.let { npc.spotanim(it) }
 
         val spotanimId = proj.spotanim.asRSCM(RSCMType.SPOTANIM)
-        val projAnim =
-            shapeFlight(buildProjAnim(proj, type, spotanimId, player, destCoord), type, proj.config)
+        val from = proj.from?.let(::resolveTile)
+        val anim = buildProjAnim(type, spotanimId, player, from, destCoord)
+        val projAnim = shapeFlight(anim, type, proj.config, origin = from ?: npc.coords)
         deps.worldRepo.projAnim(projAnim)
         proj.launchSound?.let { run(access, it) }
         val ticks = impactTicks(projAnim, proj.impactRounding)
@@ -1018,10 +1025,14 @@ class EffectInterpreter internal constructor(
         val dx = (start.x - npc.centreTile.x).sign
         val dz = (start.z - npc.centreTile.z).sign
         val steps = StepValidator(deps.collision)
-        var end = start
-        for (step in 1..effect.tiles) {
-            if (!steps.canTravel(end.level, end.x, end.z, dx, dz)) break
-            end = end.translate(dx, dz)
+        val end =
+            pushBackTile(start, dx, dz, effect.tiles, effect.alongWalls) { from, x, z ->
+                steps.canTravel(from.level, from.x, from.z, x, z)
+            }
+        if (effect.stunTicks == 0) {
+            player.anim(effect.anim, effect.startCycle)
+            if (end != start) moveUninterrupted(player, end)
+            return
         }
         player.clearInteraction()
         player.abortRoute()
@@ -1045,9 +1056,15 @@ class EffectInterpreter internal constructor(
         }
     }
 
-    private fun approach(ticks: Int) {
-        npc.apRangeOverride = 0
-        deps.worldQueues.add(ticks + 1) { npc.apRangeOverride = null }
+    private fun moveUninterrupted(player: Player, dest: CoordGrid) {
+        val interaction = player.interaction
+        PathingEntityCommon.teleport(player, deps.collision, dest)
+        player.interaction = interaction
+    }
+
+    private fun approach(effect: Effect.Approach) {
+        npc.apRangeOverride = effect.range
+        deps.worldQueues.add(effect.ticks + 1) { npc.apRangeOverride = null }
     }
 
     private fun resolveSingle(expr: TargetExpr.Single): Player? {
@@ -1158,7 +1175,8 @@ class EffectInterpreter internal constructor(
                 BossHitType.DragonfireKing,
                 BossHitType.DragonfireKingSpecial,
                 BossHitType.WyvernIce -> deps.maxHit.getMagicMaxHit(npc, t)
-                BossHitType.Melee,
+                BossHitType.Melee ->
+                    deps.maxHit.getMeleeMaxHit(npc, t, expr.meleeAttackType ?: npc.meleeAttackType())
                 BossHitType.Typeless -> deps.maxHit.getMeleeMaxHit(npc, t, expr.meleeAttackType)
             }
         val scaled = if (expr.scale == 1.0) raw else (raw * expr.scale).toInt()
@@ -1227,6 +1245,8 @@ class EffectInterpreter internal constructor(
                 deps.accuracy.rollMagicalRangedAccuracy(npc, t, deps.random)
             AccuracyKind.Magic -> deps.accuracy.rollMagicAccuracy(npc, t, deps.random)
             AccuracyKind.Ranged -> deps.accuracy.rollRangedAccuracy(npc, t, deps.random)
+            AccuracyKind.RangedMagic ->
+                deps.accuracy.rollRangedMagicAccuracy(npc, t, deps.random)
             AccuracyKind.RangedMelee ->
                 deps.accuracy.rollRangedMeleeAccuracy(npc, t, deps.random)
             AccuracyKind.MagicalMelee ->
@@ -1240,7 +1260,8 @@ class EffectInterpreter internal constructor(
         meleeAttackType: MeleeAttackType? = null,
     ): Boolean =
         when (hitType) {
-            BossHitType.Melee -> deps.accuracy.rollMeleeAccuracy(npc, t, meleeAttackType, deps.random)
+            BossHitType.Melee ->
+                deps.accuracy.rollMeleeAccuracy(npc, t, meleeAttackType ?: npc.meleeAttackType(), deps.random)
             BossHitType.Ranged -> deps.accuracy.rollRangedAccuracy(npc, t, deps.random)
             BossHitType.Magic,
             BossHitType.Dragonfire,

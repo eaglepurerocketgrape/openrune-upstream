@@ -26,8 +26,34 @@ class PluginPacks(val projectRoot: File, val all: List<PluginPack>) {
 
     fun configDirectories(): List<File> = all.mapNotNull { it.configDirectory() }
 
+    fun dbTableDirectories(): List<File> =
+        active.mapNotNull { it.dbTableDirectory() }.distinctBy { it.canonicalPath }
+
+    /** Kotlin tables still returned by packs. TOML tables are read by [PackDBTables]. */
+    fun dbTables(): List<DBTable> = active.flatMap { it.dbTables() }
+
+    fun dbTableSchemas(): List<DBTable> = active.flatMap { it.dbTableSchemas() }
+
     fun validate() {
+        requireEveryPackIsLoaded()
         active.forEach { it.validate(projectRoot) }
+    }
+
+    private fun requireEveryPackIsLoaded() {
+        val loaded = all.mapNotNull { it.resourceRoot()?.canonicalFile }.toSet()
+        val missing =
+            PLUGIN_DIRS
+                .map { File(projectRoot, it) }
+                .flatMap { dir -> dir.walk().onEnter { it.name != "build" && it.name != "src" } }
+                .filter { module ->
+                    val root = File(module, PluginPack.RESOURCE_PATH)
+                    PluginPack.hasDefinitions(root) && root.canonicalFile !in loaded
+                }
+                .map { it.relativeTo(projectRoot).invariantSeparatorsPath }
+        check(missing.isEmpty()) {
+            "No PluginPack class loads the definitions of ${missing.joinToString()}, so they would be " +
+                "missing from the cache. Add a class that directly extends PluginPack to the pack module."
+        }
     }
 
     // Cached: PackIfType consumes the DSL's inherit/edit/from registrations at construction time, so a
@@ -49,12 +75,30 @@ class PluginPacks(val projectRoot: File, val all: List<PluginPack>) {
     }
 
     fun buildPackTasks(baseTables: List<DBTable>, cs2Overrides: Cs2Overrides = Cs2Overrides()): List<CacheTask> {
+        // These sit in the same toml trees PackConfig scans, and another task packs them.
+        PackConfig.registerExternallyHandledBlocks(
+            "area",
+            "spawn",
+            "bas",
+            "hunt",
+            "mesanim",
+            "projectile",
+            "stat",
+            "varcon",
+            "varconbit",
+            "varn",
+            "varnbit",
+            "varobj",
+            "walktrigger",
+            "npc_tip",
+            "slayer_superior",
+            "slayer_target_monster",
+        )
         val tasks = mutableListOf(
             PackModels(File("../.data/raw-cache/models")),
-            PackConfig(File("../.data/raw-cache/")),
+            PackConfig(listOf(File("../.data/raw-cache/")) + configDirectories()),
         )
 
-        configDirectories().forEach { tasks += PackConfig(it) }
         active.mapNotNull { it.modelDirectory() }.forEach { tasks += PackModels(it) }
 
         val legacySprites = File("../.data/raw-cache/sprites")
@@ -70,8 +114,7 @@ class PluginPacks(val projectRoot: File, val all: List<PluginPack>) {
         tasks += UnpackDefaultCs2(DirectoryConstants.CS2_PATH.toFile())
         tasks += PackCs2(DirectoryConstants.CS2_PATH.toFile(), cs2Overrides)
 
-        val tables = baseTables + active.flatMap { it.dbTables() }
-        tasks += PackDBTables(tables)
+        tasks += PackDBTables(baseTables + dbTables(), dbTableDirectories())
 
         tasks += PackWorldMap()
         return tasks
@@ -121,6 +164,8 @@ class PluginPacks(val projectRoot: File, val all: List<PluginPack>) {
     }
 
     companion object {
+        private val PLUGIN_DIRS = listOf("content", "api")
+
         private val SCANNED_PACKAGES = arrayOf("dev.openrune.pack", "org.rsmod.content")
 
         private val SYMBOL_LINE = Regex("""^\s*(\S+)\s+(.+?)\s*$""")

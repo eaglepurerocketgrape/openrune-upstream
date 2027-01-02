@@ -2,6 +2,9 @@ package org.rsmod.content.travel.teleports
 
 import dev.openrune.rscm.RSCM
 import dev.openrune.rscm.RSCMType
+import jakarta.inject.Inject
+import org.rsmod.api.player.midiJingle
+import org.rsmod.api.player.music.MusicPlayer
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.script.onOpLoc1
 import org.rsmod.api.script.onOpLoc2
@@ -17,6 +20,7 @@ import org.rsmod.api.table.TeleportRouteRow
 import org.rsmod.content.travel.teleports.RouteTravel.ride
 import org.rsmod.content.travel.teleports.TravelRequirements.canReach
 import org.rsmod.content.travel.teleports.TravelRequirements.checkReach
+import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
@@ -25,7 +29,7 @@ import org.rsmod.plugin.scripts.ScriptContext
  * where it is used from and where it lands. The rows of the op that start near the player are the
  * choices; one choice sails straight away, several open a list.
  */
-class BoatRouteScript : PluginScript() {
+class BoatRouteScript @Inject constructor(private val music: MusicPlayer) : PluginScript() {
     override fun ScriptContext.startup() {
         val byTarget = TeleportRouteRow.all().groupBy { it.target() to it.op }
         for ((key, routes) in byTarget) {
@@ -36,6 +40,7 @@ class BoatRouteScript : PluginScript() {
                 onLocOp(target, op) { sail(routes) }
             }
         }
+        onOpLoc1("loc.brimhavenshipplank_off") { disembark(ARDOUGNE_DOCK) }
     }
 
     private suspend fun ProtectedAccess.sail(routes: List<TeleportRouteRow>) {
@@ -66,10 +71,46 @@ class BoatRouteScript : PluginScript() {
             if (!invDel(inv, "obj.coins", fare, ignoreVirtualStorage = true).success) {
                 return
             }
+            val payee = route.payee
+            // A named payee's message must reach the client before the tracking varp.
+            if (payee != null) {
+                // UNVERIFIED: payment wording at the discounted fare (wiki description)
+                mes("You pay $payee $fare coins.")
+            }
             vars["varp.tracking_coins_lost"] += fare
-            mes("You pay the boarding charge of $fare coins.")
+            if (payee == null) {
+                mes("You pay the boarding charge of $fare coins.")
+            }
         }
-        ride(route.destination(), DEPART_MESSAGE)
+        if (route.landsOnDeck) {
+            sailToDeck(route)
+        } else {
+            ride(route.destination(), DEPART_MESSAGE)
+        }
+    }
+
+    private suspend fun ProtectedAccess.sailToDeck(route: TeleportRouteRow) {
+        ifClose()
+        actionDelay = mapClock + VOYAGE_TICKS + DECK_TICKS
+        player.afterInventoryUpdates {
+            midiSong("midi.silence")
+            player.midiJingle(VOYAGE_JINGLE, lengthMillis = VOYAGE_JINGLE_MILLIS)
+            fadeOverlay(0, 255, 0, 0, FADE_CYCLES)
+             clearHealthHud()
+        }
+        delay(VOYAGE_TICKS)
+        mes("You board the ship and sail to ${route.name}.")
+        telejump(route.destination)
+        delay(DECK_TICKS)
+        fadeOverlay(0, 0, 0, 255, FADE_CYCLES)
+        clearHealthHud()
+        music.resume(player)
+        closeFadeOverlay(cycles = 2)
+    }
+
+    private suspend fun ProtectedAccess.disembark(dock: CoordGrid) {
+        arriveDelay()
+        telejump(dock)
     }
 
     private fun ProtectedAccess.hasKaramjaGloves(): Boolean =
@@ -129,5 +170,11 @@ class BoatRouteScript : PluginScript() {
         private const val MENU_TITLE = "Where would you like to go?"
         private const val CANCEL = "Cancel"
         private const val DEPART_MESSAGE = "You set off across the water."
+        private const val VOYAGE_JINGLE = "jingle.sailing_journey_short"
+        private const val VOYAGE_JINGLE_MILLIS = 4_500
+        private const val VOYAGE_TICKS = 3
+        private const val DECK_TICKS = 2
+        private const val FADE_CYCLES = 50
+        private val ARDOUGNE_DOCK = CoordGrid(2683, 3266, 0)
     }
 }

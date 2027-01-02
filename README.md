@@ -35,7 +35,7 @@ OpenRune Server adheres to OSRS protocols, giving you the freedom to connect any
 
 ## 📊 Content progress
 
-Skills **22/23** · Bosses **55/186** · Raids **1/4** · Minigames **5/46**
+Skills **23/23** · Bosses **57/186** · Raids **1/4** · Minigames **7/46**
 
 Full breakdown in **[PROGRESS.md](PROGRESS.md)**, including every content module and
 the bosses that already have drop tables and only need the encounter writing.
@@ -104,7 +104,9 @@ Note: RSprox for Private Servers only works currently on Windows and Linux, NOT 
 > And stay away from client's like Devious, as they have been caught adding Account Stealer into their client.
 ## 🤖 AI testing (MCP)
 
-The [OpenRune-Developer-Tools](https://github.com/OpenRune/OpenRune-Developer-Tools) client plugin runs a local MCP server (`http://127.0.0.1:7780/mcp`) so AI agents like Claude can test server content in a live client: walk NPC dialogue trees, screenshot and diff interfaces, read varbits/clientscript history, interact with NPCs/objects/items and wait on game conditions. A live dashboard at `http://127.0.0.1:7780/` shows every call the AI makes, with results and screenshots. Setup, example prompts and verification flows are documented in [AGENTS.md](AGENTS.md).
+Three local MCP servers cover evidence, the live world, and the game client. Enable the game server MCP with `./gradlew enableMcp` (or `mcp.enabled: true` in `game.yml`); it listens on `http://127.0.0.1:7770/mcp` with a dashboard at `http://127.0.0.1:7770/`. The task also offers the RSProx recordings zip and shows its size from rsprox.com. Stdio `osrs-mcp` serves the same evidence tools while the world is down. The [OpenRune-Developer-Tools](https://github.com/OpenRune/OpenRune-Developer-Tools) client plugin runs `http://127.0.0.1:7780/mcp` so an agent can walk dialogue, screenshot interfaces and click through a live client.
+
+What each server can do, how to connect, and typical flows are in [docs/mcp.md](docs/mcp.md). Client install steps and verification prompts stay in [AGENTS.md](AGENTS.md).
 
 ## 📦 Release builds
 

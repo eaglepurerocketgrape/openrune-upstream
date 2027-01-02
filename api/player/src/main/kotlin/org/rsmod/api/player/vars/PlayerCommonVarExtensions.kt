@@ -19,6 +19,7 @@ internal var Player.prayerDrainCounter by intVarBit("varbit.prayer_drain_counter
 private var Player.varSpeed: MoveSpeed by typeIntVarp("varp.option_run", ::getSpeed, ::getSpeedId)
 
 public var Player.walkOnly: Boolean by boolVarBit("varbit.walk_only")
+public var Player.runLocked: Boolean by boolVarBit("varbit.run_locked")
 
 public var Player.varMoveSpeed: MoveSpeed
     get() = varSpeed
@@ -45,10 +46,16 @@ public fun Player.resyncVar(varp: VarpServerType) {
     if (varp.transmit.never) {
         return
     }
-    VarpSync.writeVarp(client, varp, vars[varp])
+    VarpSync.writeVarp(this, varp, vars[varp])
 }
 
 public fun Player.resyncVar(varBit: VarBitType): Unit = resyncVar(varBit.baseVar)
+
+public fun Player.showVarBit(internal: String, value: Int) {
+    val varBit = ServerCacheManager.getVarbit(internal) ?: error("VarBit '$internal' not found")
+    shownVarBits[varBit] = value
+    resyncVar(varBit)
+}
 
 /**
  * Resets the client's varps and sends stored transmitted vars and unset login defaults in ascending
@@ -62,12 +69,12 @@ public fun Player.resyncAllVars() {
     client.write(VarpReset)
     for (varp in ServerCacheManager.getTransmitVarps()) {
         val value =
-            if (varp in vars) {
+            if (varp in vars || varp.id in shownVarBits) {
                 vars[varp]
             } else {
                 defaults[varp.id] ?: continue
             }
-        VarpSync.writeVarp(client, varp, value)
+        VarpSync.writeVarp(this, varp, value)
     }
     varpsSetBeforeFirstTick.clear()
 }

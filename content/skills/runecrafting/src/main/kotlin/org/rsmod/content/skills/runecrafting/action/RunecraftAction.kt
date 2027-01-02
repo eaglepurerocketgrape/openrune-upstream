@@ -40,9 +40,14 @@ object RunecraftAction {
             it.internalName == "obj.scar_extract_twisted"
         }
 
-    suspend fun ProtectedAccess.preCraft() {
+    private val RunecraftingRunesRow.experience: Double
+        get() = xp / 10.0
+
+    suspend fun ProtectedAccess.preCraft(instant: Boolean = false) {
         playCraftEffects(spotanimHeight = 100)
-        delay(RUNECRAFT_WAIT_CYCLE)
+        if (!instant) {
+            delay(RUNECRAFT_WAIT_CYCLE)
+        }
     }
 
     private fun ProtectedAccess.playCraftEffects(spotanimHeight: Int) {
@@ -60,13 +65,13 @@ object RunecraftAction {
             return
         }
 
-        preCraft()
+        preCraft(instant = inv.physicalCount(GUARDIAN_ESSENCE) > 0)
 
         val validEssence = rune.input.map { it.internalName }.toSet()
         val acceptsDaeyalt = PURE_ESSENCE in validEssence
         val daeyaltEssCount =
             if (acceptsDaeyalt) {
-                inv.count(DAEYALT_ESSENCE)
+                inv.physicalCount(DAEYALT_ESSENCE)
             } else {
                 0
             }
@@ -100,7 +105,7 @@ object RunecraftAction {
         finishEssenceCraft(
             rune,
             listOf(SkillingInput(DAEYALT_ESSENCE, daeyaltEssCount)),
-            daeyaltEssCount * rune.xp * xpMultiplier,
+            daeyaltEssCount * rune.experience * xpMultiplier,
             xpMods,
             ouraniaAltar,
             produced,
@@ -113,17 +118,17 @@ object RunecraftAction {
         validEssence: Set<String>,
         ouraniaAltar: Boolean,
     ) {
-        val runeEssCount = if (RUNE_ESSENCE in validEssence) inv.count(RUNE_ESSENCE) else 0
-        val pureEssCount = if (PURE_ESSENCE in validEssence) inv.count(PURE_ESSENCE) else 0
+        val runeEssCount = if (RUNE_ESSENCE in validEssence) inv.physicalCount(RUNE_ESSENCE) else 0
+        val pureEssCount = if (PURE_ESSENCE in validEssence) inv.physicalCount(PURE_ESSENCE) else 0
         val guardianEssCount =
             if (PURE_ESSENCE in validEssence) {
-                inv.count(GUARDIAN_ESSENCE)
+                inv.physicalCount(GUARDIAN_ESSENCE)
             } else {
                 0
             }
         val darkEssCount =
             if (DARK_ESSENCE in validEssence) {
-                inv.count(DARK_ESSENCE)
+                inv.physicalCount(DARK_ESSENCE)
             } else {
                 0
             }
@@ -147,7 +152,7 @@ object RunecraftAction {
         val baseGuardian = guardianEssCount * baseMultiplier
         val baseDark = darkEssCount * baseMultiplier
         val baseRune = runeEssCount * baseMultiplier
-        val totalXp = totalEssence * rune.xp
+        val totalXp = totalEssence * rune.experience
         val xpMultiplier = if (ouraniaAltar) OURANIA_XP_MULTIPLIER else 1.0
         val produced =
             applyBonus(basePure) +
@@ -251,7 +256,7 @@ object RunecraftAction {
                     validEssenceIds
                 else -> validEssenceIds
             }
-        val hasEssence = checkIds.any(inv::contains)
+        val hasEssence = checkIds.any { inv.physicalCount(it) > 0 }
         if (!hasEssence) {
             val essenceName = rune.input.first().name.lowercase()
             if (acceptsPureSubstitutes) {
@@ -268,7 +273,7 @@ object RunecraftAction {
     }
 
     suspend fun ProtectedAccess.craftOurania(xpMods: XpModifiers) {
-        val daeyaltCount = inv.count(DAEYALT_ESSENCE)
+        val daeyaltCount = inv.physicalCount(DAEYALT_ESSENCE)
         if (daeyaltCount > 0) {
             craftOuraniaDaeyalt(xpMods, daeyaltCount)
             return
@@ -299,7 +304,10 @@ object RunecraftAction {
         }
     }
 
-    /** One award per rolled rune type: a type's essence is taken only if its runes fit. */
+    /**
+     * One award per rolled rune type: a type's essence is taken only if its runes fit. This altar
+     * gives one rune per essence, whatever the player's level gives at the rune's own altar.
+     */
     private fun ProtectedAccess.craftOuraniaBatch(
         essenceCount: Int,
         xpMultiplier: Double,
@@ -311,9 +319,8 @@ object RunecraftAction {
 
         for ((output, rolled) in rolls.groupBy { it.output.internalName }) {
             val rune = rolled.first()
-            val multiplier = getBonusMultiplier(output, level).toInt()
-            val produced = rolled.sumOf { applyBonus(multiplier) }
-            val xp = rolled.size * rune.xp * xpMultiplier
+            val produced = rolled.sumOf { applyBonus(1) }
+            val xp = rolled.size * rune.experience * xpMultiplier
             val source = SkillingProductSource.Runecrafting(rune, ourania = true)
             val inputs = essenceInputs(rolled.size)
             if (!awardRunecraftProduct(output, produced, xp, xpMods, source, inputs)) {
@@ -346,7 +353,7 @@ object RunecraftAction {
         awardRunecraftProduct(
             rune.output.internalName,
             produced,
-            rune.xp * CORE_XP_MULTIPLIER.toDouble(),
+            rune.experience * CORE_XP_MULTIPLIER,
             xpMods,
             SkillingProductSource.Runecrafting(rune),
             listOf(SkillingInput(coreItem)),
@@ -365,7 +372,7 @@ object RunecraftAction {
             return
         }
 
-        val guardianCount = inv.count(GUARDIAN_ESSENCE)
+        val guardianCount = inv.physicalCount(GUARDIAN_ESSENCE)
         val soulCount = inv.count("obj.soulrune")
         val craftCount = minOf(guardianCount, soulCount)
         if (craftCount <= 0) {
@@ -389,7 +396,7 @@ object RunecraftAction {
         awardRunecraftProduct(
             aetherRune.output.internalName,
             totalRunes,
-            craftCount * aetherRune.xp.toDouble(),
+            craftCount * aetherRune.experience,
             xpMods,
             SkillingProductSource.Runecrafting(aetherRune),
             buildList {
@@ -432,7 +439,10 @@ object RunecraftAction {
             "obj.bodyrune" -> floor(level / 46.0) + 1
             "obj.cosmicrune" -> floor(level / 59.0) + 1
             "obj.chaosrune" -> floor(level / 74.0) + 1
+            "obj.astralrune" -> floor(level / 82.0) + 1
             "obj.naturerune" -> floor(level / 91.0) + 1
+            "obj.lawrune" -> floor(level / 95.0) + 1
+            "obj.deathrune" -> floor(level / 99.0) + 1
             else -> 1.0
         }
 
@@ -522,7 +532,7 @@ object RunecraftAction {
     }
 
     private fun ProtectedAccess.countPureLikeEssence(): Int =
-        inv.count(PURE_ESSENCE) + inv.count(GUARDIAN_ESSENCE)
+        inv.physicalCount(PURE_ESSENCE) + inv.physicalCount(GUARDIAN_ESSENCE)
 
     private fun ProtectedAccess.hasPureLikeEssence(): Boolean = countPureLikeEssence() > 0
 
@@ -530,7 +540,7 @@ object RunecraftAction {
         inv.physicalCount(DAEYALT_ESSENCE) > 0 || hasPureLikeEssence()
 
     private fun ProtectedAccess.pureLikeInputs(amount: Int): List<SkillingInput> {
-        val pure = minOf(amount, inv.count(PURE_ESSENCE))
+        val pure = minOf(amount, inv.physicalCount(PURE_ESSENCE))
         return listOf(
             SkillingInput(PURE_ESSENCE, pure),
             SkillingInput(GUARDIAN_ESSENCE, amount - pure),

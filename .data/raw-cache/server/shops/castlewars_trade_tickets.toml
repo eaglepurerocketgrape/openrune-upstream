@@ -1,0 +1,148 @@
+[[inventory]]
+isServerOnly = true
+id = "inv.castlewars_trade_tickets"
+name = "Castle Wars Ticket Exchange"
+
+scope = "Shared"
+stack = "Always"
+
+sellMultiplier = 1000
+buyMultiplier = 1000
+delta = 0
+
+size = 22
+
+protect = false
+runWeight = false
+restock = true
+allStock = false
+placeholders = false
+
+# unresolved: Decorative helm (gold)
+# unresolved: Decorative full helm (gold)
+# unresolved: Decorative armour (gold platebody)
+# unresolved: Decorative armour (gold platelegs)
+# unresolved: Decorative armour (gold plateskirt)
+# unresolved: Decorative boots (gold)
+# unresolved: Decorative shield (gold)
+# unresolved: Decorative sword (gold)
+# unresolved: Decorative armour (magic hat)
+# unresolved: Decorative armour (magic top)
+# unresolved: Decorative armour (magic legs)
+# unresolved: Decorative armour (ranged top)
+# unresolved: Decorative armour (ranged legs)
+# unresolved: Decorative armour (quiver)
+# unresolved: Saradomin halo
+# unresolved: Zamorak halo
+# unresolved: Guthix halo
+
+[[inventory.stock]]
+obj = "obj.castlewars_med_helm"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_full_helm"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_armour_body"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_armour_legs"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_armour_skirt"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_boots"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_shield"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_sword"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_med_helm_2"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_full_helm_2"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_armour_body_2"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_armour_legs_2"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_armour_skirt_2"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_boots_2"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_shield_2"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_sword_2"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_hood_zamorak_prize"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_cloak_zamorak_prize"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_hood_saradomin_prize"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_cloak_saradomin_prize"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_saradomin_banner"
+count = 0
+restockCycles = 100
+
+[[inventory.stock]]
+obj = "obj.castlewars_zamorak_banner"
+count = 0
+restockCycles = 100
+

@@ -1,0 +1,5 @@
+[[inventory]]
+isServerOnly = true
+id = "inv.gauntlet_holding"
+inherit = "inv.gauntlet_holding"
+scope = "Perm"

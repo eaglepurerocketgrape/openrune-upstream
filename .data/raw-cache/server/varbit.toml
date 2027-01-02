@@ -140,13 +140,6 @@ endBit = 9
 
 [[varbit]]
 isServerOnly = true
-id = "varbit.binding_necklace_charges"
-varp = "varp.generic_storage_65531"
-startBit = 10
-endBit = 14
-
-[[varbit]]
-isServerOnly = true
 id = "varbit.coal_bag_storage_count"
 varp = "varp.generic_storage_65531"
 startBit = 25

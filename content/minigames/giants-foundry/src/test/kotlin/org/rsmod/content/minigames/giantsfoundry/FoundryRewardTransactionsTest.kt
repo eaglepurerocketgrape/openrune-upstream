@@ -8,6 +8,7 @@ import java.lang.reflect.InvocationTargetException
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
+import kotlin.coroutines.startCoroutine
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeAll
@@ -21,6 +22,7 @@ import org.rsmod.api.inv.storage.PlayerItemStorage
 import org.rsmod.api.invtx.InvTransactionsScript
 import org.rsmod.api.player.dialogue.Dialogue
 import org.rsmod.api.player.dialogue.align.TextAlignment
+import org.rsmod.api.player.events.interact.LocEvents
 import org.rsmod.api.player.input.ResumePauseButtonInput
 import org.rsmod.api.player.ironman.PlayerGamemode
 import org.rsmod.api.player.protect.ProtectedAccess
@@ -35,6 +37,8 @@ import org.rsmod.game.entity.Player
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.InvVirtualStorageHolder
 import org.rsmod.game.inv.Inventory
+import org.rsmod.game.loc.BoundLocInfo
+import org.rsmod.game.loc.LocEntity
 import org.rsmod.game.queue.EngineQueueCache
 import org.rsmod.map.CoordGrid
 import org.rsmod.plugin.scripts.ScriptContext
@@ -43,6 +47,46 @@ import org.rsmod.plugin.scripts.ScriptContext
 @ResourceLock("ServerCacheManager")
 @OptIn(InternalApi::class)
 class FoundryRewardTransactionsTest {
+    @Test
+    fun `Fill preserves bars before the crate search and accepts them afterwards`() {
+        val bar = "obj.bronze_bar"
+        val early = Fixture()
+        early.player.apply {
+            inv[0] = InvObj(bar, 1)
+            sleepingGiants = SleepingGiants.MAKING_SWORD
+            sleepingGiantsTutorial = 0
+            commissionWord1 = 0
+            commissionWord2 = 0
+        }
+        early.fillCrucible()
+        assertTrue(early.player.ui.containsModal("interface.chat_right"))
+        early.coroutine.resumeWith(ResumePauseButtonInput("component.chat_right:continue", -1))
+        assertEquals(1, early.player.inv.count(bar))
+        assertEquals(0, early.player.foundryVar(metalVarbit("bronze")))
+        assertEquals(0, early.player.crucibleState)
+        assertEquals(0, early.player.sleepingGiantsTutorial)
+
+        val ready = Fixture()
+        ready.player.apply {
+            inv[0] = InvObj(bar, 1)
+            statMap.setCurrentLevel("stat.smithing", 15)
+            sleepingGiants = SleepingGiants.MAKING_SWORD
+            sleepingGiantsTutorial = SleepingGiants.TUTORIAL_CRATE_SEARCHED
+        }
+        ready.fillCrucible()
+        assertTrue(ready.player.ui.containsModal("interface.skillmulti"))
+        ready.coroutine.resumeWith(ResumePauseButtonInput("component.skillmulti:a", 1))
+        repeat(3) {
+            ready.player.currentMapClock++
+            ready.player.processedMapClock = ready.player.currentMapClock
+            ready.coroutine.advance()
+        }
+        assertEquals(0, ready.player.inv.count(bar))
+        assertEquals(1, ready.player.foundryVar(metalVarbit("bronze")))
+        assertEquals(1, ready.player.crucibleState)
+        assertEquals(SleepingGiants.TUTORIAL_METAL_ADDED, ready.player.sleepingGiantsTutorial)
+    }
+
     @Test
     fun `full ultimate inventory leaves hand-in retryable without offering another commission`() {
         val f = Fixture(ultimate = true)
@@ -251,6 +295,20 @@ class FoundryRewardTransactionsTest {
             ProtectedAccessContextFactory.empty().copy(
                 getEventBus = { events }, getAlignment = { TextAlignment() },
             ))
+
+        fun fillCrucible() {
+            player.activeCoroutine = coroutine
+            with(CrucibleScript(TextAlignment())) {
+                ScriptContext(events, CheatCommandMap(), EngineQueueCache()).startup()
+            }
+            val type = checkNotNull(ServerCacheManager.getObject("loc.giants_foundry_crucible_empty"))
+            val loc = BoundLocInfo(player.coords, LocEntity(type.id, 10, 0), 0, 1, 1, 0)
+            val action: suspend () -> Unit = { events.publish(access, LocEvents.Op1(loc, loc, type)) }
+            action.startCoroutine(object : Continuation<Unit> {
+                override val context = EmptyCoroutineContext
+                override fun resumeWith(result: Result<Unit>) = result.getOrThrow()
+            })
+        }
 
         fun handIn() {
             offeredCommission = false

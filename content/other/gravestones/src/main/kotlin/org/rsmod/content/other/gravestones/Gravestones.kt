@@ -208,24 +208,34 @@ constructor(
         }
         close(player)
         player.mes(EXPIRED_MESSAGE)
+        // TODO: Transfer expired stacks in the live Office order instead of grave value order.
         val items = player.grave.filterNotNull { true }
         player.grave.fillNulls()
         sendToOffice(player, items)
         remove(player)
     }
 
-    /**
-     * Death's Office holds 120 slots; "items from an expired gravestone [are] deleted when the
-     * limit is reached".
-     */
     private fun sendToOffice(player: Player, items: List<InvObj>) {
         val office = player.deathOffice
         val slot =
             if (player.ui.containsModal("interface.death_office")) player.officeSelectedSlot else -1
         val selected = office[slot]
-        // UNVERIFIED: that the office sorts by value like the grave, and which items go first
-        // when it's full (the least valuable are deleted here).
-        storeInGrave(office, items, ::value)
+        for (obj in items) {
+            val matching = office.objs.indexOfFirst { it != null && it.id == obj.id && it.vars == obj.vars }
+            if (matching == -1) {
+                val free = office.objs.indexOf(null)
+                // UNVERIFIED: Which incoming stacks are lost when only some fit (guess).
+                if (free != -1) {
+                    office[free] = obj
+                }
+                continue
+            }
+            val stack = office.getValue(matching)
+            val added = minOf(obj.count, Int.MAX_VALUE - stack.count)
+            if (added > 0) {
+                office[matching] = stack.copy(count = stack.count + added)
+            }
+        }
         if (selected != null && office[slot] != selected) {
             // UNVERIFIED: immediate selection reset on expiry, including during Take X (wiki description).
             player.officeSelectedFee = 0

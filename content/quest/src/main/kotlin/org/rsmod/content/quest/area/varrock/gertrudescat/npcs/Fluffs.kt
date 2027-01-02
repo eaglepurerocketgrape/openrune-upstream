@@ -3,11 +3,13 @@ package org.rsmod.content.quest.area.varrock.gertrudescat.npcs
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
 import dev.openrune.types.ItemServerType
+import dev.openrune.types.NpcMode
 import jakarta.inject.Inject
 import org.rsmod.api.bottomless.milk.MilkSources
 import org.rsmod.api.player.protect.ProtectedAccess
 import org.rsmod.api.random.GameRandom
 import org.rsmod.api.repo.npc.NpcRepository
+import org.rsmod.api.repo.player.PlayerRepository
 import org.rsmod.api.script.onOpNpc1
 import org.rsmod.api.script.onOpNpc3
 import org.rsmod.api.script.onOpNpc4
@@ -26,15 +28,19 @@ import org.rsmod.content.quest.area.varrock.gertrudescat.fluffsKittenCrate
 import org.rsmod.content.quest.area.varrock.gertrudescat.metFluffs
 import org.rsmod.game.entity.Npc
 import org.rsmod.map.CoordGrid
+import org.rsmod.map.zone.ZoneKey
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
+import org.rsmod.routefinder.collision.CollisionFlagMap
 
 class Fluffs
 @Inject
 constructor(
     private val gertrudesCat: GertrudesCatQuest,
     private val npcRepo: NpcRepository,
+    private val playerRepo: PlayerRepository,
     private val random: GameRandom,
+    private val collision: CollisionFlagMap,
 ) : PluginScript() {
 
     private val milkId = BUCKET_OF_MILK.asRSCM(RSCMType.OBJ)
@@ -163,37 +169,51 @@ constructor(
         }
         gertrudesCat.quest.setQuestStage(this, STAGE_KITTEN_RETURNED)
         anim("seq.human_pickupfloor")
-        val kitten = Npc(KITTEN, kittenTile(npc))
+        // Stepping off the player's tile clears its npc block, which lets Fluffs walk across it.
+        val kittenStart = player.coords
+        val kitten = Npc(KITTEN, kittenStart)
         npcRepo.add(kitten, KITTEN_VISIBLE_TICKS)
-        kitten.facePlayer(player)
-        npc.say("Purr...")
-        kitten.say("Purr...")
-        soundSynth(PURR_SOUND)
+        kitten.mode = NpcMode.None
+        npc.mode = NpcMode.None
+        npc.resetFaceEntity()
         try {
-            delay(3)
+            delay(2)
+            npc.say("Purr...")
+            delay(1)
+            kitten.say("Purr...")
+            delay(2)
             npc.walk(HOME_TILE)
-            kitten.walk(HOME_TILE.translate(-1, 0))
-            delay(4)
-            mes("Fluffs has run off home with her kitten.")
+            kitten.walk(HOME_TILE)
+            delay(6)
         } finally {
+            val vacated = listOf(kittenStart, kitten.coords, npc.coords, npc.spawnCoords)
             if (kitten.isSlotAssigned) {
                 npcRepo.del(kitten, Int.MAX_VALUE)
             }
             if (npc.isSlotAssigned) {
+                npc.defaultMode()
+                npc.telejump(collision, npc.spawnCoords)
                 npcRepo.hide(npc, FLUFFS_AWAY_TICKS)
             }
+            vacated.forEach(::restoreBlockWalk)
         }
+        mesbox("Fluffs has run off home with her offspring.")
     }
 
-    private fun ProtectedAccess.kittenTile(npc: Npc): CoordGrid {
-        val candidates =
-            listOf(
-                npc.coords.translate(1, 0),
-                npc.coords.translate(-1, 0),
-                npc.coords.translate(0, 1),
-                npc.coords.translate(0, -1),
-            )
-        return candidates.firstOrNull { it != player.coords && !mapBlocked(it) } ?: npc.coords
+    // The collision flags are not counted, so a cat leaving a tile also unblocks whoever stays.
+    private fun restoreBlockWalk(tile: CoordGrid) {
+        // Zone lists lag one tick behind movement, so the neighbours are searched too.
+        val zone = ZoneKey.from(tile)
+        for (player in playerRepo.findAll(zone, 1)) {
+            if (player.coords == tile && player.isVisible) {
+                player.addBlockWalkCollision(collision, tile)
+            }
+        }
+        for (npc in npcRepo.findAll(zone, 1)) {
+            if (npc.coords == tile && npc.isVisible) {
+                npc.addBlockWalkCollision(collision, tile)
+            }
+        }
     }
 
     private companion object {
@@ -205,9 +225,9 @@ constructor(
         const val HISS_SOUND = "synth.cat_hiss"
         const val PURR_SOUND = "synth.purr"
 
-        val HOME_TILE = CoordGrid(3309, 3510, 1)
+        val HOME_TILE = CoordGrid(3311, 3509, 1)
 
         const val KITTEN_VISIBLE_TICKS = 20
-        const val FLUFFS_AWAY_TICKS = 100
+        const val FLUFFS_AWAY_TICKS = 10
     }
 }

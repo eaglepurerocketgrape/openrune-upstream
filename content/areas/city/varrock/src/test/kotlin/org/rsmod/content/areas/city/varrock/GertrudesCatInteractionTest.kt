@@ -29,10 +29,12 @@ import org.rsmod.api.random.DefaultGameRandom
 import org.rsmod.api.registry.controller.ControllerRegistry
 import org.rsmod.api.registry.loc.LocRegistryNormal
 import org.rsmod.api.registry.npc.NpcRegistry
+import org.rsmod.api.registry.player.PlayerRegistry
 import org.rsmod.api.registry.region.RegionRegistry
 import org.rsmod.api.registry.zone.ZonePlayerActivityBitSet
 import org.rsmod.api.registry.zone.ZoneUpdateMap
 import org.rsmod.api.repo.npc.NpcRepository
+import org.rsmod.api.repo.player.PlayerRepository
 import org.rsmod.api.repo.world.WorldRepository
 import org.rsmod.content.areas.city.varrock.npcs.Gertrude
 import org.rsmod.content.other.pets.PetFollowers
@@ -55,6 +57,7 @@ import org.rsmod.game.entity.ControllerList
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.NpcList
 import org.rsmod.game.entity.Player
+import org.rsmod.game.entity.PlayerList
 import org.rsmod.game.inv.InvObj
 import org.rsmod.game.inv.InvVirtualStorageHolder
 import org.rsmod.game.inv.Inventory
@@ -64,8 +67,10 @@ import org.rsmod.game.region.RegionListLarge
 import org.rsmod.game.region.RegionListSmall
 import org.rsmod.game.region.RegionListWorldEntity
 import org.rsmod.map.CoordGrid
+import org.rsmod.map.zone.ZoneKey
 import org.rsmod.plugin.scripts.ScriptContext
 import org.rsmod.routefinder.collision.CollisionFlagMap
+import org.rsmod.routefinder.flag.CollisionFlag
 
 @Execution(ExecutionMode.SAME_THREAD)
 @ResourceLock("ServerCacheManager")
@@ -173,6 +178,17 @@ class GertrudesCatInteractionTest {
         f.useOnFluffs(FluffsKitten)
         assertEquals(3, f.stage())
         assertEquals(1, f.player.inv.count(FluffsKitten))
+    }
+
+    @Test fun `the hand-in leaves players on their tiles blocked`() {
+        val f = Fixture(4)
+        f.give(FluffsKitten)
+        val tiles = listOf(f.player.coords, f.fluffsSpawn)
+        tiles.forEach(f::standAt)
+        f.useOnFluffs(FluffsKitten)
+        for (tile in tiles) {
+            assertTrue(f.blocksNpcs(tile), "$tile")
+        }
     }
 
     @Test fun `doogle leaves season a raw sardine`() {
@@ -387,6 +403,10 @@ class GertrudesCatInteractionTest {
                     Inventory("inv.worn", 14)
             }
 
+        private val playerRegistry =
+            PlayerRegistry(PlayerList(), collision, ZonePlayerActivityBitSet(), events)
+        private val players = PlayerRepository(playerRegistry)
+
         val quest = GertrudesCatQuest()
         private val fluffs = Npc("npc.gertrudescat", CoordGrid(3306, 3512, 1))
 
@@ -414,13 +434,27 @@ class GertrudesCatInteractionTest {
             val care = CatCare(PetFollowers(npcRepo, npcs, clock, collision))
             with(quest) { scripts.startup() }
             with(GertrudesKids(quest)) { scripts.startup() }
-            with(Fluffs(quest, npcRepo, random)) { scripts.startup() }
+            with(Fluffs(quest, npcRepo, players, random, collision)) { scripts.startup() }
             with(LumberYardCrates(quest, random, worldRepo)) { scripts.startup() }
             with(DoogleSardines()) { scripts.startup() }
             with(Gertrude(care, quest)) { scripts.startup() }
+            collision.allocateIfAbsent(fluffs.x, fluffs.z, fluffs.level)
             npcRepo.add(fluffs, Int.MAX_VALUE)
             VarPlayerIntMapSetter.set(player, "varbit.gertrudes_cat_progress", stage)
         }
+
+        val fluffsSpawn
+            get() = fluffs.spawnCoords
+
+        @OptIn(InternalApi::class)
+        fun standAt(tile: CoordGrid) {
+            val occupant = if (tile == player.coords) player else Player().apply { coords = tile }
+            playerRegistry.change(occupant, ZoneKey.NULL, ZoneKey.from(tile))
+            occupant.addBlockWalkCollision(collision, tile)
+        }
+
+        fun blocksNpcs(tile: CoordGrid) =
+            collision[tile.x, tile.z, tile.level] and CollisionFlag.BLOCK_NPCS != 0
 
         fun stage() = quest.quest.getQuestStage(player)
 

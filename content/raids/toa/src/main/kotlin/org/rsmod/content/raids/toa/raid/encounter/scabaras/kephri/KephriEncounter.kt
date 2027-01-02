@@ -6,6 +6,7 @@ import org.rsmod.api.bosses.runtime.encounter
 import org.rsmod.api.bosses.runtime.runAbility
 import org.rsmod.api.bosses.runtime.suppressAttacks
 import org.rsmod.api.instances.InstanceSession
+import org.rsmod.api.npc.hit.NpcHitpointsFloorHook
 import org.rsmod.api.npc.stat.statHeal
 import org.rsmod.api.npc.vars.boolVarn
 import org.rsmod.api.player.midiSong
@@ -22,7 +23,7 @@ import org.rsmod.content.raids.toa.raid.encounter.npcType
 import org.rsmod.content.raids.toa.raid.encounter.spotanim
 import org.rsmod.game.entity.Npc
 import org.rsmod.game.entity.Player
-import org.rsmod.game.hit.HitBuilder
+import org.rsmod.game.hit.Hit
 import org.rsmod.game.hit.Hitmark
 import org.rsmod.game.loc.LocAngle
 import org.rsmod.game.loc.LocShape
@@ -39,9 +40,10 @@ class KephriEncounter(
     internal var kephri: Npc? = null
         private set
 
-    private var breakPending = false
     internal val swarms = KephriSwarms(this)
     private var wokeCycle = NEVER
+    private var auraGeneration = 0
+    private var autosUntilSpecial = FIRST_SPECIAL_AUTOS
     internal val dung = KephriDung(this)
     internal val eggs = KephriEggs(this)
     internal val agile = KephriAgile(this)
@@ -55,6 +57,20 @@ class KephriEncounter(
 
     private val isFinal: Boolean
         get() = phaseName == KephriPhases.FINAL
+
+    internal val shieldShare: Double
+        get() = kephri?.let { it.hitpoints.toDouble() / it.baseHitpointsLvl } ?: 0.0
+
+    internal val specialDue: Boolean
+        get() = autosUntilSpecial <= 0
+
+    internal fun autoUsed() {
+        autosUntilSpecial--
+    }
+
+    internal fun specialUsed() {
+        autosUntilSpecial = if (isFinal) FINAL_SPECIAL_AUTOS else SPECIAL_AUTOS
+    }
 
     internal fun bombWindow(): Boolean {
         if (stage != ToaStage.STARTED || isFinal) return false
@@ -158,29 +174,17 @@ class KephriEncounter(
         for (tile in tiles) deps.worldRepo.spotanimMap(spotanim(spot), tile)
     }
 
-    internal fun modifyKephriHit(boss: Npc, hit: HitBuilder) {
-        if (boss !== kephri || isStunned || isFinal) return
-        if (breakPending) {
-            hit.damage = 0
-        } else if (hit.damage >= boss.hitpoints) {
-            hit.damage = (boss.hitpoints - 1).coerceAtLeast(0)
-            breakPending = true
-        }
-    }
-
     internal fun kephriHit(boss: Npc) {
         if (stage != ToaStage.STARTED || boss !== kephri) return
         if (!isStunned) {
             deps.worldRepo.soundArea(boss.kephriCentre, KephriSynths.DEFEND, radius = DEFEND_SOUND_RADIUS)
         }
         hpBar?.update()
-        if (!breakPending) return
-        breakPending = false
-        breakShield(boss)
     }
 
     internal fun kephriDeath(boss: Npc) {
-        if (boss === kephri) complete()
+        if (boss !== kephri) return
+        if (isFinal) complete() else breakShield(boss)
     }
 
     private fun breakShield(boss: Npc) {
@@ -198,10 +202,9 @@ class KephriEncounter(
         deps.bossDeps.encounter(boss).invulnerable = true
         hpBar?.update()
         dung.cancel()
-        val ticks = STUN_TICKS.getValue(phase)
-        swarms.begin(stun, ticks)
-        guardians.spawnFor(stun)
-        schedule(ticks) { wake(boss) }
+        startAura(boss, KephriSpots.SHIELD_WEAK)
+        val spawned = guardians.spawnFor(stun)
+        swarms.begin(stun, spawned) { wake(boss) }
     }
 
     private fun wake(boss: Npc) {
@@ -212,17 +215,33 @@ class KephriEncounter(
         boss.spotanim(KephriSpots.SHIELD_REFORM)
         deps.bossDeps.encounter(boss).invulnerable = false
         wokeCycle = deps.mapClock.cycle
+        autosUntilSpecial = SPECIAL_AUTOS
+        startAura(boss, KephriSpots.SHIELD_ALIVE)
         deps.bossDeps.suppressAttacks(boss, WAKE_ATTACK_DELAY)
+    }
+
+    private fun startAura(boss: Npc, spot: String) {
+        val generation = ++auraGeneration
+        fun pulse() {
+            schedule(AURA_TICKS) {
+                if (generation != auraGeneration || !boss.isSlotAssigned) return@schedule
+                boss.spotanim(spot)
+                pulse()
+            }
+        }
+        pulse()
     }
 
     private fun enterFinal(boss: Npc) {
         transitionTo(boss, KephriPhases.FINAL)
+        auraGeneration++
+        autosUntilSpecial = SPECIAL_AUTOS
         boss.spotanim(KephriSpots.SHIELD_DEATH)
         combatantOf(boss)?.scale(teamSize, npcType(KephriNpcs.ENRAGE).hitpoints)
         boss.statHeal(DEFENCE, 0, FULL_RESTORE)
         for (player in players) player.midiSong(KephriMidis.FIGHT)
         targets().firstOrNull()?.let { deps.bossDeps.runAbility(boss, it, KephriAbilities.FINAL_DUNG) }
-        deps.bossDeps.suppressAttacks(boss, ATTACK_RATE)
+        deps.bossDeps.suppressAttacks(boss, FINAL_ATTACK_DELAY)
         hpBar?.update()
         hpBar?.recolour()
     }
@@ -234,11 +253,12 @@ class KephriEncounter(
         boss.apRequiresLineOfSight = false
         kephri = boss
         resetState()
+        startAura(boss, KephriSpots.SHIELD_ALIVE)
     }
 
     private fun resetState() {
         wokeCycle = NEVER
-        breakPending = false
+        autosUntilSpecial = FIRST_SPECIAL_AUTOS
         swarms.clear()
         dung.clear()
         eggs.clear()
@@ -252,9 +272,7 @@ class KephriEncounter(
         if (stage != ToaStage.STARTED || boss == null) return NOT_STARTED
         if (isStunned) return "Kephri is already stunned."
         if (isFinal) return "Kephri is already in the final phase."
-        boss.hitpoints = 1
-        breakPending = true
-        kephriHit(boss)
+        breakShield(boss)
         return null
     }
 
@@ -302,7 +320,13 @@ class KephriEncounter(
         const val HEAL_HITMARK = "hitmark.alt_charge_tint"
 
         const val WAKE_ATTACK_DELAY = 7
-        val STUN_TICKS = mapOf(KephriPhases.STUN_1 to 54, KephriPhases.STUN_2 to 51)
+        const val FINAL_ATTACK_DELAY = 8
+
+        const val AURA_TICKS = 3
+        const val FIRST_SPECIAL_AUTOS = 3
+        const val SPECIAL_AUTOS = 5
+        const val FINAL_SPECIAL_AUTOS = 2
+
         const val DEFENCE = "stat.defence"
         const val FULL_RESTORE = 100
         const val NOT_STARTED = "The fight isn't running."
@@ -310,3 +334,8 @@ class KephriEncounter(
 }
 
 private var Npc.eggsNext by boolVarn(KephriVarns.EGGS_NEXT)
+
+internal class KephriHitpointsFloor : NpcHitpointsFloorHook {
+    override fun floor(npc: Npc, hit: Hit): Int =
+        if (npc.visType.internalName == KephriNpcs.WEAK) npc.hitpoints else 0
+}

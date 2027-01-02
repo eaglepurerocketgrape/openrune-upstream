@@ -70,7 +70,7 @@ public class LocUInteractions @Inject private constructor(private val eventBus: 
         objType: ItemServerType,
         invSlot: Int,
     ): OpEvent? {
-        val multiLoc = multiLoc(target, locType, player.vars)
+        val multiLoc = multiLoc(target, locType, player.shownVars)
         if (multiLoc != null) {
             val multiLocType = ServerCacheManager.getObject(multiLoc.id)!!
             val multiLocTrigger = opTrigger(multiLoc, base, multiLocType, objType, invSlot)
@@ -158,7 +158,7 @@ public class LocUInteractions @Inject private constructor(private val eventBus: 
         objType: ItemServerType,
         invSlot: Int,
     ): ApEvent? {
-        val multiLoc = multiLoc(target, locType, player.vars)
+        val multiLoc = multiLoc(target, locType, player.shownVars)
         if (multiLoc != null) {
             val multiLocType = ServerCacheManager.getObject(multiLoc.id)!!
             val multiLocTrigger = apTrigger(multiLoc, base, multiLocType, objType, invSlot)
@@ -232,7 +232,7 @@ public class LocUInteractions @Inject private constructor(private val eventBus: 
     }
 
     private fun ObjectServerType.multiVarValue(vars: VarPlayerIntMap): Int? {
-        if (multiVarp > 0) {
+        if (multiVarp >= 0) {
             val varp = ServerCacheManager.getVarp(multiVarp) ?: return null
             return vars[varp]
         } else if (multiVarBit > 0) {

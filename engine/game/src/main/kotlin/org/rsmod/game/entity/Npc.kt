@@ -100,6 +100,10 @@ public class Npc(
     public var spawnCoords: CoordGrid = coords
     public var defaultMoveSpeed: MoveSpeed = MoveSpeed.Walk
     public var respawnDir: Direction = type.respawnDir
+
+    /** Where the npc looked at the end of the last cycle. */
+    public var facingDirection: Direction = respawnDir
+
     public var respawns: Boolean = false
 
     public var mode: NpcMode? = type.defaultMode
@@ -171,6 +175,7 @@ public class Npc(
     public var huntPlayer: PlayerUid = PlayerUid.NULL
 
     public var spawnOwner: PlayerUid = PlayerUid.NULL
+    public var visibleToOwnerOnly: Boolean = false
 
     /**
      * Map cycle when [spawnOwner] was last within vicinity of this npc. Used for owner-presence
@@ -182,6 +187,10 @@ public class Npc(
         private set
 
     public var huntMode: Int? = type.huntMode
+        private set
+
+    /** Set from the moment a hunt finds a target until the npc loses it. */
+    public var isHuntPaused: Boolean = false
         private set
 
     /**
@@ -355,6 +364,11 @@ public class Npc(
     public fun setHunt(range: Int) {
         require(range >= 0) { "`range` must be positive. (range=$range)" }
         huntRange = range
+        isHuntPaused = false
+    }
+
+    public fun pauseHunt() {
+        isHuntPaused = true
     }
 
     public fun setHuntMode(mode: HuntModeType) {
@@ -370,6 +384,7 @@ public class Npc(
         huntPlayer = PlayerUid.NULL
         huntRange = type.huntRange
         huntMode = type.huntMode
+        isHuntPaused = false
     }
 
     @InternalApi
@@ -387,6 +402,7 @@ public class Npc(
             infoProtocol.resetTransmog(originalType = id)
         }
         transmog = null
+        avatar.size = type.size
         cachedHitmark = null
         mode = defaultMode
         assignUid()
@@ -581,6 +597,15 @@ public class Npc(
         infoProtocol.resetTransmog(originalType = id)
     }
 
+    public fun resize(collision: CollisionFlagMap, size: Int) {
+        if (size == avatar.size) {
+            return
+        }
+        removeBlockWalkCollision(collision, coords)
+        avatar.size = size
+        addBlockWalkCollision(collision, coords)
+    }
+
     public fun setBodyModel(model: Int) {
         infoProtocol.setBodyModel(model)
     }
@@ -646,12 +671,14 @@ public class Npc(
     public fun resetMode() {
         clearInteraction()
         resetFaceEntity()
+        isHuntPaused = false
         mode = null
     }
 
     public fun defaultMode() {
         clearInteraction()
         resetFaceEntity()
+        isHuntPaused = false
 
         mode = defaultMode
     }

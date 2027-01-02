@@ -16,6 +16,7 @@ dependencies {
     implementation(projects.api.combat.combatWeapon)
     implementation(projects.api.config)
     implementation(projects.api.death)
+    implementation(projects.api.generated)
     implementation(projects.api.mechanics.toxins)
     implementation(projects.api.npc)
     implementation(projects.api.player)
@@ -38,4 +39,10 @@ dependencies {
     testImplementation(projects.engine.annotations)
     testImplementation(projects.engine.coroutine)
     testImplementation(projects.engine.routefinder)
+    testImplementation(projects.api.invStorage)
+    testImplementation(projects.api.invtx)
+    testImplementation(projects.api.spellsRunes)
+    testImplementation(projects.api.testing.testCapture)
+    testImplementation(projects.content.areas.wilderness)
+    testImplementation(projects.content.skills.magic.spellAttacks)
 }

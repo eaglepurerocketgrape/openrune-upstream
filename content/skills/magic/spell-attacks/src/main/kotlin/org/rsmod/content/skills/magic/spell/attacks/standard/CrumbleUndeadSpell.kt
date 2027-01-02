@@ -27,12 +27,16 @@ class CrumbleUndeadSpell : SpellAttackMap {
             cast(target, attack)
         }
 
-        override suspend fun ProtectedAccess.attack(target: Player, attack: CombatAttack.Spell) {
+        override suspend fun ProtectedAccess.attack(
+            target: Player,
+            attack: CombatAttack.Spell,
+            onCastAccepted: () -> Unit,
+        ) {
             refuse()
         }
 
         private fun ProtectedAccess.refuse() {
-            mes("This spell only affects the undead.")
+            mes("This spell only affects skeletons, zombies, ghosts and shades.")
             manager.stopCombat(this)
         }
 

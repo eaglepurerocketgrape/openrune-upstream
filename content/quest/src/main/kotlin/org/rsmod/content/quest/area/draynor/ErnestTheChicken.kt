@@ -39,7 +39,7 @@ constructor(
         "varp.haunted",
         rewards {
             item(LAMP, label = "An Antique Lamp")
-            item("obj.coins", COIN_REWARD, label = "$COIN_REWARD Coins")
+            item("obj.coins", COIN_REWARD, label = "$COIN_REWARD Coins", grantFirst = true)
         },
         ItemRewardDisplay("obj.feather", zoom = 400),
     ) {
@@ -92,16 +92,17 @@ constructor(
         }
 
     override fun completedLog(player: ProtectedAccess): String =
-        completionJournal(player) {
-            line(
-                "Veronica's fiance Ernest had been turned into a chicken by Professor Oddenstein, " +
-                    "who lives in Draynor Manor."
-            )
-            line(
-                "I recovered the rubber tube, pressure gauge and oil can that the house gremlins had " +
-                    "stolen, and Oddenstein turned Ernest back into a man."
-            )
-        }
+        finishedJournal(
+            """
+            I have spoken to Veronica
+
+            I have collected all the parts for the machine
+
+            Dr Oddenstein thanked me for helping fix his machine
+            We turned Ernest back to normal and he rewarded me
+            """,
+            spaced = false,
+        )
 
     private val progress = ErnestProgress(quest)
 
@@ -333,7 +334,7 @@ constructor(
                 "Thank you, sir. It was dreadfully irritating being a chicken. How can I ever " +
                     "thank you?",
             )
-            chatPlayer(happy, "Well a cash reward is always nice...")
+            chatPlayer(shifty, "Well, a reward is always nice...")
             chatNpcSpecific("Ernest", "npc.ernest", happy, "Of course, of course.")
         }
         if (!quest.isQuestCompleted(player)) {

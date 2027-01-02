@@ -4,6 +4,7 @@ import com.google.inject.AbstractModule
 import com.google.inject.multibindings.Multibinder
 import dev.openrune.rscm.RSCM.asRSCM
 import dev.openrune.rscm.RSCMType
+import net.rsprot.protocol.game.incoming.misc.user.CloseModal
 import net.rsprot.protocol.game.incoming.resumed.ResumePauseButton
 import net.rsprot.protocol.util.CombinedId
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.parallel.ExecutionMode
 import org.rsmod.api.death.NpcDeathDropHook
 import org.rsmod.api.death.NpcDropReceiveHook
 import org.rsmod.api.droptable.toml.DropTableTomlResolver
+import org.rsmod.api.net.rsprot.handlers.CloseModalHandler
 import org.rsmod.api.net.rsprot.handlers.ResumePauseButtonHandler
 import org.rsmod.api.player.queueDeath
 import org.rsmod.api.registry.obj.ObjRegistry
@@ -65,10 +67,14 @@ class GrubbyChestTest {
             player.inv[0] = InvObj(KEY)
 
             openWarning(chest)
-            player.ifClose()
+            CloseModalHandler().handle(player, CloseModal)
             resume(OPTIONS, 2)
             advance()
+            assertFalse(player.ui.containsModal("interface.chatmenu"))
             assertEquals(1, player.inv.count(KEY))
+            assertEquals(0, player.vars[COUNT])
+            assertEquals(0, player.vars[WARNING])
+            assertTrue(ground.findAll(player.coords).none())
 
             openWarning(chest)
             player.inv[0] = null

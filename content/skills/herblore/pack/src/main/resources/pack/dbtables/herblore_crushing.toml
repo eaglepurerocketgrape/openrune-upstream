@@ -5,6 +5,16 @@ serializer = "production"
 [rules]
 defaultCategory = "Crushing"
 
+[columns]
+repeat_ticks = "INT"
+
+[[dbrow.herblore_crush_guam]]
+input = "obj.guam_leaf"
+statReq = ["stat.herblore", 1]
+xp = 0
+output = "obj.ground_guam"
+repeat_ticks = [2, 3]
+
 [[dbrow.herblore_crush_bird_nest]]
 input = "obj.bird_nest_empty"
 statReq = ["stat.herblore", 1]

@@ -11,6 +11,7 @@ dependencies {
     implementation(projects.api.registry)
     implementation(projects.content.skills.utils)
     testImplementation(projects.api.invStorage)
+    integrationImplementation(projects.api.invPlugin)
     integrationImplementation(projects.api.invtx)
     integrationImplementation(projects.api.invStorage)
     testImplementation(libs.rsprot.api)

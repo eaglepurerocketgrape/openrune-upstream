@@ -51,6 +51,7 @@ class CrushingEvents @Inject constructor(private val hooks: Set<@JvmSuppressWild
             return
         }
 
+        // UNVERIFIED: Guam inherits the shared crushing animation and lack of sound (existing crushing).
         anim("seq.human_herbing_grind")
 
         val bonus = hooks.firstNotNullOfOrNull { it.crushBonus(player, recipe) }
@@ -79,15 +80,24 @@ class CrushingEvents @Inject constructor(private val hooks: Set<@JvmSuppressWild
             }
         }
 
+        // UNVERIFIED: Guam inherits the shared crush message and chat type (existing crushing).
         val itemName = recipe.item.name.lowercase()
         mes("You crush the $itemName.")
 
         if (inv.contains(recipe.item.internalName)) {
-            weakQueue("queue.herblore_crush", player.skillCycles("stat.herblore", 3), CrushTask(recipe))
+            val repeatTicks = recipe.repeatTicks.getOrNull(if (task.first) 0 else 1)
+            if (repeatTicks == null) {
+                weakQueue("queue.herblore_crush", player.skillCycles("stat.herblore", 3), task)
+            } else {
+                // The weak queue counts down on the tick it is added.
+                val delay = player.skillCycles("stat.herblore", repeatTicks) + 1
+                val next = if (task.first) task.copy(first = false) else task
+                weakQueue("queue.herblore_crush", delay, next)
+            }
         } else {
             resetAnim()
         }
     }
 
-    private data class CrushTask(val recipe: HerbloreCrushingRow)
+    private data class CrushTask(val recipe: HerbloreCrushingRow, val first: Boolean = true)
 }

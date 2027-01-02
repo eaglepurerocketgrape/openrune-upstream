@@ -26,9 +26,6 @@ public val nechryarchDropTable: RSDropTable<Player, DropRollItem> = RSDropTable(
             // Drops Need Manual: Crystal shards are only dropped by those found within the Iorwerth Dungeon.
              true
         }
-        "obj.konar_key" count 1 killCondition {
-            player, npc, areaChecker -> player.shouldDropBrimstoneKey(npc, areaChecker)
-        }
     },
     mainTable = rsPlayerWeightedTable(total = 147) {
         name("Nechryarch Drops")

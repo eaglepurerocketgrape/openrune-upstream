@@ -227,6 +227,8 @@ class FarmingNatureAmuletTest {
             set("varp.farming_growth_applied_rate", 0)
             set("varp.farming_growth_real_minute", 0)
             set("varp.farming_growth_real_millis", 0)
+            set("varp.farming_growth_observed_minute", 0)
+            set("varp.farming_growth_observed_millis", 0)
             set("varp.farming_clock", from.toInt())
             service.refresh(player, to * FarmingClock.MINUTE_MILLIS)
             set("varp.farming_clock", Int.MAX_VALUE)

@@ -1,11 +1,19 @@
 package org.rsmod.content.skills.cooking
 
+import dev.openrune.rscm.RSCM.asRSCM
+import org.rsmod.api.invtx.InvCost
+import org.rsmod.api.invtx.InvGain
+import org.rsmod.api.invtx.invConsumeAndAdd
 import org.rsmod.api.player.protect.ProtectedAccess
+import org.rsmod.api.player.stat.cookingLvl
 import org.rsmod.api.script.onOpHeldU
+import org.rsmod.api.table.cooking.CookingFoodsRow
 import org.rsmod.plugin.scripts.PluginScript
 import org.rsmod.plugin.scripts.ScriptContext
 
 class PieAssemblyEvents : PluginScript() {
+
+    private val mudPie = CookingFoodsRow.getRow("dbrow.cooking_mud_pie")
 
     override fun ScriptContext.startup() {
         onOpHeldU("obj.pastry_dough", "obj.piedish") { makePieShell() }
@@ -20,7 +28,10 @@ class PieAssemblyEvents : PluginScript() {
         onOpHeldU("obj.pie_shell", "obj.dragonfruit") { fillSimplePie("obj.dragonfruit", "obj.uncooked_dragonfruit_pie") }
 
         // Mud pie
-        onOpHeldU("obj.pie_shell", "obj.bucket_compost") { fillSimplePie("obj.bucket_compost", "obj.uncooked_mud_pie") }
+        // TODO: Two-tick action time and repeating the step for more than one pie.
+        onOpHeldU("obj.pie_shell", "obj.bucket_compost") { fillMudPie("obj.pie_shell", "obj.bucket_compost", "obj.unfinished_mud_pie_1", "obj.bucket_empty") }
+        onOpHeldU("obj.unfinished_mud_pie_1", "obj.bucket_water") { fillMudPie("obj.unfinished_mud_pie_1", "obj.bucket_water", "obj.unfinished_mud_pie_2", "obj.bucket_empty") }
+        onOpHeldU("obj.unfinished_mud_pie_2", "obj.clay") { fillMudPie("obj.unfinished_mud_pie_2", "obj.clay", "obj.uncooked_mud_pie") }
 
         // Garden pie
         onOpHeldU("obj.pie_shell", "obj.tomato") { fillSimplePie("obj.tomato", "obj.unfinished_garden_pie_1") }
@@ -59,6 +70,24 @@ class PieAssemblyEvents : PluginScript() {
         invDel(inv, "obj.pie_shell", 1)
         invDel(inv, filling, 1)
         invAdd(inv, result, 1)
+        mes("You add the filling to the pie.")
+    }
+
+    private fun ProtectedAccess.fillMudPie(base: String, filling: String, result: String, emptied: String? = null) {
+        if (player.cookingLvl < mudPie.level) {
+            // UNVERIFIED: Message text (guess).
+            mes("You need a Cooking level of ${mudPie.level} to make a mud pie.")
+            return
+        }
+        val exchange = player.invConsumeAndAdd(
+            inv = inv,
+            consume = listOf(InvCost(base.asRSCM(), 1), InvCost(filling.asRSCM(), 1)),
+            obj = result.asRSCM(),
+            count = 1,
+            byproducts = listOfNotNull(emptied?.let { InvGain(it.asRSCM(), 1) }),
+        )
+        if (exchange.failure) return
+        // UNVERIFIED: Message text (guess).
         mes("You add the filling to the pie.")
     }
 

@@ -21,6 +21,10 @@ internal object LeviathanOrbs {
     private const val ENRAGED_DELAY = 30
     private const val ENRAGED_TRAVEL = 120
     private const val ENRAGED_PENETRATION = 25
+    private const val AWAKENED_ENRAGED_TRAVEL = 60
+
+    const val AWAKENED_FIRST_STAGE = 1
+    const val CHAINED_STAGE = 3
     val VOLLEY_STAGES =
         listOf(
             VolleyStage(interval = 3, shots = 6, allStyles = false, orbDelay = 30, orbTravel = 120),
@@ -39,7 +43,7 @@ internal object LeviathanOrbs {
             addVarn(LeviathanVarns.VOLLEYS, 1),
             shot(stage, follow = false),
             repeat(stage.shots - 1, effect = shot(stage, follow = chained)),
-            rockfall,
+            if (chained) LeviathanRockfall.chained(rockfall) else LeviathanRockfall.roaring(rockfall),
             addVarn(LeviathanVarns.VOLLEY_STAGE, 1, max = VOLLEY_STAGES.lastIndex),
             wait(recovery),
         )
@@ -51,6 +55,24 @@ internal object LeviathanOrbs {
             oneOf(OrbStyle.DISTANCED.map { orb(it, ENRAGED_DELAY, ENRAGED_TRAVEL, follow = false, penetrationWhen) }),
             wait(1),
             anim(SINGLE_SEQ),
+        )
+
+    fun awakenedEnragedOrb(first: Boolean, penetrationWhen: Condition? = null): Effect =
+        sequence(
+            faceTarget(),
+            oneOf(
+                OrbStyle.DISTANCED.map {
+                    orb(
+                        it,
+                        ENRAGED_DELAY,
+                        AWAKENED_ENRAGED_TRAVEL,
+                        follow = !first,
+                        penetrationWhen,
+                        // It can catch the player on the way to the pathfinder.
+                        prayingIsEnough = first,
+                    )
+                }
+            ),
         )
 
     private fun shot(stage: VolleyStage, follow: Boolean): Effect {
@@ -69,24 +91,45 @@ internal object LeviathanOrbs {
         travel: Int,
         follow: Boolean,
         penetrationWhen: Condition? = null,
+        prayingIsEnough: Boolean = false,
     ): Effect =
         sequence(
             anim(if (follow) LOOP_SEQ else START_SEQ),
             spotanim(if (follow) style.followSpotanim else style.launchSpotanim),
-            projectile(
-                spotanim = style.projectile,
-                from = toward(Centre, CurrentTarget, SOURCE_OFFSET),
-                config = ProjectileConfig.fixed(START_HEIGHT, END_HEIGHT, delay, travel, CURVE, PROGRESS),
-                resolveOnImpact = true,
-                impactRounding = ImpactRounding.Up,
-                hit =
-                    hit {
-                        damage(0..style.maxHit).roll()
-                        type(style.type)
-                        spotanim(style.impactSpotanim, height = IMPACT_HEIGHT, unlessPraying = true)
-                        if (penetrationWhen != null) penetration(ENRAGED_PENETRATION, penetrationWhen)
-                    },
+            whenever(
+                varnIs(LeviathanVarns.AWAKENED, 1),
+                flight(style, style.awakenedMaxHit, delay, travel, penetrationWhen, prayingIsEnough),
+                flight(style, style.maxHit, delay, travel, penetrationWhen, prayingIsEnough),
             ),
             soundTo(style.synth),
         )
+
+    private fun flight(
+        style: OrbStyle,
+        maxHit: Int,
+        delay: Int,
+        travel: Int,
+        penetrationWhen: Condition?,
+        prayingIsEnough: Boolean,
+    ): Effect {
+        val unprotected = !TargetPraying(style.type)
+        val avoidable =
+            if (penetrationWhen == null || prayingIsEnough) unprotected
+            else unprotected or penetrationWhen
+        return projectile(
+            spotanim = style.projectile,
+            from = toward(Centre, CurrentTarget, SOURCE_OFFSET),
+            config = ProjectileConfig.fixed(START_HEIGHT, END_HEIGHT, delay, travel, CURVE, PROGRESS),
+            resolveOnImpact = true,
+            impactRounding = ImpactRounding.Up,
+            hit =
+                hit {
+                    damage(0..maxHit).roll()
+                    type(style.type)
+                    spotanim(style.impactSpotanim, height = IMPACT_HEIGHT, unlessPraying = true)
+                    if (penetrationWhen != null) penetration(ENRAGED_PENETRATION, penetrationWhen)
+                    onHit(whenever(avoidable, SPOIL_PERFECT_KILL))
+                },
+        )
+    }
 }

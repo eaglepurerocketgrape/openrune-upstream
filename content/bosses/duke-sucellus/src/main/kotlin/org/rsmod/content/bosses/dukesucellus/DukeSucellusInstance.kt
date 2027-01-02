@@ -10,6 +10,7 @@ import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.math.abs
 import org.rsmod.annotations.InternalApi
+import org.rsmod.api.bossbar.plugin.BossHpBarScript
 import org.rsmod.api.bosses.runtime.BossDeps
 import org.rsmod.api.bosses.runtime.suppressAttacks
 import org.rsmod.api.combat.commons.player.finishNpcHit
@@ -80,6 +81,7 @@ constructor(
     private val locRepo: LocRepository,
     private val aiPlayerInteractions: AiPlayerInteractions,
     private val npcDeath: NpcDeath,
+    private val hpBar: BossHpBarScript,
 ) : InstanceScript(registry) {
 
     private val pendingAwakened = HashSet<Player>()
@@ -90,6 +92,9 @@ constructor(
     override fun settingsRow(): String = "dbrow.instance_duke_sucellus"
 
     override fun area(): InstanceArea = INSTANCE
+
+    // Every visit finds a new Duke, who can take another orb.
+    override fun destroyWhenEmpty(): Boolean = true
 
     override fun ScriptContext.configure() {
         onEnterPrelude { result, enter ->
@@ -150,6 +155,7 @@ constructor(
             val npc = manager.npcsForInstance(instanceId).firstOrNull() ?: return@onInstancePlayerJoin
             val session = manager.sessionForId(instanceId) ?: return@onInstancePlayerJoin
             startHazards(npc, session)
+            deps.worldQueues.add(POISON_BAR_DELAY) { showPoisonBar(npc) }
         }
         onInstancePlayerLeave {
             manager.npcsForInstance(instanceId).forEach(hazardsActive::remove)
@@ -190,67 +196,103 @@ constructor(
         npc.vars["varn.skip_killcount"] = 1
     }
 
-    private fun awakened(npc: Npc): Boolean = npc.vars["varn.awakened_state"] == 1
-
     internal fun ProtectedAccess.feed(npc: Npc) {
         if (!npc.isVisType(SLEEP_NPC)) return
         val instanceId = manager.instanceForNpc(npc) ?: return
-        val required = if (awakened(npc)) AWAKENED_FEED_COUNT else NORMAL_FEED_COUNT
-        val fed = feedProgress[instanceId] ?: 0
-        if (fed >= required) return
+        val tolerance = npc.poisonTolerance()
+        val poisoned = feedProgress[instanceId] ?: 0
+        if (poisoned >= tolerance) return
         if (invDel(inv, POISON_ITEM, 1, ignoreVirtualStorage = true).failure) {
             mes(NO_POISON_MESSAGE)
             return
         }
 
-        val progress = fed + 1
+        val progress = minOf(poisoned + POISON_DAMAGE, tolerance)
         feedProgress[instanceId] = progress
-        if (progress < required) {
-            mes(FEED_PROGRESS_MESSAGE)
-            return
-        }
-        // UNVERIFIED: Wake option visibility and timing (wiki description).
+        anim(FEED_SEQ)
+        player.soundSynth(FEED_SYNTH, delay = CYCLES_PER_TICK)
+        npc.showPoison(poisoned, progress, tolerance)
+        showPoisonBar(npc)
+        if (progress < tolerance) return
         npc.hideAllOps()
         hazardsActive.remove(npc)
-        mes(WAKE_MESSAGE)
-        npc.anim(WAKE_SEQ)
+        mes(WAKING_MESSAGE)
         val target = player
-        deps.worldQueues.add(WAKE_TRANSFORM_DELAY) { wake(npc, target) }
+        deps.worldQueues.add(WAKE_DELAY) { wake(npc, target) }
+    }
+
+    private fun Npc.poisonTolerance(): Int =
+        if (isAwakenedDuke()) AWAKENED_POISON_TOLERANCE else POISON_TOLERANCE
+
+    /** While he sleeps, the health bar counts the poison he was fed. */
+    private fun showPoisonBar(npc: Npc) {
+        if (!npc.isSlotAssigned || !npc.isVisType(SLEEP_NPC)) return
+        val session = sessionOf(npc) ?: return
+        val fed = feedProgress[session.id] ?: 0
+        for (player in instancePlayers(session)) {
+            hpBar.onUpdate(player, npc, fed, npc.poisonTolerance())
+        }
+    }
+
+    private fun Npc.showPoison(from: Int, to: Int, tolerance: Int) {
+        val bar = checkNotNull(ServerCacheManager.getHealthBar(POISON_HEADBAR))
+        showHeadbar(
+            Headbar.fromNoSource(
+                self = bar.id,
+                public = bar.id,
+                startFill = from * bar.segments / tolerance,
+                endFill = to * bar.segments / tolerance,
+                startTime = CYCLES_PER_TICK,
+                endTime = CYCLES_PER_TICK,
+            )
+        )
     }
 
     @OptIn(InternalApi::class)
     private fun wake(npc: Npc, target: Player) {
         if (!npc.isSlotAssigned) return
         val awake = ServerCacheManager.getNpc(BOSS_NPC) ?: return
-        val wasAwakened = awakened(npc)
-        npc.resetAnim()
+        val awakened = npc.isAwakenedDuke()
         npc.transmog(awake, Int.MAX_VALUE)
         npc.showAllOps()
         npc.copyStats(awake)
         npc.assignUid()
-        if (wasAwakened) {
-            npc.vars["varn.awakened_state"] = 1
-            npc.vars["varn.skip_killcount"] = 1
-            npc.baseHitpointsLvl = AWAKENED_HITPOINTS
-        } else {
-            npc.baseHitpointsLvl = NORMAL_HITPOINTS
-        }
+        npc.baseHitpointsLvl = if (awakened) AWAKENED_HITPOINTS else NORMAL_HITPOINTS
         npc.hitpoints = npc.baseHitpointsLvl
+        npc.anim(WAKE_SEQ)
+        npc.vars["varn.duke_flare_attacks"] = 0
+        npc.vars["varn.duke_flare_threshold"] = 0
+        npc.vars["varn.duke_after_gaze"] = 0
         npc.apRequiresLineOfSight = false
         npc.apRangeOverride = ARENA_AP_RANGE
         deps.suppressAttacks(npc, WAKE_ATTACK_DELAY)
-        if (target.isValidTarget()) npc.apPlayer2(target, aiPlayerInteractions)
+        if (target.isValidTarget()) {
+            target.mes(WAKE_MESSAGE)
+            npc.apPlayer2(target, aiPlayerInteractions)
+        }
         val session = sessionOf(npc) ?: return
+        instancePlayers(session).forEach { hpBar.onUpdate(it, npc) }
+        session.bestTimeKey = if (awakened) AWAKENED_TIME_KEY else session.key
+        manager.startBossFight(npc)
         animateAllEyes(session, EYE_WAKE_SEQ)
-        loopAwakeEyes(npc, session)
+        loopAwake(npc, session)
     }
 
-    private fun loopAwakeEyes(npc: Npc, session: InstanceSession) {
+    private fun loopAwake(npc: Npc, session: InstanceSession) {
+        if (npc.isAwakenedDuke()) setAwakenedStats(npc)
         deps.worldQueues.add(1) {
             if (!npc.isSlotAssigned || !npc.isVisType(BOSS_NPC)) return@add
             animateAllEyes(session, EYE_AWAKE_SEQ)
-            loopAwakeEyes(npc, session)
+            loopAwake(npc, session)
         }
+    }
+
+    // Set again every tick because the awakened Duke is immune to stat drains.
+    private fun setAwakenedStats(npc: Npc) {
+        npc.attackLvl = AWAKENED_ATTACK
+        npc.strengthLvl = AWAKENED_STRENGTH
+        npc.defenceLvl = AWAKENED_DEFENCE
+        npc.magicLvl = AWAKENED_MAGIC
     }
 
     private fun sessionOf(npc: Npc): InstanceSession? =
@@ -277,9 +319,13 @@ constructor(
         sessionOf(npc)?.let { animateAllEyes(it, EYE_DEATH_SEQ) }
         delay(DEATH_DROP_DELAY)
 
-        npcDeath.spawnDrops(this, coords.translate(DEATH_DROP_OFFSET_X, DEATH_DROP_OFFSET_Z))
+        val dropCoords = coords.translate(DEATH_DROP_OFFSET_X, DEATH_DROP_OFFSET_Z)
+        npcDeath.spawnDrops(this, dropCoords)
+        val puff = SpotanimType(DEATH_DROP_SPOTANIM.asRSCM(RSCMType.SPOTANIM))
+        deps.worldRepo.spotanimMap(puff, dropCoords, height = DEATH_DROP_SPOTANIM_HEIGHT)
         npc.vars["varn.awakened_state"] = 0
         npc.vars["varn.skip_killcount"] = 0
+        npc.vars["varn.dt2_imperfect_kill"] = 0
         delay(DEATH_RESET_DELAY)
 
         npc.resetTransmog()
@@ -292,6 +338,8 @@ constructor(
         showAllOps()
         anim(DEATH_RESET_SEQ)
         val session = sessionOf(npc) ?: return
+        instancePlayers(session).forEach { hpBar.onOpen(it, npc) }
+        showPoisonBar(npc)
         startHazards(
             npc,
             session,
@@ -499,31 +547,33 @@ constructor(
 
         for (tick in GAS_VENT_IDLE_DELAY until GAS_VENT_DESPAWN_DELAY step GAS_VENT_IDLE_INTERVAL) {
             deps.worldQueues.add(tick) {
-                if (vent.isSlotAssigned) vent.spotanim(GAS_VENT_IDLE_SPOTANIM)
+                if (!vent.isSlotAssigned) return@add
+                vent.spotanim(GAS_VENT_IDLE_SPOTANIM)
+                deps.worldRepo.soundArea(tile, GAS_VENT_SYNTH, radius = GAS_VENT_SYNTH_RADIUS)
+                if (npc.isSlotAssigned) strikeGas(npc, session, tile)
             }
         }
         deps.worldQueues.add(GAS_VENT_DESPAWN_DELAY) {
             if (vent.isSlotAssigned) vent.spotanim(GAS_VENT_DESPAWN_SPOTANIM)
         }
+    }
 
-        for (tick in GAS_VENT_IDLE_DELAY..GAS_VENT_DESPAWN_DELAY) {
-            deps.worldQueues.add(tick) {
-                if (npc !in hazardsActive) return@add
-                for (player in instancePlayersNear(session, tile, GAS_VENT_RADIUS)) {
-                    player.statSub("stat.prayer", GAS_VENT_PRAYER_DRAIN, 0)
-                    val damage = GAS_VENT_DAMAGE.first + deps.random.of(GAS_VENT_DAMAGE.last - GAS_VENT_DAMAGE.first + 1)
-                    player.finishNpcHit(npc, GAS_VENT_HIT_DELAY, EngineHitType.Typeless, damage, deps.playerHitModifier)
-                }
-            }
+    private fun strikeGas(npc: Npc, session: InstanceSession, tile: CoordGrid) {
+        for (player in instancePlayersNear(session, tile, GAS_VENT_RADIUS)) {
+            npc.spoilPerfectKill()
+            player.statSub("stat.prayer", GAS_VENT_PRAYER_DRAIN, 0)
+            val damage = deps.random.rollDukeGas(npc, player)
+            player.finishNpcHit(npc, GAS_VENT_HIT_DELAY, EngineHitType.Typeless, damage, deps.playerHitModifier)
         }
     }
 
     private fun instancePlayersNear(session: InstanceSession, tile: CoordGrid, radius: Int): List<Player> =
-        deps.playerList.filter {
-            it.coords.level == tile.level &&
-                tile.chebyshevDistance(it.coords) <= radius &&
-                manager.sessionForPlayer(it)?.id == session.id
+        instancePlayers(session).filter {
+            it.coords.level == tile.level && tile.chebyshevDistance(it.coords) <= radius
         }
+
+    private fun instancePlayers(session: InstanceSession): List<Player> =
+        deps.playerList.filter { manager.sessionForPlayer(it)?.id == session.id }
 
     private fun scheduleFallingIce(npc: Npc, session: InstanceSession, delay: Int = ICE_INTERVAL) {
         deps.worldQueues.add(delay) {
@@ -538,6 +588,7 @@ constructor(
         deps.worldQueues.add(ICE_WINDUP) {
             mapSpot(ICE_LAND_SPOTANIM, tile)
             val player = instancePlayerAt(session, tile) ?: return@add
+            npc.spoilPerfectKill()
             player.mes(ICE_HIT_MESSAGE)
             player.spotanim(STUN_SPOTANIM, height = STUN_SPOTANIM_HEIGHT, slot = STUN_SPOTANIM_SLOT)
             player.soundSynth(ICE_HIT_SYNTH)
@@ -601,6 +652,7 @@ constructor(
                         abs(it.coords.x - (tile.x + EXTREMITY_CONE_CENTER)) <= 1 &&
                         abs(it.coords.z - (tile.z + EXTREMITY_CONE_CENTER)) <= 1
                 } ?: return@add
+            npc.spoilPerfectKill()
             player.mes(EXTREMITY_HIT_MESSAGE)
             player.spotanim(STUN_SPOTANIM, height = STUN_SPOTANIM_HEIGHT, slot = STUN_SPOTANIM_SLOT)
             player.spotanim(EXTREMITY_FREEZE_SPOTANIM, slot = EXTREMITY_FREEZE_SPOTANIM_SLOT)
@@ -648,6 +700,8 @@ constructor(
         private const val DEATH_RESET_SEQ = "seq.npc_duke_sucellus01_death_reset_01"
         private const val DEATH_DROP_DELAY = 4
         private const val DEATH_RESET_DELAY = 19
+        private const val DEATH_DROP_SPOTANIM = "spotanim.failedspell_impact"
+        private const val DEATH_DROP_SPOTANIM_HEIGHT = 16
         private const val DEATH_DROP_OFFSET_X = 3
         private const val DEATH_DROP_OFFSET_Z = -1
         private const val ESCAPE_LOC = "loc.duke_sucellus_escape"
@@ -655,17 +709,27 @@ constructor(
         private const val ENTER_MESSAGE = "You enter the Duke's chamber."
         private const val ARENA_REGION = 12132
 
-        private const val NORMAL_FEED_COUNT = 2
-        private const val AWAKENED_FEED_COUNT = 3
-        private const val FEED_PROGRESS_MESSAGE = "You feed the poison to Duke Sucellus."
+        private const val POISON_DAMAGE = 125
+        private const val POISON_TOLERANCE = 200
+        private const val POISON_BAR_DELAY = 1
+        private const val AWAKENED_POISON_TOLERANCE = 370
+        private const val POISON_HEADBAR = "headbar.standard_poison_160"
+        private const val FEED_SEQ = "seq.human_pickuptable_walkmerge"
+        private const val FEED_SYNTH = "synth.dt2_duke_poison_roar_04"
+        private const val WAKING_MESSAGE = "Duke is waking up."
         private const val WAKE_MESSAGE = "<col=ff289d>Duke Sucellus awakens..."
         private const val WAKE_SEQ = "seq.npc_duke_sucellus01_wake_up_01"
-        private const val WAKE_TRANSFORM_DELAY = 3
-        private const val WAKE_ATTACK_DELAY = 4
+        private const val WAKE_DELAY = 2
+        private const val WAKE_ATTACK_DELAY = 5
         private const val ARENA_AP_RANGE = 20
 
         const val NORMAL_HITPOINTS = 485
         const val AWAKENED_HITPOINTS = 1697
+        private const val AWAKENED_ATTACK = 435
+        private const val AWAKENED_STRENGTH = 500
+        private const val AWAKENED_DEFENCE = 316
+        private const val AWAKENED_MAGIC = 465
+        private const val AWAKENED_TIME_KEY = "duke_sucellus_awakened"
 
         private const val ARDER_MUSHROOM_LOC = "loc.duke_sucellus_mushrooms_3"
         private const val MUSCA_MUSHROOM_LOC = "loc.duke_sucellus_mushrooms_1"
@@ -722,6 +786,8 @@ constructor(
         private const val GAS_VENT_SPAWN_SPOTANIM = "spotanim.spotanim_duke_vent_01_spawn_01"
         private const val GAS_VENT_IDLE_SPOTANIM = "spotanim.spotanim_duke_vent_01_idle_01"
         private const val GAS_VENT_DESPAWN_SPOTANIM = "spotanim.spotanim_duke_vent_01_despawn_01"
+        private const val GAS_VENT_SYNTH = "synth.cave_bubble_2"
+        private const val GAS_VENT_SYNTH_RADIUS = 3
         private const val GAS_VENT_SPAWN_DELAY = 120
         private const val GAS_VENT_NPC_OFFSET = -1
         private const val GAS_VENT_IDLE_DELAY = 6
@@ -730,7 +796,6 @@ constructor(
         private const val GAS_VENT_LIFESPAN = 15
         private const val GAS_VENT_RADIUS = 1
         private const val GAS_VENT_PRAYER_DRAIN = 4
-        private val GAS_VENT_DAMAGE = 5..11
         private const val GAS_VENT_HIT_DELAY = 1
         private val VENT_TILES: List<CoordGrid> =
             buildList {
